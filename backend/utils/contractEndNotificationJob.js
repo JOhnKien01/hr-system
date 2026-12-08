@@ -2,6 +2,7 @@ const { pool } = require('../config/db');
 const { createLogger, formatError } = require('./logger');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const { philippineToday } = require('./contractSeparationJob');
+const { sendNotificationEmail, dateOnly } = require('./notificationEmail');
 const { LATEST_CSR_JOIN } = require('./contractServiceRecord');
 const crypto = require('crypto');
 
@@ -63,7 +64,7 @@ async function hasContractEndNotificationToday(db = pool, now = new Date()) {
   }
 }
 
-async function processContractEndNotifications({ db = pool, logger = log, now = new Date() } = {}) {
+async function processContractEndNotifications({ db = pool, logger = log, now = new Date(), mailer = null } = {}) {
   const executionId = `contractend_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const today = philippineToday(now);
   const summary = {
@@ -154,7 +155,7 @@ async function processContractEndNotifications({ db = pool, logger = log, now = 
       const description = contracts.length === 1
         ? `${contracts[0].full_name}'s contract ended today.`
         : `${names}' contracts ended today.`;
-      await createNotification({
+      const notification = await createNotification({
         type: NOTIFICATION_TYPES.CONTRACT_ENDED,
         category: 'automatic_hr',
         title: 'Contract Ended',
@@ -171,6 +172,26 @@ async function processContractEndNotifications({ db = pool, logger = log, now = 
         db,
       });
       summary.notified = contracts.length;
+
+      // A dedup no-op means this digest was already sent today (another sweep,
+      // a restart or a duplicate row): never mail it a second time.
+      const email = notification && notification.duplicate
+        ? { sent: false }
+        : await sendNotificationEmail({
+        title: 'Contract Ended',
+        intro: description,
+        items: contracts.map((contract) => ({
+          name: contract.full_name,
+          detail: [
+            contract.contract_type,
+            contract.separation_date ? `ended ${dateOnly(contract.separation_date)}` : null,
+          ].filter(Boolean).join(' · '),
+        })),
+        db,
+        mailer,
+        logger,
+      });
+      summary.emailed = email.sent ? 1 : 0;
     } catch (notifErr) {
       logger.error('create_contract_end_notification_failed', { error: formatError(notifErr) });
       summary.failed = 1;
@@ -221,7 +242,7 @@ function sweepIntervalMs() {
   return DEFAULT_SWEEP_INTERVAL_MS;
 }
 
-function startContractEndNotificationScheduler({ intervalMs = sweepIntervalMs(), logger = log } = {}) {
+function startContractEndNotificationScheduler({ intervalMs = sweepIntervalMs(), logger = log, mailer = null } = {}) {
   let running = false;
 
   const runNow = async () => {
@@ -232,7 +253,7 @@ function startContractEndNotificationScheduler({ intervalMs = sweepIntervalMs(),
 
     running = true;
     try {
-      return await processContractEndNotifications({ logger });
+      return await processContractEndNotifications({ logger, mailer });
     } catch (err) {
       logger.error('contract_end_notification_sweep_failed', { error: formatError(err) });
       return null;

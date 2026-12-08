@@ -30,6 +30,7 @@ const { loadRetirementSettings } = require('./retirementSettings');
 const { philippineToday, philippineStamp } = require('./contractSeparationJob');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const crypto = require('crypto');
+const { sendNotificationEmail, dateOnly } = require('./notificationEmail');
 
 const log = createLogger('retirement');
 
@@ -277,7 +278,7 @@ async function retireOne(db, employee, { today, processedAt }) {
   }
 }
 
-async function processMandatoryRetirements({ db = pool, now = new Date(), logger = log } = {}) {
+async function processMandatoryRetirements({ db = pool, now = new Date(), logger = log, mailer = null } = {}) {
   const settings = await loadRetirementSettings(db);
   const today = philippineToday(now);
 
@@ -422,6 +423,7 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
   const retiredThisRun = summary.employees;
 
   if (retiredThisRun.length > 0) {
+    let notification = null;
     try {
       const preview = retiredThisRun.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
       const more = retiredThisRun.length > 3 ? ` and ${retiredThisRun.length - 3} more` : '';
@@ -429,7 +431,7 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
       const description = retiredThisRun.length === 1
         ? `${retiredThisRun[0].full_name} was automatically archived due to mandatory retirement.`
         : `${names} were automatically archived due to mandatory retirement.`;
-      await createNotification({
+      notification = await createNotification({
         type: NOTIFICATION_TYPES.ARCHIVE,
         category: 'automatic_hr',
         title: 'Automatic Personnel Archiving',
@@ -448,6 +450,27 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
     } catch (notifErr) {
       logger.error('create_retirement_notification_failed', { error: formatError(notifErr) });
     }
+
+    // Never re-mail a digest whose notification was a dedup no-op.
+    const email = notification && notification.duplicate
+      ? { sent: false }
+      : await sendNotificationEmail({
+      title: 'Automatic Personnel Archiving',
+      intro: retiredThisRun.length === 1
+        ? `${retiredThisRun[0].full_name} was automatically archived due to mandatory retirement.`
+        : `${retiredThisRun.length} employees were automatically archived due to mandatory retirement.`,
+      items: retiredThisRun.map((person) => ({
+        name: person.full_name,
+        detail: [
+          person.retirement_effective_date ? `effective ${dateOnly(person.retirement_effective_date)}` : null,
+          person.last_day_of_service ? `last day ${dateOnly(person.last_day_of_service)}` : null,
+        ].filter(Boolean).join(' · '),
+      })),
+      db,
+      mailer,
+      logger,
+    });
+    summary.emailed = email.sent ? 1 : 0;
   }
 
   try {
@@ -485,7 +508,7 @@ function sweepIntervalMs() {
   return DEFAULT_SWEEP_INTERVAL_MS;
 }
 
-function startMandatoryRetirementScheduler({ intervalMs = sweepIntervalMs(), logger = log } = {}) {
+function startMandatoryRetirementScheduler({ intervalMs = sweepIntervalMs(), logger = log, mailer = null } = {}) {
   let running = false;
 
   const runNow = async () => {
@@ -496,7 +519,7 @@ function startMandatoryRetirementScheduler({ intervalMs = sweepIntervalMs(), log
 
     running = true;
     try {
-      return await processMandatoryRetirements({ logger });
+      return await processMandatoryRetirements({ logger, mailer });
     } catch (err) {
       logger.error('mandatory_retirement_sweep_failed', { error: formatError(err) });
       return null;

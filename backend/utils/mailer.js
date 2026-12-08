@@ -171,5 +171,5 @@ function sendPasswordChangeOtp({ to, code, expiresInMinutes = 5 }) {
   });
 }
 
-module.exports = { sendVerificationPin, sendPasswordChangeOtp, sendResetEmail, sendEmailChangeVerification, isConfigured };
+module.exports = { sendMail, sendVerificationPin, sendPasswordChangeOtp, sendResetEmail, sendEmailChangeVerification, isConfigured };
 

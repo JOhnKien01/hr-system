@@ -2,6 +2,7 @@ const { pool } = require('../config/db');
 const { createLogger, formatError } = require('./logger');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const { philippineToday } = require('./contractSeparationJob');
+const { sendNotificationEmail, dateOnly } = require('./notificationEmail');
 const crypto = require('crypto');
 
 const log = createLogger('suspension');
@@ -118,7 +119,7 @@ async function completeDueSuspensions({ db = pool, logger = log, now = new Date(
   }
 }
 
-async function processSuspensionEndNotifications({ db = pool, logger = log, now = new Date() } = {}) {
+async function processSuspensionEndNotifications({ db = pool, logger = log, now = new Date(), mailer = null } = {}) {
   const executionId = `suspend_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const today = philippineToday(now);
   const summary = {
@@ -233,7 +234,7 @@ async function processSuspensionEndNotifications({ db = pool, logger = log, now 
       const description = suspensions.length === 1
         ? `${suspensions[0].full_name}'s suspension ended today.`
         : `${names}' suspensions ended today.`;
-      await createNotification({
+      const notification = await createNotification({
         type: NOTIFICATION_TYPES.SUSPENSION_ENDED,
         category: 'automatic_hr',
         title: 'Suspension Ended',
@@ -250,6 +251,23 @@ async function processSuspensionEndNotifications({ db = pool, logger = log, now 
         db,
       });
       summary.notified = suspensions.length;
+
+      // A dedup no-op means this digest was already sent today: never mail it
+      // a second time.
+      const email = notification && notification.duplicate
+        ? { sent: false }
+        : await sendNotificationEmail({
+        title: 'Suspension Ended',
+        intro: description,
+        items: suspensions.map((suspension) => ({
+          name: suspension.full_name,
+          detail: suspension.suspension_end ? `ended ${dateOnly(suspension.suspension_end)}` : '',
+        })),
+        db,
+        mailer,
+        logger,
+      });
+      summary.emailed = email.sent ? 1 : 0;
     } catch (notifErr) {
       logger.error('create_suspension_end_notification_failed', { error: formatError(notifErr) });
       summary.failed = 1;
@@ -300,7 +318,7 @@ function sweepIntervalMs() {
   return DEFAULT_SWEEP_INTERVAL_MS;
 }
 
-function startSuspensionEndNotificationScheduler({ intervalMs = sweepIntervalMs(), logger = log } = {}) {
+function startSuspensionEndNotificationScheduler({ intervalMs = sweepIntervalMs(), logger = log, mailer = null } = {}) {
   let running = false;
 
   const runNow = async () => {
@@ -311,7 +329,7 @@ function startSuspensionEndNotificationScheduler({ intervalMs = sweepIntervalMs(
 
     running = true;
     try {
-      return await processSuspensionEndNotifications({ logger });
+      return await processSuspensionEndNotifications({ logger, mailer });
     } catch (err) {
       logger.error('suspension_end_notification_sweep_failed', { error: formatError(err) });
       return null;
