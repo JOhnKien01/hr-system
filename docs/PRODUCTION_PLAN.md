@@ -134,4 +134,4 @@ hotspot/LAN instead of spawning its own:
   session; use email/password login in client mode.
 
 ## Status
-Planning only. Packaging not started. Backup/recovery work pending before production packaging.
+Electron shell and the `npm run dev` flow exist (`desktop/main.js`), but no packaged build, service install or installer script is committed — packaging phases are not started. Backups ARE implemented (encrypted local files + one Drive folder, admin-only); restore is not. See `TASK_TRACKER.md` B-014 (restore) before packaging.
