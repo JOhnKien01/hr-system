@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 
 import { ComboField } from "../ui/FormFields";
 import LoadStateMessage from "../ui/LoadStateMessage";
+import SecurityPasscodeConfirmDialog from "../auth/SecurityPasscodeConfirmDialog";
 import { getPositionForEdit, updatePosition } from "../../api/positionHistoryApi";
 import {
   buildPositionEditPayload,
   validatePositionEdit,
 } from "../../utils/positionEdit";
-import { showError, showSuccess } from "../../utils/toast";
+import { showSuccess } from "../../utils/toast";
 
 import "../../styles/components/ConfirmDialog.css";
 import "../../styles/pages/PositionHistoryDetail.css";
@@ -66,14 +67,16 @@ export default function PositionEditDrawer({ position, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape") onClose();
+      // While the passcode dialog is open it owns Escape.
+      if (event.key === "Escape" && !confirmOpen) onClose();
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, confirmOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,28 +109,37 @@ export default function PositionEditDrawer({ position, onClose, onSaved }) {
     });
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!values || saving) return;
     const nextErrors = validatePositionEdit(values);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    // PUT /positions/:plantillaId requires the application lock passcode; the
+    // server re-verifies it before the UPDATE, so it must be asked for here.
+    setConfirmOpen(true);
+  };
+
+  const handleConfirmed = async (passcode) => {
     setSaving(true);
     try {
-      await updatePosition(plantillaId, buildPositionEditPayload(values));
+      await updatePosition(plantillaId, buildPositionEditPayload(values), passcode);
       showSuccess("Position updated successfully.", { key: "position-edit" });
+      setConfirmOpen(false);
       onSaved?.();
       onClose();
     } catch (err) {
       if (err.fields) setErrors(err.fields);
-      showError(
-        err.message || "Could not save this position. Please try again.",
-        { key: "position-edit" },
-      );
+      throw err;
     } finally {
       setSaving(false);
     }
   };
+
+  const positionSummary =
+    [data?.position?.plantillaNumber, data?.position?.positionTitle]
+      .filter(Boolean)
+      .join(" — ") || "This plantilla item";
 
   return createPortal(
     <div
@@ -200,7 +212,6 @@ export default function PositionEditDrawer({ position, onClose, onSaved }) {
                       options={data?.options?.[options] || []}
                       onSelect={setField}
                       error={errors[key]}
-                      showChevron
                     />
                     {errors[key] && <span className="phd-field-error">{errors[key]}</span>}
                   </div>
@@ -224,6 +235,26 @@ export default function PositionEditDrawer({ position, onClose, onSaved }) {
           </button>
         </footer>
       </aside>
+
+      <SecurityPasscodeConfirmDialog
+        open={confirmOpen}
+        count={1}
+        hideCount
+        hideWarning
+        danger={false}
+        icon={ShieldCheck}
+        title="Confirm changes"
+        bodyText="Enter your application lock passcode to save these plantilla details."
+        names={[positionSummary]}
+        namesLabel="Position"
+        confirmLabel="Save changes"
+        busyLabel="Saving…"
+        busy={saving}
+        onConfirm={handleConfirmed}
+        onCancel={() => {
+          if (!saving) setConfirmOpen(false);
+        }}
+      />
     </div>,
     document.body,
   );

@@ -15,8 +15,18 @@ test('direct edit routes stay session-gated and use the existing plantilla row',
   assert.match(routes, /router\.get\(\s*'\/positions\/:plantillaId\/edit'/);
   assert.match(routes, /router\.put\(\s*'\/positions\/:plantillaId'/);
   assert.match(routes, /positionHistoryController\.updatePosition/);
-  assert.doesNotMatch(controller, /INSERT INTO plantilla_information/);
-  assert.doesNotMatch(controller, /DELETE FROM plantilla_information/);
+  // Only the admin-only create handler may INSERT; the updater must stay a
+  // partial UPDATE of an existing row.
+  const updateHandlerSource = controller.slice(
+    controller.indexOf('exports.updatePosition'),
+    controller.indexOf('// ── CREATE'),
+  );
+  assert.doesNotMatch(updateHandlerSource, /INSERT INTO plantilla_information/);
+  // Deleting a plantilla row is its own admin-only, passcode-gated endpoint;
+  // the updater must never remove rows.
+  assert.doesNotMatch(updateHandlerSource, /DELETE FROM plantilla_information/);
+  const deleteHandlerSource = controller.slice(controller.indexOf('exports.deletePosition'));
+  assert.match(deleteHandlerSource, /DELETE FROM plantilla_information/);
 });
 
 test('the update is a whitelisted partial UPDATE of existing schema columns', () => {
