@@ -1,0 +1,248 @@
+/* =========================================================
+   LEAVE PARTICULAR SIDEBAR
+   Compact selection buttons, the free-text Others field and
+   one shared remarks box.
+========================================================= */
+
+.leave-particular-sidebar {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.leave-particular-sidebar-head {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-tertiary);
+  flex-shrink: 0;
+}
+
+.leave-particular-sidebar-head h3 {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.leave-particular-sidebar-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: visible;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+
+.leave-particular-sidebar-empty {
+  margin: 0;
+  font-size: 10px;
+  font-style: italic;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ------------------------- selection button ------------------------- */
+
+.leave-particular-item {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--leave-particular-color);
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.leave-particular-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--leave-particular-color) 6%, var(--bg-secondary));
+  border-color: color-mix(in srgb, var(--leave-particular-color) 45%, var(--border-color));
+}
+
+.leave-particular-item.is-active {
+  background: color-mix(in srgb, var(--leave-particular-color) 9%, var(--bg-secondary));
+  border-color: color-mix(in srgb, var(--leave-particular-color) 65%, var(--border-color));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--leave-particular-color) 16%, transparent);
+}
+
+.leave-particular-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.leave-particular-item-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--leave-particular-color);
+}
+
+.leave-particular-item-label {
+  font-weight: 700;
+  color: var(--leave-particular-color);
+  white-space: nowrap;
+}
+
+.leave-particular-item-amount {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.leave-particular-item-progress {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--leave-particular-color) 12%, transparent);
+  color: var(--leave-particular-color);
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-particular-item-progress.is-complete {
+  background: var(--leave-particular-color);
+  color: #fff;
+}
+
+/* ------------------------- Others ------------------------- */
+
+.leave-particular-others,
+.leave-particular-remarks {
+  grid-column: 1 / -1;
+}
+
+.leave-particular-others {
+  border: 1px solid var(--border-color);
+  border-left: 3px solid #64748b;
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  padding: 5px 7px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.leave-particular-others-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.leave-particular-others-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.leave-particular-others-label {
+  font-weight: 700;
+  color: #475569;
+}
+
+.leave-particular-others-amount {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.leave-particular-others-input,
+.leave-particular-remarks textarea {
+  width: 100%;
+  text-transform: uppercase;
+  padding: 5px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--input-bg, var(--bg-secondary));
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.leave-particular-others-input {
+  min-height: 36px;
+  margin-top: 4px;
+}
+
+.leave-particular-others-input:focus,
+.leave-particular-remarks textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring, rgba(37, 99, 235, 0.15));
+}
+
+/* ------------------------- shared remarks ------------------------- */
+
+.leave-particular-remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.leave-particular-remarks > span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.leave-particular-remarks textarea {
+  min-height: 46px;
+}
+
+@media (max-width: 900px) {
+  .leave-particular-sidebar {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .leave-particular-sidebar-list {
+    max-height: 240px;
+  }
+}
+
+/* ------------------------- expanded inputs row ------------------------- */
+
+.leave-particular-expanded {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.leave-particular-expanded.is-two-column {
+  grid-template-columns: 1fr 1fr;
+}

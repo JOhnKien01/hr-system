@@ -1,0 +1,20 @@
+/opencode.json
+.gitignore
+node_modules/
+
+# Real environment files hold secrets — never track them.
+# Templates stay tracked so new variables can be documented.
+.env
+.env.*
+!.env.example
+!*/.env.example
+.superpowers/
+node_modules/
+
+# Installer assets and generated output (large binaries / build artifacts)
+installer/mysql/
+installer/output/
+installer/tools/*.exe
+
+# Packaged app output (electron-builder)
+release/

@@ -1,0 +1,50 @@
+
+
+// Position-level table: all figures describe the unit's plantilla items.
+export default function PositionLevelBreakdown({ summary }) {
+  return (
+    <section className="ou-panel" aria-label="Breakdown of plantilla items by position level">
+      <div className="ou-panel-head">
+        <h4>Breakdown by Position Level</h4>
+      </div>
+
+      <div className="ou-breakdown-scroll">
+        <table className="ou-breakdown">
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Position Level</th>
+              <th scope="col">Total</th>
+              <th scope="col">Occupied</th>
+              <th scope="col">Vacant</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {summary.levels.map((level) => (
+              <tr key={level.code}>
+                <td className="ou-code">{level.code}</td>
+                <td>
+                  <span className="ou-level-pill" data-level={level.code}>
+                    {level.name}
+                  </span>
+                </td>
+                <td>{level.total}</td>
+                <td>{level.occupied}</td>
+                <td>{level.vacant}</td>
+              </tr>
+            ))}
+
+            <tr className="ou-total">
+              <td aria-hidden="true" />
+              <td>TOTAL</td>
+              <td>{summary.recordCount}</td>
+              <td>{summary.occupied}</td>
+              <td>{summary.vacant}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,541 @@
+/* =========================================================
+   TRASH CLEANUP DIALOG
+   Spacing scale used throughout: 8 / 12 / 16 / 20.
+   ========================================================= */
+
+.trash-cleanup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+
+  background: var(--overlay-bg);
+  backdrop-filter: blur(2px);
+
+  animation: trashCleanupOverlayIn 0.15s ease-out;
+}
+
+@keyframes trashCleanupOverlayIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.trash-cleanup-dialog {
+  position: relative;
+
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+
+  padding: 24px;
+
+  background: var(--bg-secondary, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 16px;
+
+  box-shadow: var(--card-shadow);
+
+  animation: trashCleanupDialogIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+@keyframes trashCleanupDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ── CLOSE ─────────────────────────────────────────────── */
+
+.trash-cleanup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+}
+
+.trash-cleanup-close:hover:not(:disabled) {
+  background: var(--bg-hover, #f3f4f6);
+  color: var(--text-primary, #111827);
+}
+
+/* ── HEADER ────────────────────────────────────────────── */
+
+.trash-cleanup-header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+
+  /* Space before the first option card; the right padding keeps the
+     description clear of the absolutely-positioned close button. */
+  margin-bottom: 16px;
+  padding-right: 34px;
+}
+
+.trash-cleanup-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-cleanup-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+
+  background: var(--danger-bg);
+  color: var(--danger-color);
+}
+
+.trash-cleanup-title {
+  margin: 0;
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+  color: var(--text-primary, #111827);
+}
+
+.trash-cleanup-subtitle {
+  margin: 4px 0 0;
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary, #6b7280);
+}
+
+/* ── OPTION CARDS ──────────────────────────────────────── */
+
+.trash-cleanup-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  /* Space before the deletion summary. */
+  margin-bottom: 16px;
+}
+
+.trash-cleanup-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+
+  padding: 12px 14px;
+
+  border: 1.5px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+
+  background: var(--bg-primary, #ffffff);
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* Only the radio + copy is label-clickable; interactive controls live outside
+   it so their clicks are not swallowed by the implicit label activation. */
+.trash-cleanup-option-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+
+  cursor: pointer;
+}
+
+.trash-cleanup-option:hover {
+  border-color: var(--danger-color);
+}
+
+.trash-cleanup-option.selected {
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
+}
+
+.trash-cleanup-option input[type="radio"] {
+  margin-top: 3px;
+  accent-color: var(--danger-color);
+  cursor: pointer;
+}
+
+.trash-cleanup-option-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+
+  color: var(--text-secondary, #6b7280);
+}
+
+.trash-cleanup-option.selected .trash-cleanup-option-icon {
+  color: var(--danger-color);
+}
+
+.trash-cleanup-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.trash-cleanup-option-title {
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary, #111827);
+}
+
+.trash-cleanup-option-hint {
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary, #6b7280);
+}
+
+.trash-cleanup-days-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-top: 8px;
+  /* Aligns under the option copy: radio (13px) + gap (10px). */
+  padding-left: 23px;
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  color: var(--text-primary, #111827);
+}
+
+/* One-click retention presets (30d / 60d / …). */
+.trash-cleanup-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  margin-top: 8px;
+  padding-left: 23px;
+}
+
+.trash-cleanup-preset {
+  padding: 4px 10px;
+
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 999px;
+
+  background: var(--bg-secondary, #ffffff);
+  color: var(--text-secondary, #6b7280);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.trash-cleanup-preset:hover:not(:disabled) {
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preset.active {
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Scoped to the number input: a bare `input` selector would also hit the
+   shared DatePicker's input and squash the calendar field. */
+.trash-cleanup-days-row input[type="number"] {
+  height: 32px;
+  padding: 0 10px;
+
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+
+  background: var(--bg-secondary, #ffffff);
+  color: var(--text-primary, #111827);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+
+  cursor: pointer;
+}
+
+.trash-cleanup-days-row input[type="number"]:focus {
+  outline: none;
+  border-color: var(--danger-color);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.trash-cleanup-days-row input[type="number"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.trash-cleanup-days-row input[type="number"] {
+  width: 76px;
+}
+
+/* ── CUT-OFF DATE ──────────────────────────────────────── */
+
+/* The date row holds a single wide control, so it gets its own cap instead of
+   the number field's 76px. */
+.trash-cleanup-date-row {
+  max-width: 300px;
+}
+
+.trash-cleanup-date-row .date-picker-field {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+/* ── LIVE PREVIEW / DELETION SUMMARY ───────────────────── */
+
+.trash-cleanup-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  padding: 12px 14px;
+  margin-bottom: 12px;
+
+  border: 1px dashed var(--danger-color);
+  border-radius: 10px;
+
+  background: var(--danger-bg);
+
+  min-height: 44px;
+}
+
+.trash-cleanup-preview-count {
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preview-count strong {
+  font-size: 13px;
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preview-samples {
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preview-loading,
+.trash-cleanup-preview-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preview-error {
+  color: var(--danger-color);
+}
+
+.trash-cleanup-preview-loading .spin {
+  animation: trashCleanupSpin 0.9s linear infinite;
+}
+
+@keyframes trashCleanupSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── WARNING ───────────────────────────────────────────── */
+
+/* The bottom margin is the gap before "CONFIRM YOUR PASSWORD"; before this it
+   had no bottom margin at all, so the label sat flush against the box. */
+.trash-cleanup-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  margin: 0 0 20px;
+  padding: 10px 12px;
+
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 10px;
+
+  background: rgba(239, 68, 68, 0.12); /* theme-independent: translucent danger tint */
+  color: var(--danger-color);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.trash-cleanup-warning svg {
+  color: var(--danger-color);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* The Security Passcode field itself lives in SecurityPasscodeField, shared
+   by the Clean up, individual-delete, and bulk-delete dialogs. */
+
+/* ── ACTIONS ───────────────────────────────────────────── */
+
+.trash-cleanup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+
+  /* Balanced gap after the Security Passcode input (or its error message). */
+  margin-top: 20px;
+}
+
+.trash-cleanup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  height: 38px;
+  padding: 0 18px;
+
+  border-radius: 10px;
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
+}
+
+.trash-cleanup-btn-ghost {
+  border: 1px solid var(--border-color, #d1d5db);
+  background: transparent;
+  color: var(--text-secondary, #6b7280);
+}
+
+.trash-cleanup-btn-ghost:hover:not(:disabled) {
+  border-color: var(--text-primary, #111827);
+  color: var(--text-primary, #111827);
+}
+
+.trash-cleanup-btn-danger {
+  border: 1px solid var(--danger-color);
+  background: var(--danger-color);
+  color: var(--on-accent);
+}
+
+.trash-cleanup-btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.25);
+}
+
+.trash-cleanup-btn-primary {
+  border: 1px solid var(--primary-color);
+  background: var(--primary-color);
+  color: var(--on-accent);
+}
+
+.trash-cleanup-btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  box-shadow: 0 5px 12px rgba(37, 99, 235, 0.25);
+}
+
+.trash-cleanup-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.trash-cleanup-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── SMALL SCREENS ─────────────────────────────────────── */
+
+@media (max-width: 520px) {
+  .trash-cleanup-overlay {
+    padding: 12px;
+  }
+
+  .trash-cleanup-dialog {
+    padding: 18px;
+  }
+
+  .trash-cleanup-header {
+    padding-right: 30px;
+  }
+
+  .trash-cleanup-btn {
+    flex: 1 1 auto;
+  }
+}
+
+
+
+

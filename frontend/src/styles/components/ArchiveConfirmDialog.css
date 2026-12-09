@@ -1,0 +1,388 @@
+/* ==========================================
+   ARCHIVE CONFIRMATION DIALOG
+   Sits above ConfirmDialog (100001) so it can
+   never be hidden behind another modal.
+   Supports actionType: "restore" | "delete" | "archive" | "warning"
+   Each type has its own accent color via --archive-accent.
+========================================== */
+
+.archive-overlay {
+  position: fixed;
+  inset: 0;
+
+  background: var(--overlay-bg);
+  backdrop-filter: blur(4px);
+
+  z-index: 100001;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+}
+
+/* ==========================================
+   MODAL
+========================================== */
+
+.archive-modal {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+
+  box-sizing: border-box;
+  padding: 0 24px 20px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+
+  animation: archiveModalAppear 0.18s ease-out;
+}
+
+@keyframes archiveModalAppear {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Accent bar at top — color set via --archive-accent inline style */
+.archive-modal-accent {
+  height: 4px;
+  width: 100%;
+  margin: -1px -1px 0 -1px;
+  background: var(--archive-accent);
+  border-radius: 14px 14px 0 0;
+}
+
+/* ==========================================
+   HEADER
+========================================== */
+
+.archive-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding-top: 18px;
+}
+
+.archive-modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.archive-modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.archive-modal-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.3;
+}
+
+/* Action badge — shows the action verb prominently */
+.archive-action-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ==========================================
+   CLOSE BUTTON
+========================================== */
+
+.archive-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.archive-modal-close:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+/* ==========================================
+   BODY
+========================================== */
+
+.archive-modal-body {
+  margin-bottom: 20px;
+}
+
+.archive-modal-text {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.archive-modal-text strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* ==========================================
+   PERSON HIGHLIGHT
+   Prominent callout showing who the action affects.
+========================================== */
+
+.archive-person-highlight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+
+  border: 2px solid var(--archive-accent);
+  border-radius: 10px;
+
+  background: linear-gradient(90deg, var(--archive-accent) 0.05%, transparent 0.06%);
+
+  animation: archivePersonPulse 2.5s ease-in-out infinite;
+}
+
+@keyframes archivePersonPulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--archive-accent) 6%, transparent); }
+}
+
+.archive-person-label {
+  flex-shrink: 0;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+
+  color: var(--text-muted);
+}
+
+.archive-person-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* ==========================================
+   TYPE-TO-CONFIRM / IDENTITY
+========================================== */
+
+.archive-identity-field {
+  margin-top: 18px;
+}
+
+.archive-modal-prompt {
+  display: block;
+  margin: 18px 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.archive-confirm-word {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.archive-modal-input {
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 2px solid var(--input-border, var(--border-color));
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.archive-modal-input:focus {
+  border-color: var(--archive-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--archive-accent) 8%, transparent);
+}
+
+.archive-modal-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Error when typed word doesn't match */
+.archive-modal-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  animation: archiveShake 0.3s ease;
+}
+
+@keyframes archiveShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+/* ==========================================
+   ACTIONS
+========================================== */
+
+.archive-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.archive-modal-cancel,
+.archive-modal-confirm {
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 20px;
+  font-family: var(--font-family-base);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.archive-modal-cancel {
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+.archive-modal-cancel:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.archive-modal-confirm {
+  border: 2px solid transparent;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.archive-modal-confirm:not(:disabled) {
+  background: var(--archive-accent);
+  border-color: var(--archive-accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--archive-accent) 20%, transparent);
+}
+
+.archive-modal-confirm:not(:disabled):hover {
+  filter: brightness(0.95);
+}
+
+.archive-modal-confirm:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* Disabled state — muted until word is typed */
+.archive-modal-confirm:disabled {
+  background: var(--bg-tertiary);
+  border-color: var(--border-color);
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.archive-modal-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 520px) {
+  .archive-overlay {
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .archive-modal {
+    padding: 0 18px 18px;
+    border-radius: 12px;
+  }
+
+  .archive-modal-header {
+    padding-top: 14px;
+  }
+
+  .archive-modal-title {
+    font-size: 17px;
+  }
+
+  .archive-modal-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .archive-modal-cancel,
+  .archive-modal-confirm {
+    width: 100%;
+  }
+
+  .archive-modal-input {
+    height: 44px;
+    font-size: 14px;
+  }
+}

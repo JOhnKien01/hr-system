@@ -1,0 +1,276 @@
+/* ==========================================
+   CONTRACT SERVICE TOOLBAR
+
+   Control heights, padding, borders and radii match the
+   Plantilla Employees toolbar (components/employees/EmployeeToolbar.css
+   and components/Sorting.css).
+========================================== */
+
+.contract-service-toolbar-wrapper {
+    display: flex;
+    flex-direction: column;
+
+    flex: 0 0 auto;
+
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.contract-service-toolbar {
+    width: 100%;
+
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 12px;
+
+    margin-bottom: 0;
+
+    font-family: var(--font-family-base);
+}
+
+/* ==========================================
+   SEARCH
+========================================== */
+
+.contract-service-search {
+    position: relative;
+
+    flex: 1;
+    min-width: 200px;
+
+    display: flex;
+    align-items: center;
+}
+
+.contract-service-search-input {
+    width: 100%;
+
+    /* Extra left inset keeps the first character clear of the 20px pill curve,
+       and typed/placeholder text is shown in capitals. */
+    padding: 10px 14px 10px 18px;
+
+    text-transform: uppercase;
+
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+
+    outline: none;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-control);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+.contract-service-search-input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+.contract-service-search-input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ==========================================
+   FILTER WRAPPER
+========================================== */
+
+.contract-service-filter {
+    position: relative;
+
+    flex: 0 1 auto;
+    min-width: 160px;
+
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+
+    overflow: visible;
+}
+
+.contract-service-filter .filter-dropdown,
+.contract-service-filter .filter-dropdown-trigger {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.contract-service-filter .filter-dropdown-trigger {
+    padding: 10px 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+
+    background-color: var(--bg-secondary);
+    color: var(--text-secondary);
+
+    font-size: var(--font-size-control);
+
+    /* These filters are custom button dropdowns, so the Lucide chevron in
+       FilterDropdown is the only indicator. Resetting appearance and any
+       background artwork keeps the browser from drawing a second, native
+       arrow beside it if a control is ever rendered as a native select. */
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: none;
+}
+
+/* One chevron, centred on the trigger's line box. */
+.contract-service-filter .filter-dropdown-chevron {
+    display: block;
+
+    flex: 0 0 auto;
+
+    align-self: center;
+
+    margin: 0;
+}
+
+/* The right-most filter opens its menu inward so it never leaves the page. */
+.contract-service-toolbar > .contract-service-filter:last-of-type .filter-dropdown-menu {
+    left: auto;
+    right: 0;
+}
+
+/* ==========================================
+   DATE FILTERS — Date Hired From / To
+========================================== */
+
+.contract-service-date-filter {
+    display: flex;
+    align-items: center;
+
+    flex: 0 1 auto;
+    min-width: 160px;
+
+    height: auto;
+    padding: 0;
+}
+
+.contract-service-date-filter .date-picker-field,
+.contract-service-date-filter .date-picker-input-wrapper {
+    width: 100%;
+    min-width: 0;
+}
+
+.contract-service-date-filter .date-picker-input {
+    width: 100%;
+    height: auto;
+
+    padding: 10px 42px 10px 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-control);
+    font-weight: var(--font-weight-regular);
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.contract-service-date-filter .date-picker-input:hover {
+    border-color: var(--primary-color);
+}
+
+.contract-service-date-filter .date-picker-input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.contract-service-date-filter .date-picker-label {
+    left: 14px;
+
+    color: var(--text-secondary);
+
+    background: var(--bg-secondary);
+
+    font-size: var(--font-size-control);
+    font-weight: var(--font-weight-regular);
+}
+
+.contract-service-date-filter .date-picker-input:focus + .date-picker-label,
+.contract-service-date-filter .date-picker-input:not(:placeholder-shown) + .date-picker-label {
+    top: 2px;
+    left: 20px;
+
+    padding: 1px 5px;
+
+    border-radius: 6px;
+
+    color: var(--primary-color);
+    background: var(--primary-light);
+
+    font-size: 13px;
+}
+
+/* ==========================================
+   RESPONSIVE — matches the Plantilla Employees toolbar
+========================================== */
+
+@media (max-width: 1100px) {
+    .contract-service-toolbar {
+        align-items: stretch;
+    }
+
+    .contract-service-search {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .contract-service-filter {
+        flex: 1 1 calc(50% - 6px);
+        min-width: 140px;
+    }
+
+    .contract-service-toolbar .employees-clear-all {
+        flex-shrink: 0;
+    }
+}
+
+@media (max-width: 768px) {
+    .contract-service-toolbar {
+        gap: 8px;
+    }
+
+    .contract-service-filter {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+}
+
+/* =========================================================
+   UPPERCASE TOOLBAR TEXT
+   Buttons, chips, advanced-filter labels and both the trigger
+   and options of every dropdown. Search inputs stay as typed.
+========================================================= */
+
+.contract-service-toolbar-wrapper .filter-dropdown-trigger,
+.contract-service-toolbar-wrapper .filter-dropdown-option,
+.contract-service-toolbar-wrapper .employees-filters-btn,
+.contract-service-toolbar-wrapper .employees-chip,
+.contract-service-toolbar-wrapper .employees-clear-all,
+.contract-service-toolbar-wrapper .employees-advanced-header h4,
+.contract-service-toolbar-wrapper .employees-advanced-option,
+.contract-service-toolbar-wrapper .employees-advanced-checkbox-label,
+.contract-service-toolbar-wrapper .employees-advanced-reset,
+.contract-service-toolbar-wrapper .employees-advanced-apply {
+    text-transform: uppercase;
+}

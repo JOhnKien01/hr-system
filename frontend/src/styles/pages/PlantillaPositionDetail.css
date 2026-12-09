@@ -1,0 +1,390 @@
+/* =========================================================
+   PLANTILLA POSITION DETAILS — dedicated full-page view/edit
+   ========================================================= */
+
+.ppd-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  padding: 10px 15px 24px;
+  box-sizing: border-box;
+  font-family: var(--font-family-base);
+  color: var(--text-primary);
+}
+
+/* The edit actions are portaled to a fixed bottom bar; leave room for it. */
+.ppd-page.ppd-page--editing {
+  padding-bottom: 76px;
+}
+
+.ppd-page *,
+.ppd-page *::before,
+.ppd-page *::after {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ── HEADER ─────────────────────────────────────────────── */
+
+.ppd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ppd-back:hover {
+  color: var(--primary-color);
+}
+
+.ppd-header-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  box-shadow: var(--card-shadow);
+}
+
+.ppd-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.ppd-header-text {
+  flex: 1 1 240px;
+}
+
+.ppd-header-text h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.ppd-header-text p {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ppd-edit-btn,
+.ppd-save-btn,
+.ppd-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ppd-edit-btn,
+.ppd-save-btn {
+  border: 1px solid var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+}
+
+.ppd-edit-btn:hover,
+.ppd-save-btn:hover:not(:disabled) {
+  background: var(--primary-hover, var(--primary-color));
+}
+
+.ppd-cancel-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+.ppd-cancel-btn:hover:not(:disabled) {
+  background: var(--bg-tertiary, var(--bg-primary));
+}
+
+.ppd-save-btn:disabled,
+.ppd-cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ppd-edit-badge {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── SECTIONS ───────────────────────────────────────────── */
+
+.ppd-section {
+  padding: 20px 22px 22px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  box-shadow: var(--card-shadow);
+}
+
+.ppd-section-head {
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ppd-section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ppd-section-head h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.ppd-grid {
+  display: grid;
+  gap: 16px 20px;
+  margin: 0;
+  align-items: start;
+}
+
+.ppd-grid--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ppd-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* View mode: plain text, no fake inputs. */
+.ppd-detail-field dt {
+  margin: 0 0 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ppd-detail-field dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ppd-detail-field dd.is-empty {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* Edit mode: ordinary labels and inputs, including the shared searchable
+   combo field. The combo's floating label is suppressed here. */
+.ppd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ppd-field > label,
+.ppd-field-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ppd-field > input {
+  width: 100%;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1.5px solid var(--input-border, var(--border-color));
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.ppd-field > input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring, var(--primary-light));
+}
+
+.ppd-field > input.is-invalid {
+  border-color: var(--danger-color);
+}
+
+.ppd-field .field {
+  flex: none;
+  width: 100%;
+}
+
+.ppd-field .field-label,
+.ppd-field .field-error-icon {
+  display: none;
+}
+
+.ppd-field .field input {
+  height: 42px;
+  padding: 0 34px 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  width: 100%;
+}
+
+.ppd-field .combo-dropdown {
+  border-radius: 8px;
+}
+
+.ppd-error {
+  margin: 0;
+  color: var(--danger-color);
+  font-size: 12px;
+}
+
+.ppd-action-dock-overlay {
+  bottom: 12px;
+  padding: 0 15px;
+}
+
+.ppd-action-dock.bulk-bar {
+  width: min(100%, 1200px);
+  max-width: 1200px;
+  min-height: 52px;
+  padding: 8px 12px;
+  gap: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-secondary) 96%, transparent);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.ppd-action-dock .ppd-cancel-btn,
+.ppd-action-dock .ppd-save-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ppd-action-dock .ppd-cancel-btn {
+  background: transparent;
+}
+
+.ppd-action-dock .ppd-cancel-btn:hover:not(:disabled) {
+  background: var(--bg-tertiary, var(--bg-primary));
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.ppd-dirty-note {
+  min-height: 1.2em;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ── RESPONSIVE ─────────────────────────────────────────── */
+
+@media (max-width: 1200px) {
+  .ppd-grid--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ppd-grid--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ppd-page {
+    padding: 8px 12px 20px;
+  }
+
+  .ppd-header-main,
+  .ppd-section {
+    padding: 16px;
+  }
+
+  .ppd-grid--four,
+  .ppd-grid--three {
+    grid-template-columns: 1fr;
+  }
+
+  .ppd-header-main {
+    gap: 12px;
+  }
+
+  .ppd-edit-btn,
+  .ppd-save-btn,
+  .ppd-cancel-btn {
+    width: 100%;
+  }
+
+  .ppd-action-dock-overlay {
+    bottom: 10px;
+    padding: 0 12px;
+  }
+
+  .ppd-action-dock.bulk-bar {
+    padding: 8px 10px;
+  }
+
+  .ppd-action-dock .bulk-bar-actions {
+    width: 100%;
+  }
+
+  .ppd-action-dock .ppd-cancel-btn,
+  .ppd-action-dock .ppd-save-btn {
+    flex: 1;
+  }
+
+  .ppd-dirty-note {
+    width: 100%;
+    text-align: center;
+  }
+}

@@ -1,0 +1,97 @@
+/* Plantilla-only table: same HRIS list chrome, no occupancy/history columns. */
+
+/* Position Management header: title + count on the left, the admin-only
+   "Add Position" action on the right. The shared .ph-header is a column, so
+   this page opts into a row without changing the other Positions screens. */
+/* Admin-only row action (delete). Icon button, danger on hover/focus. */
+.plantilla-positions .ph-col-actions {
+  width: 64px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.plantilla-positions .ph-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.plantilla-positions .ph-row-action:hover {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.plantilla-positions .ph-row-action:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.plantilla-positions .ph-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.plantilla-positions .ph-table {
+  min-width: 820px;
+}
+
+.plantilla-positions .ph-col-no {
+  width: 4%;
+}
+
+.plantilla-positions .ph-col-item {
+  width: 17%;
+}
+
+.plantilla-positions .ph-col-title {
+  width: 28%;
+}
+
+.plantilla-positions .ph-col-grade {
+  width: 8%;
+}
+
+.plantilla-positions .ph-col-unit {
+  width: 20%;
+}
+
+.plantilla-positions .pp-col-level {
+  width: 23%;
+}
+
+/* The whole row opens the detail page; the title button is the keyboard entry. */
+.plantilla-positions .ph-row--clickable {
+  cursor: pointer;
+}
+
+.plantilla-positions .ph-position-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.plantilla-positions .ph-position-link:hover {
+  color: var(--primary-color);
+}
+
+.plantilla-positions .ph-sort-header.is-active {
+  color: var(--primary-color);
+}

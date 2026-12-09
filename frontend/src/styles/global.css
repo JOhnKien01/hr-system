@@ -1,0 +1,902 @@
+/* ==========================================
+   GLOBAL THEME VARIABLES
+========================================== */
+
+:root {
+
+    /* ROOT PALETTE — Neutral: very light gray-blue page, white cards, navy text, one blue accent.
+       Semantic success / warning / error colours are shared by both
+       themes and are never re-tinted per theme. */
+
+
+    /* ==========================================
+       TYPOGRAPHY
+
+       The Plantilla Employees page is the official
+       typography reference for the whole system; these
+       values were measured on it. Arial is the only
+       font family — no web fonts are loaded anywhere.
+
+       Components must read these tokens instead of
+       hard-coding family, size or weight. A page may
+       still declare a size that matches its function
+       (dense tables, compact badges) as long as the
+       value comes from this scale.
+    ========================================== */
+
+    --font-family-base: Arial, Helvetica, sans-serif;
+
+    /* Alias kept so every existing stylesheet reads one source. */
+    --font-family: var(--font-family-base);
+
+    --font-size: 14px;
+
+    /* Hierarchy — page → section → card → body → support */
+    --font-size-page-title: 25px;
+    --font-size-section-title: 18px;
+    --font-size-card-title: 16px;
+    --font-size-body: var(--font-size);
+    --font-size-table: 13px;
+    --font-size-label: 13px;
+    --font-size-control: 14px;
+    --font-size-button: 14px;
+    --font-size-small: 12px;
+    --font-size-badgestatus: 10px;
+    --font-size-caption: 11px;
+
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    --line-height-heading: 1.3;
+    --line-height-body: 1.5;
+    --line-height-tight: 1.2;
+
+
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
+
+    --bg-primary: #f4f6f9;
+
+    --bg-secondary: #ffffff;
+
+    --bg-tertiary: #eef1f5;
+
+
+    /* ==========================================
+       TEXT
+    ========================================== */
+
+    --text-primary: #0f172a;
+
+    --text-secondary: #475569;
+
+    --text-muted: #5d6b7e;
+
+    /* Pure black for employee data rows on the profile pages. */
+    --text-black: #000000;
+
+    /* Initials on the sidebar's light circular avatar. */
+    --avatar-initials: #000000;
+
+
+    /* ==========================================
+       BORDERS
+    ========================================== */
+
+    --border-color: #e2e8f0;
+
+    --border-light: #edf1f6;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+
+    --card-shadow-hover: 0 14px 30px rgba(15, 23, 42, 0.10);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #f1f5f9;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #f8fafc;
+
+    --input-border: #cbd5e1;
+
+    --input-placeholder: #64748b;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
+
+    --primary-color: #2563eb;
+
+    --primary-hover: #1d4ed8;
+
+    --primary-light: #e8f1fe;
+
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #eef2f7;
+
+    --sidebar-text: #475569;
+
+    --sidebar-hover: #e3e9f1;
+
+    --sidebar-shadow: rgba(15, 23, 42, 0.05);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
+
+    --logout-color: #b91c1c;
+
+    --logout-hover: #991b1b;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #eef1f5;
+
+    --scrollbar-thumb: #cbd5e1;
+
+    --scrollbar-thumb-hover: #94a3b8;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
+
+    --success-color: #15803d;
+
+    --success-bg: #dcfce7;
+
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #2563eb;
+
+    --info-bg: #e8f1fe;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(15, 23, 42, 0.24);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #c62828;
+
+    --notification-unread: #e8f1fe;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(37, 99, 235, 0.35);
+
+    --disabled-bg: #eef1f5;
+
+    --disabled-text: #7c8798;
+
+    /* Yellow/amber accent used by the Vacant Plantilla Positions card. */
+    --amber-color: #EAB308;
+
+}
+
+
+
+
+/* ==========================================
+   BLUE THEME
+========================================== */
+
+:root[data-theme="blue"] {
+
+    /* BLUE PALETTE — Pale blue page, blue-tinted sidebar and surfaces, one deeper blue accent.
+       Semantic success / warning / error colours are shared by both
+       themes and are never re-tinted per theme. */
+
+
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
+
+    --bg-primary: #dfe9f9;
+
+    --bg-secondary: #f6faff;
+
+    --bg-tertiary: #cfe0f7;
+
+
+    /* ==========================================
+       TEXT
+    ========================================== */
+
+    --text-primary: #0b2545;
+
+    --text-secondary: #2f4c76;
+
+    --text-muted: #48628a;
+
+    --avatar-initials: #000000;
+
+
+    /* ==========================================
+       BORDERS
+    ========================================== */
+
+    --border-color: #aec8ec;
+
+    --border-light: #c6d9f3;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(30, 64, 175, 0.08);
+
+    --card-shadow-hover: 0 14px 30px rgba(30, 64, 175, 0.12);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #d7e4f8;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #f2f7ff;
+
+    --input-border: #aec8ec;
+
+    --input-placeholder: #4f6889;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
+
+    --primary-color: #1d4ed8;
+
+    --primary-hover: #1e40af;
+
+    --primary-light: #cfe0fb;
+
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #c9dbf5;
+
+    --sidebar-text: #2f4c76;
+
+    --sidebar-hover: #bad0f1;
+
+    --sidebar-shadow: rgba(30, 64, 175, 0.08);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
+
+    --logout-color: #b91c1c;
+
+    --logout-hover: #991b1b;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #cfe0f7;
+
+    --scrollbar-thumb: #aec8ec;
+
+    --scrollbar-thumb-hover: #86a6d8;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
+
+    --success-color: #15803d;
+
+    --success-bg: #dcfce7;
+
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #1d4ed8;
+
+    --info-bg: #cfe0fb;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(11, 37, 69, 0.24);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #c62828;
+
+    --notification-unread: #cfe0fb;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(29, 78, 216, 0.35);
+
+    --disabled-bg: #cfe0f7;
+
+    --disabled-text: #6a7fa3;
+
+}
+
+
+
+
+
+
+
+
+/* ==========================================
+   FIXED LIGHT SURFACE
+
+   Export dialogs and Add forms are fixed Light Mode surfaces: they keep
+   the light palette even while the rest of the application uses the Blue
+   theme, and they stay light when the theme is switched while open.
+
+   The scope re-declares the light colour tokens from :root, so every
+   token-driven rule inside it — including shared components such as the
+   date picker, the select menu and the preview panes — resolves to its
+   light value with no per-property overrides and no !important.
+
+   Elements that are portalled to <body> (date pickers, dropdown panels)
+   are tagged with this same class when they open from a light surface
+   (see utils/lightSurface.js), because a portal does not inherit it by
+   ancestry.
+========================================== */
+
+.force-light-theme {
+
+    /* Native controls (date inputs, selects, scrollbars) follow the theme
+       they are drawn on, so this surface asks for light ones. */
+    color-scheme: light;
+
+    /* BACKGROUNDS */
+
+    --bg-primary: #f4f6f9;
+
+    --bg-secondary: #ffffff;
+
+    --bg-tertiary: #eef1f5;
+
+    /* TEXT */
+
+    --text-primary: #0f172a;
+
+    --text-secondary: #475569;
+
+    --text-muted: #5d6b7e;
+
+    --avatar-initials: #000000;
+
+    /* BORDERS */
+
+    --border-color: #e2e8f0;
+
+    --border-light: #edf1f6;
+
+    /* CARDS / SHADOWS */
+
+    --card-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+
+    --card-shadow-hover: 0 14px 30px rgba(15, 23, 42, 0.10);
+
+    /* HOVER */
+
+    --hover-bg: #f1f5f9;
+
+    /* INPUTS */
+
+    --input-bg: #f8fafc;
+
+    --input-border: #cbd5e1;
+
+    --input-placeholder: #64748b;
+
+    /* PRIMARY */
+
+    --primary-color: #2563eb;
+
+    --primary-hover: #1d4ed8;
+
+    --primary-light: #e8f1fe;
+
+    /* SCROLLBAR */
+
+    --scrollbar-track: #eef1f5;
+
+    --scrollbar-thumb: #cbd5e1;
+
+    --scrollbar-thumb-hover: #94a3b8;
+
+    /* STATUS COLOURS — shared by every theme */
+
+    --success-color: #15803d;
+
+    --success-bg: #dcfce7;
+
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #2563eb;
+
+    --info-bg: #e8f1fe;
+
+    /* OVERLAY */
+
+    --overlay-bg: rgba(15, 23, 42, 0.24);
+
+    /* ACCENT CONTRAST / INTERACTION */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(37, 99, 235, 0.35);
+
+    --disabled-bg: #eef1f5;
+
+    --disabled-text: #7c8798;
+
+}
+
+
+
+
+/* ==========================================
+   APPLICATION WALLPAPER
+
+   One transportation wallpaper for the whole HRIS: the login screen,
+   the Security Passcode screen and every authenticated page. It is
+   painted once on <body> and stays fixed while content scrolls, so
+   navigating between pages never reloads or repositions the image.
+
+   The overlay keeps the wallpaper a quiet backdrop: page headings sit
+   directly on it and must stay readable, while cards and tables keep
+   their own solid surfaces.
+========================================== */
+
+:root {
+
+    --app-wallpaper: url("/wallpaper.png");
+
+    --app-wallpaper-overlay:
+        linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.58) 0%,
+            rgba(243, 249, 255, 0.62) 55%,
+            rgba(224, 238, 252, 0.7) 100%
+        );
+}
+
+
+/* ==========================================
+   GLOBAL
+========================================== */
+
+html {
+
+    margin: 0;
+
+    padding: 0;
+
+    min-height: 100%;
+
+    background:
+        transparent;
+
+    color:
+        var(--text-primary);
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease;
+
+}
+
+
+body {
+
+    margin: 0;
+
+    padding: 0;
+
+    min-height: 100vh;
+
+    font-family: var(--font-family-base);
+
+    background-color:
+        var(--bg-primary);
+
+    background-image:
+        var(--app-wallpaper-overlay),
+        var(--app-wallpaper);
+
+    background-repeat:
+        no-repeat,
+        no-repeat;
+
+    background-position:
+        center,
+        center;
+
+    background-size:
+        cover,
+        cover;
+
+    background-attachment:
+        fixed,
+        fixed;
+
+    color:
+        var(--text-primary);
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease;
+
+}
+
+
+/* ==========================================
+   ROOT
+========================================== */
+
+#root {
+
+    min-height: 100vh;
+
+    /* Transparent so the body wallpaper shows through every route. */
+    background:
+        transparent;
+
+    color:
+        var(--text-primary);
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease;
+
+}
+
+
+/* ==========================================
+   UNIVERSAL BOX SIZING
+========================================== */
+
+* {
+
+    box-sizing: border-box;
+
+}
+
+
+/* ==========================================
+   FORM ELEMENTS
+========================================== */
+
+button,
+input,
+select,
+textarea {
+
+    font-family: var(--font-family-base);
+
+}
+
+
+/* ==========================================
+   BUTTON
+========================================== */
+
+button {
+
+    color: inherit;
+
+}
+
+/* Fallback for native buttons with no component class. :where() keeps this
+   at zero specificity so any page/component rule wins (e.g. link-style
+   buttons) regardless of stylesheet order. Prefer .ui-btn for new UI. */
+:where(button:not([class])) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    min-height: 36px;
+    padding: 0 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-secondary, #ffffff);
+    color: var(--text-secondary);
+
+    font: inherit;
+    font-size: var(--font-size-button, 14px);
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+:where(button:not([class])):hover {
+    border-color: var(--primary-color);
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+:where(button:not([class])):focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+:where(button:not([class])):disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+/* ==========================================
+   LINKS
+========================================== */
+
+a {
+
+    color:
+        var(--primary-color);
+
+}
+
+
+/* ==========================================
+   GLOBAL SCROLLBAR
+========================================== */
+
+* {
+    scrollbar-width: auto;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
+
+/* ==========================================
+   SELECTION
+========================================== */
+
+::selection {
+
+    background:
+        var(--primary-light);
+
+    color:
+        var(--text-primary);
+
+}
+
+
+/* ==========================================
+   SMOOTH THEME TRANSITION
+========================================== */
+
+html,
+body,
+#root,
+.layout,
+.layout-navbar,
+.layout-sidebar,
+.layout-content,
+.navbar,
+.sidebar,
+.dashboard,
+.dashboard-card,
+.stat-card,
+.notification-panel {
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+
+}
+
+
+/* ==========================================
+   NOT SPECIFIED PLACEHOLDER
+   ========================================== */
+
+.not-specified {
+
+    font-size: 0.85em;
+
+    font-style: italic;
+
+    color: var(--danger-color);
+
+    background: var(--danger-bg);
+
+    border-radius:  6px;
+
+    padding:5px 10px;
+
+
+}
+/* ==========================================
+   SPINNER (shared loading indicator)
+   ========================================== */
+
+.spinner {
+
+    display: inline-block;
+
+    width: 15px;
+
+    height: 15px;
+
+    margin-right: 8px;
+
+    vertical-align: -2px;
+
+    border: 2px solid currentColor;
+
+    border-right-color: transparent;
+
+    border-radius: 50%;
+
+    opacity: 0.9;
+
+    animation: spinner-turn 700ms linear infinite;
+
+}
+
+@keyframes spinner-turn {
+
+    to {
+
+        transform: rotate(360deg);
+
+    }
+
+}
+
+/* A disabled button keeps its shape but stops pretending to be clickable. */
+button:disabled {
+
+    cursor: not-allowed;
+
+    opacity: 0.75;
+
+    transform: none !important;
+
+}
+
+/* =========================================================
+   REUSABLE SUSPENSION ACTION BUTTON (crimson red accent)
+   Used by the Employee Profile header "Suspension" action.
+   ========================================================= */
+.suspension-action-btn {
+    border: 1px solid #DC2626;
+
+    background: #FFFFFF;
+
+    color: #DC2626;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.suspension-action-btn:hover:not(:disabled) {
+    background: #DC2626;
+
+    border-color: #DC2626;
+
+    color: #FFFFFF;
+
+    box-shadow: 0 4px 10px rgba(220, 38, 38, 0.25);
+
+    transform: translateY(-1px);
+}

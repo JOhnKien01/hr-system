@@ -1,0 +1,73 @@
+/* SecurityPasscodeConfirmDialog — reuses the Clean up Trash Bin modal shell
+   (TrashCleanupDialog.css) so every permanent-deletion dialog in the Trash Bin
+   looks the same. Only the body bits unique to a selected-record purge live
+   here. */
+
+.trash-confirm-body {
+  margin: 0 0 8px;
+
+  color: var(--text-secondary, #6b7280);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.trash-confirm-count {
+  margin: 0 0 12px;
+
+  color: var(--text-primary, #111827);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.45;
+}
+
+.trash-confirm-names {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  margin-bottom: 16px;
+  padding: 10px 14px;
+
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+
+  background: var(--bg-secondary);
+}
+
+.trash-confirm-names-label {
+  color: var(--text-secondary, #6b7280);
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.trash-confirm-names ul {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.trash-confirm-names li {
+  color: var(--text-primary, #111827);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.trash-confirm-names-more {
+  color: var(--text-muted);
+  font-style: italic;
+}

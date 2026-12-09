@@ -1,0 +1,1143 @@
+.previous-service-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 0 50px;
+  background: var(--overlay-bg);
+  backdrop-filter: blur(3px);
+}
+
+.previous-service-modal {
+  /* Fixed desktop width, responsive only when the screen is smaller. */
+  width: 1480px;
+  max-width: calc(100vw - 36px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* header + actions stay fixed; only the table scrolls */
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  color: var(--text-primary);
+}
+
+.previous-service-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  display: block;
+  padding: 10px 22px 12px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  min-height: 52px;
+}
+
+.previous-service-header-main {
+  text-align: center;
+}
+
+.previous-service-header h2 {
+  position: absolute;
+  left: 22px;
+  top: 10px;
+  margin: 0;
+}
+
+.previous-service-close {
+  position: absolute;
+  right: 22px;
+  top: 10px;
+}
+
+.previous-service-header h2 {
+  margin: 0 0 2px;
+  font-size: 20px;
+}
+
+.previous-service-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.previous-service-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.previous-service-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 20px 12px;
+}
+
+.previous-service-error {
+  margin: 0;
+  color: var(--danger-color);
+  font-size: 13px;
+}
+
+.previous-service-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.previous-service-add-row,
+.previous-service-add-separation,
+.previous-service-remove-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: 600 13px var(--font-family-base);
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.previous-service-add-row:hover:not(:disabled),
+.previous-service-add-separation:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.previous-service-add-row:focus-visible,
+.previous-service-add-separation:focus-visible,
+.previous-service-remove-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.previous-service-add-row:disabled,
+.previous-service-add-separation:disabled,
+.previous-service-remove-row:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.previous-service-add-row {
+  height: 36px;
+  padding: 0 12px;
+}
+
+/* ==========================================
+   TABLE CARD
+========================================== */
+
+.previous-service-table-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  box-shadow: 0 2px 10px var(--card-shadow);
+}
+
+.previous-service-table {
+  width: 100%;
+  min-width: 1320px;
+  border-collapse: collapse;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+  table-layout: fixed;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
+}
+
+/* ==========================================
+   FIXED COLUMN WIDTHS
+
+   Widths remain fixed.
+   Height is allowed to grow based on content.
+========================================== */
+
+.ps-col-num {
+  width: 30px;
+}
+
+.ps-col-date {
+  width: 200px;
+}
+
+.ps-col-designation {
+  width: 170px;
+}
+
+.ps-col-status {
+  width: 130px;
+}
+
+.ps-col-salary {
+  width: 110px;
+}
+
+.ps-col-station {
+  width: 190px;
+}
+
+.ps-col-leave {
+  width: 90px;
+}
+
+.ps-col-cause {
+  width: 150px;
+}
+
+.ps-col-actions {
+  width: 48px;
+}
+
+/* Date / Cause (separation) column — narrowed so the wider
+   From/To date columns get the space instead. */
+.ps-col-separation {
+  width: 145px;
+}
+
+/* ==========================================
+   IMPORT (paste / CSV)
+   ========================================== */
+
+.previous-service-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.previous-service-paste-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font: 600 12px var(--font-family-base);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.previous-service-pastebox {
+  margin: 4px 0 10px;
+  padding: 10px;
+  border: 1px dashed var(--primary-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.previous-service-pastebox textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 90px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color, #d7dce3);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.previous-service-pastebox-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.previous-service-pastebox-import {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.previous-service-pastebox-cancel {
+  padding: 6px 14px;
+  border: 1px solid var(--border-color, #d7dce3);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary, #1f2937);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Separation cell: input on top, OA chip below — flex column so they can
+   never sit side-by-side and squeeze each other */
+.previous-service-separation-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.previous-service-separation-cell .previous-service-text-field {
+  width: 100%;
+}
+
+.previous-service-oa-flag {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--primary-color);
+  cursor: pointer;
+  user-select: none;
+  white-space: normal;
+  text-align: left;
+}
+
+.previous-service-oa-flag:has(.previous-service-oa-icon-active) {
+  border-color: var(--primary-color);
+  background: var(--primary-light);
+}
+
+.previous-service-oa-flag:active {
+  transform: translateY(1px);
+}
+
+.previous-service-oa-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.previous-service-oa-icon:hover {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+  transform: scale(1.08);
+}
+
+.previous-service-oa-icon-active {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  animation: previous-service-oa-pop 0.25s ease;
+}
+
+.previous-service-oa-icon-active:hover {
+  transform: none;
+}
+
+@keyframes previous-service-oa-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* ==========================================
+   HEADER
+   ========================================== */
+
+.previous-service-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 12px 8px;
+  background: var(--primary-light);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* First column header (No.) — sticky left + top (rowSpan=2 corner) */
+.previous-service-table thead tr:first-child th:first-child {
+  left: 0;
+  top: 0;
+  z-index: 6;
+}
+
+/* Last column header (Actions) — sticky right + top (rowSpan=2 corner) */
+.previous-service-table thead tr:first-child th:last-child {
+  right: 0;
+  top: 0;
+  z-index: 6;
+}
+
+.previous-service-table thead tr:first-child th {
+  border-right: 1px solid var(--border-color);
+}
+
+.previous-service-table thead tr:first-child th[rowspan] {
+  border-right: 1px solid var(--border-color);
+}
+
+.previous-service-table thead tr:first-child th:last-child {
+  border-right: none;
+}
+
+.previous-service-table thead tr:last-child th {
+  border-top: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  font-size: 12px;
+  font-weight: 600;
+  top: var(--header-row-height, 0px);
+  z-index: 5;
+}
+
+.previous-service-th-subtitle {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: normal;
+}
+
+.ps-th-number {
+  width: 40px;
+}
+
+/* ==========================================
+   BODY
+========================================== */
+
+/*
+ * IMPORTANT:
+ * Do NOT set a fixed height on tbody rows/cells.
+ *
+ * The tallest content in the row determines the row
+ * height automatically.
+ */
+
+.previous-service-table tbody td {
+  padding: 8px;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-color);
+  transition: background 0.2s ease;
+  overflow: hidden;
+}
+
+/* First column body (No.) — sticky left */
+.previous-service-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg-secondary);
+}
+
+/* Last column body (Actions) — sticky right */
+.previous-service-table tbody td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--bg-secondary);
+}
+
+.previous-service-table tbody td.previous-service-combo-cell {
+  position: relative;
+  overflow: visible;
+}
+
+.previous-service-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.previous-service-table tbody tr:hover td {
+  background: var(--hover-bg);
+}
+
+/* ==========================================
+   INPUTS
+
+   Width is always 100% of the fixed column.
+
+   Height is NOT max-limited because the JSX
+   automatically grows the textareas according
+   to their content.
+========================================== */
+
+.previous-service-table input,
+.previous-service-table textarea,
+.previous-service-table select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: 13px/18px var(--font-family-base);
+  text-align: center;
+  vertical-align: middle;
+  text-overflow: ellipsis;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.previous-service-table input::placeholder,
+.previous-service-table textarea::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+  font: 13px/18px var(--font-family-base);
+  text-align: center;
+}
+
+.previous-service-table input:hover,
+.previous-service-table textarea:hover,
+.previous-service-table select:hover {
+  background: var(--bg-primary);
+  border-color: var(--border-color);
+}
+
+.previous-service-table input:focus,
+.previous-service-table textarea:focus,
+.previous-service-table select:focus {
+  background: var(--bg-primary);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.previous-service-table .previous-service-required-field,
+.previous-service-table .previous-service-required-field textarea,
+.previous-service-table .previous-service-required-cell .date-picker-input {
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
+}
+
+.previous-service-table .previous-service-required-field:focus,
+.previous-service-table .previous-service-required-field textarea:focus,
+.previous-service-table .previous-service-required-cell .date-picker-input:focus {
+  border-color: var(--danger-color);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14); /* theme-independent: red invalid-field ring */
+}
+
+/* Empty required fields marked after a failed submit: the wrapper
+   carries the class, the inner textarea gets the red ring. */
+.previous-service-combo.previous-service-required-field textarea {
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
+}
+
+.previous-service-combo.previous-service-required-field textarea:focus {
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
+}
+
+/* ==========================================
+   SEARCHABLE COMBO
+
+   The wrapper has a minimum control height,
+   but the textarea itself is allowed to grow.
+========================================== */
+
+.previous-service-combo {
+  position: relative;
+  width: 100%;
+  min-height: 34px;
+}
+
+.previous-service-combo input {
+  padding-right: 24px;
+}
+
+.previous-service-combo textarea,
+.previous-service-text-field {
+  width: 100%;
+  min-height: 34px;
+  height: 34px;
+  padding: 7px 8px;
+  overflow: hidden;
+  resize: none;
+  line-height: 18px;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+.previous-service-combo textarea {
+  padding-right: 24px;
+}
+
+.previous-service-combo input:disabled,
+.previous-service-combo textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.previous-service-combo-clear {
+  position: absolute;
+  top: 17px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.previous-service-combo-clear:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+/* ==========================================
+   DROPDOWN
+========================================== */
+
+.previous-service-combo-dropdown {
+  position: fixed;
+  z-index: 100000;
+  max-height: 360px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg-secondary);
+  border: 1px solid var(--primary-color);
+  border-radius: 10px;
+  box-shadow: var(--card-shadow);
+}
+
+.previous-service-combo-dropdown.opens-upward {
+  transform: translateY(3%);
+}
+
+.previous-service-combo-dropdown li {
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.previous-service-combo-dropdown li.highlighted,
+.previous-service-combo-dropdown li:hover {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.previous-service-combo-dropdown li.combo-empty {
+  color: var(--text-muted);
+  cursor: default;
+  font-style: italic;
+}
+
+.previous-service-combo-dropdown li.combo-empty:hover {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* Replace the DATE PICKER section with this */
+
+.previous-service-table .date-picker-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+}
+
+.previous-service-table .date-picker-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+}
+
+.previous-service-table .date-picker-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 30px 7px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: 13px/18px var(--font-family-base);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.previous-service-table .date-picker-input::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+  font: 13px/18px var(--font-family-base);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.previous-service-table .date-picker-input:hover,
+.previous-service-table .date-picker-input:focus {
+  background: var(--bg-primary);
+  border-color: var(--primary-color);
+}
+
+.previous-service-table .date-picker-icon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  transform: translateY(-50%);
+}
+
+/* Clear (X) sits at the far right edge — to the RIGHT of the
+   calendar icon — and the calendar shifts left only while the
+   clear button is actually rendered (a date is set). */
+.previous-service-table .date-picker-clear {
+  right: 2px;
+}
+
+.previous-service-table .date-picker-input-wrapper:has(.date-picker-clear) .date-picker-icon {
+  right: 28px;
+}
+
+.previous-service-table .date-picker-input-wrapper:has(.date-picker-clear) .date-picker-input {
+  padding-right: 60px;
+}
+
+/* ==========================================
+   ROW NUMBER / ACTIONS
+========================================== */
+
+.previous-service-row-number {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.previous-service-row-actions {
+  vertical-align: middle;
+}
+
+.previous-service-remove-row {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0 auto;
+  color: var(--danger-color);
+}
+
+/* ==========================================
+   FOOTER ACTIONS
+========================================== */
+
+.previous-service-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  margin: 0 -20px -20px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+}
+
+.previous-service-clear,
+.previous-service-cancel,
+.previous-service-save {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font: 600 14px var(--font-family-base);
+  cursor: pointer;
+}
+
+.previous-service-clear {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  margin-right: auto;
+}
+
+.previous-service-cancel {
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.previous-service-save {
+  border: 1px solid var(--primary-color);
+  background: var(--primary-color);
+  color: var(--on-accent);
+}
+
+
+@media (max-width: 700px) {
+  .previous-service-overlay {
+    padding: 8px;
+  }
+
+  .previous-service-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 96vh;
+  }
+
+  .previous-service-header {
+    padding: 16px;
+  }
+
+  .previous-service-form {
+    padding: 12px;
+  }
+
+  .previous-service-actions {
+    flex-direction: column-reverse;
+    margin: 0 -12px -12px;
+  }
+
+  .previous-service-clear,
+  .previous-service-cancel,
+  .previous-service-save {
+    width: 100%;
+  }
+}
+
+.previous-service-field-anchor {
+  display: inline-block;
+  width: 100%;
+}
+
+.previous-service-validation-summary {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-color, #dc2626);
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.06);
+  color: var(--text-primary, #111827);
+  max-height: 160px;
+  overflow: auto;
+}
+
+.previous-service-validation-summary strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--danger-color, #dc2626);
+}
+
+.previous-service-validation-summary p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-muted, #6b7280);
+}
+
+.previous-service-validation-summary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.previous-service-validation-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 6px;
+  background: var(--bg-secondary, #ffffff);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+  text-align: left;
+}
+
+.previous-service-validation-link span {
+  font-weight: 400;
+  color: var(--danger-color, #dc2626);
+}
+
+.previous-service-validation-link:hover {
+  border-color: var(--danger-color, #dc2626);
+}
+
+
+.previous-service-inline-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--danger-color, #dc2626);
+}
+
+.previous-service-employee-name {
+  margin: 32px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary, #111827);
+  text-align: center;
+  width: 100%;
+}
+
+/* ==========================================
+   SEPARATION DETAILS (End-of-Service)
+========================================== */
+
+.previous-service-add-separation {
+  height: 36px;
+  padding: 0 12px;
+  background: transparent;
+}
+
+.previous-service-separation {
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  padding: 12px 16px;
+}
+
+.previous-service-separation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.previous-service-separation-header h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.previous-service-separation-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.previous-service-separation-remove,
+.previous-service-separation-collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 12px var(--font-family-base);
+  cursor: pointer;
+}
+
+.previous-service-separation-remove {
+  color: var(--danger-color);
+}
+
+.previous-service-separation-remove:hover,
+.previous-service-separation-collapse:hover {
+  background: var(--bg-primary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.previous-service-separation-remove:hover {
+  color: var(--danger-color);
+}
+
+.previous-service-separation-grid {
+  display: grid;
+  grid-template-columns: 200px minmax(240px, 320px);
+  gap: 12px;
+  align-items: start;
+}
+
+.previous-service-separation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.previous-service-separation-field label {
+  font: 600 12px var(--font-family-base);
+  color: var(--text-muted);
+}
+
+.previous-service-separation-field input,
+.previous-service-separation-field textarea {
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  outline: none;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: 13px/18px var(--font-family-base);
+}
+
+.previous-service-separation-field textarea {
+  min-height: 62px;
+  resize: vertical;
+}
+
+.previous-service-separation-field input:focus,
+.previous-service-separation-field textarea:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* The shared DatePicker is 56px tall with a floating caption; the field
+   beside it is 34px, so the picker is compacted to the same height and
+   radius, and the room for its calendar icon is reserved. */
+.previous-service-separation-field .date-picker-field,
+.previous-service-separation-field .date-picker-input-wrapper {
+  width: 100%;
+  min-width: 0;
+}
+
+.previous-service-separation-field .date-picker-input {
+  height: 34px;
+  min-height: 34px;
+  padding: 7px 34px 7px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: 13px/18px var(--font-family-base);
+}
+
+.previous-service-separation-field .date-picker-input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.previous-service-separation-field .date-picker-icon {
+  right: 3px;
+  width: 26px;
+  height: 26px;
+}
+
+@media (max-width: 700px) {
+  .previous-service-separation-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.previous-service-salary-field {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.previous-service-salary-symbol {
+  margin-right: 2px;
+}
+.previous-service-salary-symbol {
+  font-weight: 700;
+  color: var(--text-primary, #111827);
+}
+.previous-service-salary-field textarea {
+  flex: 1;
+  height: 34px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  line-height: 34px;
+  padding: 0;
+  resize: none;
+  box-sizing: border-box;
+  vertical-align: middle;
+}

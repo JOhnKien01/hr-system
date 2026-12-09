@@ -1,0 +1,231 @@
+/* ==========================================
+   EXPORT MENU (header action dropdown)
+   Trigger mirrors the page's export pills; the panel mirrors the
+   toolbar's filter dropdown so both feel like the same UI kit.
+========================================== */
+
+.export-menu {
+  position: relative;
+}
+
+.export-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: 1px solid var(--primary-color);
+  border-radius: 20px;
+  background: var(--bg-secondary);
+  color: var(--primary-color);
+  font-family: var(--font-family-base);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.export-menu-trigger:hover {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.export-menu-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.export-menu-chevron.open {
+  transform: rotate(180deg);
+}
+
+.export-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 320px;
+  /* The menu can outgrow a short viewport — it scrolls instead of being
+     clipped, and the panel itself never scrolls the page away. */
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  background: var(--bg-secondary, #ffffff);
+  border: 1px solid var(--border-color, #dfe3ea);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  z-index: 1000;
+}
+
+.export-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.export-menu-item:hover {
+  background: var(--hover-bg, #f2f5f9);
+}
+
+.export-menu-item-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 1px;
+  color: var(--primary-color);
+}
+
+.export-menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-menu-item-label {
+  color: var(--text-primary, #1f2a3d);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.export-menu-item-hint {
+  color: var(--text-secondary, #6b7583);
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.export-menu-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--border-color, #dfe3ea);
+}
+
+/* Categories: a title with a short description that expands into its
+   formats. The formats sit indented under the open category. */
+.export-menu-category {
+  padding: 2px 0;
+}
+
+.export-menu-category-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.export-menu-category-button:hover:not(:disabled) {
+  background: var(--hover-bg, #f2f5f9);
+}
+
+.export-menu-category-button:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+
+.export-menu-category-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.export-menu-category-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.export-menu-category-label {
+  color: var(--text-primary, #1f2a3d);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.export-menu-category-description {
+  color: var(--text-secondary, #6b7583);
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.export-menu-category.expanded .export-menu-category-button {
+  background: var(--hover-bg, #f2f5f9);
+}
+
+.export-menu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.export-menu-item:disabled:hover {
+  background: transparent;
+}
+
+/* Scope selector: lets a roster export target the selection or the whole
+   view without guessing ("Selected (N)" vs "All in view (M)"). */
+.export-menu-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border-color, #dfe3ea);
+}
+
+.export-menu-scope-label {
+  color: var(--text-secondary, #6b7583);
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.export-menu-scope-options {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.export-menu-scope-option {
+  padding: 4px 10px;
+  border: 1px solid var(--border-color, #dfe3ea);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #6b7583);
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.export-menu-scope-option:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.export-menu-scope-option.active {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--on-accent);
+}

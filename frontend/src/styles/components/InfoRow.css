@@ -1,0 +1,121 @@
+/* =========================================================
+   INFO ROW
+========================================================= */
+
+.info-row {
+    display: grid;
+
+    grid-template-columns: 40% 60%;
+
+    align-items: center;
+
+    /* Matches the 56px inline editors so switching a row to
+       edit mode doesn't shift the card's rhythm. */
+    min-height: 40px;
+
+    padding: 10px 0;
+
+    border-bottom: 1px solid var(--border-color);
+
+    box-sizing: border-box;
+}
+
+.info-row:last-child {
+    border-bottom: none;
+}
+
+
+/* =========================================================
+   LABEL
+========================================================= */
+
+.info-label {
+    color: var(--text-secondary);
+
+    font-size: 13px;
+    font-weight: 700;
+
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+
+    padding-right: 14px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   VALUE
+========================================================= */
+
+.info-value {
+    color: var(--text-primary);
+
+    font-size: 13px;
+    font-weight: 400;
+
+    line-height: 1.4;
+
+    word-break: break-word;
+}
+
+/* Employee + COS/JO profile cards show labels and values in black, with
+   stored data values uppercase. Placeholders and emails keep their casing. */
+.employee-profile .info-label,
+.employee-profile .info-value {
+    color: var(--text-black);
+}
+
+.employee-profile .info-value {
+    text-transform: uppercase;
+}
+
+.employee-profile .info-value .not-specified,
+.employee-profile .info-value .plain-case {
+    text-transform: none;
+}
+
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+.info-input {
+    width: 100%;
+    height: 38px;
+
+    box-sizing: border-box;
+
+    padding: 0 11px;
+
+    border: 1px solid var(--input-border);
+    border-radius: 7px;
+
+    background: var(--input-bg);
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.info-input:focus {
+    border-color: var(--primary-color);
+
+    background: var(--bg-secondary);
+
+    box-shadow:
+        0 0 0 3px
+        var(--focus-ring);
+}
+
+select.info-input {
+    cursor: pointer;
+}

@@ -1,7 +1,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(34, 39, 43, 0.55);
+  background: var(--overlay-bg);
   overflow-y: auto;
   z-index: 99999;
   padding: 40px 0;
@@ -9,24 +9,24 @@
 }
 
 .modal {
-  background: #FFFFFF;
-  border: 2px solid #E2E4E8;
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
   border-radius: 12px;
-  width: 600px;
+  width: 750px;
   margin: 0 auto;
 }
 
 .modal-header {
   padding: 24px 30px 12px;
-  border-bottom: 1px solid #E2E4E8;
-  background: #F7F8FA;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
   border-radius: 12px 12px 0 0;
 }
 
 
 .modal-body {
   padding: 20px 30px 30px;
-  background: #FFFFFF;
+  background: var(--bg-secondary);
   border-bottom-right-radius: 30px ;
   border-bottom-left-radius: 30px ;
 }
@@ -38,18 +38,40 @@
   margin-bottom: 10px;
 }
 
+.close-btn {
+  grid-column: 1;
+  justify-self: start;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--hover-bg);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.close-btn:hover {
+  background: var(--danger-bg);
+  color: var(--danger-color);
+  border-color: var(--danger-color);
+}
+
 .logo-placeholder {
   grid-column: 2;
   justify-self: center;
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #F1EFE8;
+  background: var(--hover-bg);
 }
 
 .logo-placeholder img {
@@ -59,30 +81,39 @@
   object-position: center;
 }
 
-.date-today {
+.date-time-block {
   grid-column: 3;
   justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.date-today,
+.time-today {
   font-size: 14px;
-  color: #5F5E5A;
+  color: var(--text-secondary);
 }
 
 .form-title {
   text-align: center;
   margin: 0;
-  color: #042C53;
+  color: var(--text-primary);
 }
 
 .form-section {
-    padding:24px;
+    padding:0 24px;
     margin-bottom:20px;
-    background:#FAFBFC;
-    border:1px solid #E8EDF3;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
     border-radius:16px;
 }
 
 .form-section:last-of-type {
   border-bottom: none;
   margin-bottom: 0;
+  padding-bottom: 24px;
 }
 
 .form-section h3 {
@@ -90,7 +121,7 @@
 
     font-size:22px;
 
-    color:#0F172A;
+    color: var(--text-primary);
 
     font-weight:700;
 }
@@ -99,14 +130,29 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: #0912bc;
+  color: var(--primary-color);
   margin: 18px 0 12px;
   font-weight: 600;
 }
 
+/* Red asterisk on subheadings whose sections contain required
+   fields (moved off the individual field labels). Sized larger
+   than the heading text so it reads at a glance. */
+.subheading-required-mark {
+  color: var(--danger-color);
+
+  font-size: 15px;
+
+  font-weight: 700;
+
+  margin-left: 3px;
+
+  vertical-align: -1px;
+}
+
 .form-row {
   display: flex;
-  gap: 20px;
+  gap: 10px;
   margin-bottom: 20px;
 }
 
@@ -119,50 +165,67 @@
 }
 
 .field-label {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 14px;
-  color: #5F5E5A;
-  font-weight: 500;
-  pointer-events: none;
-  transition: all 0.2s ease;
-  background: #F7F8FA;
-  padding: 0 4px;
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 500;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    background: var(--input-bg);
+    padding: 0 5px;
+    z-index: 1;
 }
 
 .field input,
 .field select {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 12px 12px 12px 12px;
-  padding-top: 20px;
-  border-radius: 20px;
-  border: 1px solid #D3D1C7;
-  background: #F7F8FA;
-  font-family: inherit;
-  font-size: inherit;
-  color: #2C2C2A;
-  transition: border-color 0.15s, box-shadow 0.15s;
+    box-sizing: border-box;
+    width: 100%;
+    height: 56px;
+    padding: 20px 14px 8px;
+    border-radius: 14px;
+    border: 1.5px solid var(--input-border);
+    background: var(--input-bg);
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text-primary);
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
 }
 
 .field input:focus,
 .field select:focus {
   outline: none;
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--input-bg);
 }
 
 .field input:focus + .field-label,
 .field input:not(:placeholder-shown) + .field-label,
 .field select:focus + .field-label {
-  top: 0;
-  left: 12px;
+  top: 2px;
+  left: 20px;
   font-size: 13px;
-  color: #185FA5;
-  background: #F7F8FA;
+  font-weight: 500;
+  color: var(--primary-color);
+  background: var(--primary-light);
+  border-radius: 6px;
+  /*border: 1px solid #185FA5;
+    background: #F7F8FA;*/
+  padding: 1px 5px;
   transform: translateY(-50%);
+}
+
+/* Red asterisk for required fields — rendered inside the floating
+   label via the components' `required` prop. */
+.required-mark {
+  color: var(--danger-color);
+
+  font-weight: 700;
 }
 
 .field-preview {
@@ -183,9 +246,9 @@
 }
 
 .preview-value {
-  font-family: monospace;
+  font-family: var(--font-family-base);
   font-size: 13px;
-  color: #2C2C2A;
+  color: var(--text-primary);
   padding: 0;
   background: transparent;
   border: none;
@@ -202,34 +265,414 @@
 .form-actions button {
   padding: 10px 30px;
   border-radius: 20px;
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   font-weight: 500;
   transition: background 0.15s, border-color 0.15s;
 }
 
 .form-actions .cancel-btn {
-  background: #F1EFE8;
-  color: #5F5E5A;
+  background: var(--hover-bg);
+  color: var(--text-secondary);
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
 .form-actions .cancel-btn:hover {
-  background: #FCEBEB;
-  color: #A32D2D;
-  border-color: #F09595;
+  background: var(--danger-bg);
+  color: var(--danger-color);
+  border-color: var(--danger-color);
 }
 
 .form-actions .submit-btn {
-  background: #185FA5;
-  color: #FFFFFF;
-  border-color: #185FA5;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  border-color: var(--primary-color);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
 
 .form-actions .submit-btn:hover {
-  background: #0C447C;
-  border-color: #0C447C;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+/* ---------- CUSTOM COMBO DROPDOWN (not native browser style) ---------- */
+.combo-field {
+  position: relative;
+}
+
+.combo-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--primary-color);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 100000;
+}
+
+.combo-option {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.combo-option.highlighted,
+.combo-option:hover {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.combo-option.combo-empty {
+  color: var(--text-muted);
+  cursor: default;
+  font-style: italic;
+}
+
+.combo-option.combo-empty:hover {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* ---------- FACEBOOK-STYLE ERROR BANNER ---------- */
+.form-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-color);
+  border-left: 4px solid var(--danger-color);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-top: 4px;
+  margin-bottom: 12px;
+  color: var(--danger-color);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form-error svg {
+  flex-shrink: 0;
+  color: var(--danger-color);
+}
+
+/* ---------- INVALID FIELD STATE ---------- */
+.field-invalid input,
+.field-invalid.combo-field input {
+  border-color: var(--danger-color);
+  background: var(--input-bg);
+}
+
+.field-invalid input:focus,
+.field-invalid.combo-field input:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15); /* theme-independent: red invalid-field ring, no danger focus-ring token */
+}
+
+/* ---------- POPUP-STYLE FIELD ERROR (corner badge + hover tooltip) ---------- */
+.field-error-icon {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: var(--bg-secondary);
+  border-radius: 50%;
+  color: var(--danger-color);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  z-index: 2;
+}
+
+.field-error-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: -8px;
+  background: var(--danger-color);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.field-error-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 16px;
+  border: 5px solid transparent;
+  border-top-color: var(--danger-color);
+}
+
+.field-error-icon:hover .field-error-tooltip,
+.field-error-icon:focus .field-error-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+
+/* ---- Additions for auto-filled (read-only) plantilla fields ---- */
+/* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
+
+.field input[disabled] {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+
+/* Match the Plantilla Item No. floating-label background for read-only fields. */
+.field input[disabled]:not(:placeholder-shown) + .field-label {
+  background: var(--primary-light);
+}
+
+.form-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 4px 0 12px;
+}
+
+/* ---- Additions for auto-filled (read-only) plantilla fields ---- */
+/* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
+
+.field input[disabled] {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+
+/* Match the Plantilla Item No. floating-label background for read-only fields. */
+.field input[disabled]:not(:placeholder-shown) + .field-label {
+  background: var(--primary-light);
+}
+
+.form-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 4px 0 12px;
+}
+
+/* ---- Clear (X) button on dropdown/combo fields ---- */
+
+.combo-field {
+  position: relative;
+}
+
+/* Room on the right of the text so it doesn't run under the button */
+.combo-field input {
+  padding-right: 32px;
+}
+
+.combo-clear-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.combo-clear-btn:hover {
+  background: var(--hover-bg);
+  color: var(--text-secondary);
+}
+
+/* When both the clear button and the error icon are present, push the
+   error icon further right so they don't overlap */
+.combo-field.field-invalid input {
+  padding-right: 56px;
+}
+
+.combo-field .field-error-icon {
+  right: 8px;
+}
+
+.combo-field .combo-clear-btn {
+  right: 32px;
+}
+
+.combo-field:not(.field-invalid) .combo-clear-btn {
+  right: 8px;
+}
+
+/* ---- PH mobile number field (+63 prefix) ---- */
+.phone-field {
+  position: relative;
+}
+
+.phone-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.phone-input-group:focus-within {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.phone-prefix {
+  padding: 20px 4px 12px 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: inherit;
+  user-select: none;
+  border-right: 1px solid var(--border-color);
+  margin-right: 8px;
+}
+
+.phone-input-group input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 12px 12px 12px 0;
+  padding-top: 20px;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text-primary);
+}
+
+.phone-input-group input:focus {
+  outline: none;
+}
+
+.phone-input-group input::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+.phone-field-label {
+  position: absolute;
+  left: 50px;
+  top: 50%;
+  font-size: 14px;
+  color: var(--text-secondary);
+  background: var(--input-bg);
+  font-weight: 500;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  padding: 0 5px;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.phone-field:focus-within .phone-field-label,
+.phone-field.phone-field-filled .phone-field-label {
+  top: 0;
+  left: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--primary-color);
+  background: var(--primary-light);
+  border-radius: 6px;
+  padding: 1px 5px;
+  transform: translateY(-50%);
+}
+
+.field-invalid .phone-input-group {
+  border-color: var(--danger-color);
+  background: var(--input-bg);
+}
+
+.field-invalid .phone-input-group:focus-within {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15); /* theme-independent: red invalid-field ring, no danger focus-ring token */
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+
+  -webkit-text-fill-color: var(--text-primary) !important;
+  caret-color: var(--text-primary) !important;
+
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* ---------- Registration review ---------- */
+.registration-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 8px 0 0;
+}
+
+.review-notice {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.review-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.review-grid span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.review-grid strong {
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 780px) {
+  .modal {
+    width: calc(100% - 24px);
+  }
+
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

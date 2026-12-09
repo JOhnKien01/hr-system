@@ -1,0 +1,953 @@
+/* =========================================================
+   RECORD AUDIT — Certificate History / Export Logs
+
+   Same panel, header, table and pagination language as the
+   Suspension tab, so the two new tabs read as part of the
+   existing Employee Profile rather than a separate module.
+   ========================================================= */
+
+.record-audit-wrapper {
+    width: 100%;
+}
+
+.record-audit-panel {
+    margin-top: 8px;
+    padding: 20px;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px var(--card-shadow);
+}
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+.record-audit-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    margin: -20px -20px 16px;
+    padding: 14px 20px;
+
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+    border-radius: 11px 11px 0 0;
+}
+
+.record-audit-header h3 {
+    margin: 0 0 5px;
+
+    color: var(--primary-color);
+
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.record-audit-header p {
+    margin: 0;
+    max-width: 70ch;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.record-audit-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.record-audit-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 7px 12px;
+
+    border-radius: 999px;
+
+    background: var(--info-bg);
+    color: var(--info-color);
+
+    font-size: 11px;
+    font-weight: 700;
+
+    white-space: nowrap;
+}
+
+.record-audit-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+    padding: 0;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: transparent;
+    color: var(--text-muted);
+
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.record-audit-icon-btn:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
+}
+
+.record-audit-icon-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.audit-spin {
+    animation: record-audit-spin 0.9s linear infinite;
+}
+
+@keyframes record-audit-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================================
+   TOOLBAR — search, filters, date range
+   ========================================================= */
+
+.record-audit-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    margin-bottom: 14px;
+}
+
+.record-audit-search {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    flex: 1 1 260px;
+    min-width: 210px;
+    height: 36px;
+    padding: 0 11px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-primary);
+    color: var(--text-muted);
+}
+
+.record-audit-search:focus-within {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.record-audit-search input {
+    flex: 1;
+    min-width: 0;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+}
+
+.record-audit-search input::placeholder {
+    color: var(--text-muted);
+}
+
+.record-audit-search-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 2px;
+
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+
+    cursor: pointer;
+}
+
+.record-audit-search-clear:hover {
+    color: var(--text-primary);
+}
+
+.record-audit-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    height: 36px;
+    padding: 0 10px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-primary);
+
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.record-audit-date input {
+    border: none;
+    outline: none;
+
+    background: transparent;
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+}
+
+.record-audit-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    height: 36px;
+    padding: 0 11px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: transparent;
+    color: var(--text-muted);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.record-audit-reset:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+/* =========================================================
+   TABLE
+   ========================================================= */
+
+.record-audit-table-wrapper {
+    width: 100%;
+
+    overflow-x: auto;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+.record-audit-table {
+    width: 100%;
+    min-width: 780px;
+
+    border-collapse: collapse;
+}
+
+.record-audit-table-wide {
+    min-width: 1080px;
+}
+
+.record-audit-table thead {
+    background: var(--bg-tertiary);
+}
+
+.record-audit-table th {
+    padding: 12px 14px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+    font-weight: 700;
+
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    text-align: left;
+    white-space: nowrap;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.record-audit-table td {
+    padding: 13px 14px;
+
+    color: var(--text-primary);
+
+    font-size: 12px;
+    line-height: 1.45;
+
+    vertical-align: middle;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.record-audit-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.record-audit-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.record-audit-table tbody tr:hover {
+    background: var(--bg-tertiary);
+}
+
+.record-audit-actions-head {
+    text-align: right;
+}
+
+.record-audit-primary {
+    font-weight: 600;
+}
+
+.record-audit-mono {
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.record-audit-count-cell {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.record-audit-subtext {
+    display: block;
+    max-width: 220px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.record-audit-format {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 3px 7px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+/* =========================================================
+   STATUS
+   ========================================================= */
+
+.record-audit-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 5px 10px;
+
+    border-radius: 999px;
+
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.record-audit-status-success {
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+.record-audit-status-failed {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+/* =========================================================
+   ROW ACTIONS
+   ========================================================= */
+
+.record-audit-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.record-audit-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    height: 29px;
+    padding: 0 9px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--primary-color);
+    border-radius: 6px;
+
+    background: transparent;
+    color: var(--primary-color);
+
+    font-family: var(--font-family-base);
+    font-size: 11px;
+    font-weight: 700;
+
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.record-audit-action-btn:hover:not(:disabled) {
+    background-color: var(--primary-color);
+    color: #fff;
+}
+
+.record-audit-action-muted {
+    border-color: var(--border-color);
+    color: var(--text-secondary);
+}
+
+.record-audit-action-muted:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+/* Same outlined button treatment as Download, with the original black Details color. */
+.record-audit-action-black {
+    border-color: var(--border-color);
+    color: #000;
+}
+
+.record-audit-action-black:hover:not(:disabled) {
+    background-color: #4b5563;
+    border-color: #4b5563;
+    color: #fff;
+}
+
+.record-audit-action-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Keep the action column's width stable while revealing Delete on hover or keyboard focus. */
+.record-audit-delete-action {
+    color: var(--danger-color);
+    border-color: color-mix(in srgb, var(--danger-color) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(3px);
+    transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.record-audit-table tbody tr:hover .record-audit-delete-action,
+.record-audit-table tbody tr:focus-within .record-audit-delete-action {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+}
+
+.record-audit-delete-action:hover:not(:disabled) {
+    background-color: var(--danger-color);
+    border-color: var(--danger-color);
+    color: #fff;
+}
+
+.record-audit-delete-field {
+    margin-top: 16px;
+}
+
+.record-audit-password-input {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.record-audit-password-input input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    padding: 0 11px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+}
+
+.record-audit-password-input input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.record-audit-password-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.record-audit-password-toggle:hover:not(:disabled) {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.record-audit-delete-error {
+    display: block !important;
+    margin-top: 8px;
+    color: var(--danger-color) !important;
+    font-size: 12px;
+    font-weight: 500 !important;
+}
+
+@media (hover: none) {
+    .record-audit-delete-action {
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+    }
+}
+
+/* =========================================================
+   PAGINATION
+   ========================================================= */
+
+.record-audit-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+
+    margin-top: 12px;
+
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.record-audit-pages {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.record-audit-page-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.record-audit-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+
+    background: transparent;
+    color: var(--text-secondary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.record-audit-page-btn:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
+}
+
+.record-audit-page-btn.active {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.record-audit-page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.record-audit-page-ellipsis {
+    padding: 0 2px;
+    color: var(--text-muted);
+}
+
+/* =========================================================
+   DETAILS MODAL
+   ========================================================= */
+
+.audit-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100002;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: var(--overlay-bg);
+    backdrop-filter: blur(3px);
+}
+
+.audit-modal {
+    width: 100%;
+    max-width: 720px;
+    max-height: 90vh;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 18px 48px var(--card-shadow);
+}
+
+.audit-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+
+    padding: 16px 20px;
+
+    background: var(--bg-tertiary);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.audit-modal-header h2 {
+    margin: 0 0 3px;
+
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.audit-modal-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.audit-modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+    padding: 0;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+    color: var(--text-muted);
+
+    cursor: pointer;
+}
+
+.audit-modal-close:hover {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.audit-modal-body {
+    flex: 1;
+    min-height: 0;
+
+    padding: 18px 20px;
+
+    overflow-y: auto;
+}
+
+.audit-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px 20px;
+
+    margin: 0;
+}
+
+.audit-details-row {
+    min-width: 0;
+
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.audit-details-row dt {
+    margin-bottom: 3px;
+
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.audit-details-row dd {
+    margin: 0;
+
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+.record-audit-note {
+    margin: 14px 0 0;
+
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.record-audit-warning {
+    padding: 10px 12px;
+
+    border: 1px solid var(--warning-color);
+    border-radius: 8px;
+
+    background: var(--warning-bg);
+    color: var(--warning-color);
+}
+
+.record-audit-preview {
+    width: 100%;
+    height: 430px;
+
+    margin-top: 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-primary);
+}
+
+.record-audit-detail-section {
+    margin-top: 16px;
+}
+
+.record-audit-detail-section h4 {
+    margin: 0 0 8px;
+
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.record-audit-employee-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+
+    max-height: 190px;
+    margin: 0;
+    padding: 0;
+
+    overflow-y: auto;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    list-style: none;
+}
+
+.record-audit-employee-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 8px 11px;
+
+    color: var(--text-primary);
+    font-size: 12px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.record-audit-employee-list li:last-child {
+    border-bottom: none;
+}
+
+.record-audit-employee-item {
+    color: var(--text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.audit-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    padding: 13px 20px;
+
+    background: var(--bg-tertiary);
+    border-top: 1px solid var(--border-color);
+}
+
+.record-audit-modal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    height: 32px;
+    padding: 0 13px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+
+    background: transparent;
+    color: var(--text-secondary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.record-audit-modal-btn:hover:not(:disabled) {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.record-audit-modal-muted {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.record-audit-modal-muted:hover:not(:disabled) {
+    background: var(--primary-light);
+    color: var(--primary-color-deep);
+}
+
+.record-audit-modal-primary {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.record-audit-modal-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    color: var(--on-accent);
+}
+
+.record-audit-modal-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 760px) {
+    .record-audit-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .record-audit-header-actions {
+        align-self: flex-start;
+    }
+
+    .record-audit-search {
+        flex-basis: 100%;
+    }
+
+    .record-audit-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .audit-modal-body {
+        padding: 14px 16px;
+    }
+
+    .audit-modal-header,
+    .audit-modal-footer {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}

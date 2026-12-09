@@ -1,0 +1,669 @@
+.suspension-records-panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px var(--card-shadow);
+    padding: 20px;
+    margin-top: 8px;
+}
+
+.suspension-record-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    margin: -20px -20px 18px;
+    padding: 14px 20px;
+
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+
+    border-radius: 11px 11px 0 0;
+}
+
+.suspension-record-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.suspension-record-label {
+    margin: 0 0 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.suspension-record-header h3 {
+    margin: 0;
+    color: var(--primary-color);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.suspension-record-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--info-bg);
+    color: var(--info-color);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.profile-suspension-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.suspension-action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--primary-color);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.suspension-action-button:hover {
+    background: var(--primary-color);
+    color: var(--on-accent);
+    box-shadow: 0 4px 10px var(--focus-ring);
+}
+
+.suspension-remove-button {
+    padding: 8px 14px;
+    border: 1px solid var(--warning-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--warning-color);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.suspension-remove-button:hover {
+    background: var(--warning-bg);
+}
+
+
+/* =========================
+   ROW ACTIONS
+   ========================= */
+
+.suspension-history-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.suspension-history-edit-btn,
+.suspension-history-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--danger-color);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.85);
+    transition:
+        opacity 0.15s ease,
+        visibility 0.15s ease,
+        transform 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.suspension-history-edit-btn {
+    color: var(--primary-color);
+}
+
+.suspension-history-table tbody tr:hover .suspension-history-edit-btn,
+.suspension-history-table tbody tr:hover .suspension-history-delete-btn,
+.suspension-history-edit-btn:focus-visible,
+.suspension-history-delete-btn:focus-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+}
+
+.suspension-history-edit-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
+}
+
+.suspension-history-delete-btn:hover {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+.suspension-history-edit-btn:active,
+.suspension-history-delete-btn:active {
+    transform: scale(0.92);
+}
+
+/* =========================
+   DATE CARDS
+   ========================= */
+
+.suspension-record-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.suspension-field-card,
+.suspension-remarks-card {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.suspension-field-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.suspension-field-label {
+    color: var(--text-muted);
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.suspension-field-card strong {
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+
+/* =========================
+   REMARKS
+   ========================= */
+
+.suspension-remarks-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.suspension-remarks-card p {
+    margin: 0;
+    color: var(--text-primary);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+
+/* =========================
+   EDITING DATE PICKER
+   ========================= */
+
+.suspension-field-card .date-picker-field {
+    width: 100%;
+    margin: 0;
+}
+
+.suspension-field-card .date-picker-input-wrapper {
+    width: 100%;
+}
+
+.suspension-field-card .date-picker-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+
+/* =========================
+   REMARKS TEXTAREA
+   ========================= */
+
+.suspension-remarks-input {
+    width: 100%;
+    min-height: 100px;
+    padding: 12px 14px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+
+    resize: vertical;
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.suspension-remarks-input:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.suspension-remarks-input::placeholder {
+    color: var(--text-muted);
+}
+
+/* =========================================================
+   SUSPENSION WRAPPER
+   ========================================================= */
+
+.suspension-records-wrapper {
+    width: 100%;
+}
+
+
+/* =========================================================
+   HISTORY PANEL
+   ========================================================= */
+
+.suspension-history-panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px var(--card-shadow);
+    padding: 20px;
+    margin-top: 18px;
+}
+
+
+/* =========================================================
+   HISTORY HEADER
+   ========================================================= */
+
+.suspension-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    margin: -20px -20px 16px;
+    padding: 14px 20px;
+
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+
+    border-radius: 11px 11px 0 0;
+}
+
+.suspension-history-header h3 {
+    margin: 0 0 5px;
+
+    color: var(--primary-color);
+
+    font-size: 14px;
+    font-weight: 700;
+
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.suspension-history-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+}
+
+
+/* =========================================================
+   HISTORY COUNT
+   ========================================================= */
+
+.suspension-history-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 7px 12px;
+
+    border-radius: 999px;
+
+    background: var(--info-bg);
+    color: var(--info-color);
+
+    font-size: 11px;
+    font-weight: 700;
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   HISTORY EMPTY
+   ========================================================= */
+
+.suspension-history-empty {
+    min-height: 90px;
+
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+
+    background: var(--bg-tertiary);
+}
+
+
+/* =========================================================
+   TABLE WRAPPER
+   ========================================================= */
+
+.suspension-history-table-wrapper {
+    width: 100%;
+
+    overflow-x: auto;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+
+/* =========================================================
+   TABLE
+   ========================================================= */
+
+.suspension-history-table {
+    width: 100%;
+
+    border-collapse: collapse;
+
+    min-width: 700px;
+}
+
+
+/* =========================================================
+   TABLE HEADER
+   ========================================================= */
+
+.suspension-history-table thead {
+    background: var(--bg-tertiary);
+}
+
+.suspension-history-table th {
+    padding: 13px 14px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+    font-weight: 700;
+
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    text-align: center;
+
+    border-bottom: 1px solid var(--border-color);
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   TABLE BODY
+   ========================================================= */
+
+.suspension-history-table td {
+    padding: 14px;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+
+    text-align: center;
+
+    border-bottom: 1px solid var(--border-color);
+
+    vertical-align: middle;
+}
+
+.suspension-history-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.suspension-history-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.suspension-history-table tbody tr:hover {
+    background: var(--bg-tertiary);
+}
+
+
+/* =========================================================
+   REMARKS COLUMN
+   ========================================================= */
+
+.suspension-history-remarks {
+    max-width: 350px;
+
+    line-height: 1.5;
+
+    white-space: normal;
+}
+
+/* Rows derived from the service history (no suspension_id) */
+.suspension-history-derived {
+    font-size: 0.85em;
+    opacity: 0.6;
+    white-space: nowrap;
+}
+
+/* Placeholder in the Action column for rows this module cannot delete
+   (service-record-derived or already removed suspensions). */
+.suspension-history-action-note {
+    display: inline-flex;
+    justify-content: center;
+
+    width: 32px;
+
+    color: var(--text-muted);
+    font-size: 13px;
+
+    cursor: help;
+}
+
+
+/* =========================================================
+   STATUS BADGES
+   ========================================================= */
+
+/* Same status-pill metrics as the app.tables' status badges
+   (.employee-badge, loaded by the Service Record module): 999px radius,
+   10px caps, bold weight and 5px/12px padding. Only the colours differ. */
+.suspension-status {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 5px 12px;
+
+    border-radius: 999px;
+
+    font-size: var(--font-size-badgestatus, 10px);
+    font-weight: var(--font-weight-bold, 700);
+    line-height: 1.2;
+
+    text-transform: uppercase;
+
+    white-space: nowrap;
+}
+
+
+/* ACTIVE */
+
+.suspension-status-active {
+    background: var(--info-bg);
+    color: var(--info-color);
+}
+
+
+/* PENDING (start date in the future) */
+
+.suspension-status-pending {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+}
+
+
+/* SCHEDULED (legacy alias) */
+
+.suspension-status-scheduled {
+    background: var(--info-bg);
+    color: var(--info-color);
+}
+
+
+/* SERVED */
+
+.suspension-status-served {
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+
+/* NO RECORD */
+
+.suspension-status-no-record {
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
+}
+
+
+/* =========================
+   RESPONSIVE
+   ========================= */
+
+@media (max-width: 700px) {
+    .suspension-record-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .suspension-record-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .suspension-record-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .suspension-history-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .suspension-history-count {
+        align-self: flex-start;
+    }
+}
+/* =========================
+   EDIT-MODE BUTTONS
+   Save / Cancel pair shown
+   while a suspension is
+   being added or updated.
+   ========================= */
+
+.suspension-cancel-button {
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.suspension-cancel-button:hover:not(:disabled) {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.suspension-action-button:disabled,
+.suspension-cancel-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================
+   REMOVED RECORDS
+   Soft-removed suspensions
+   stay in the history table,
+   struck through with a
+   "Lifted" or "Served" badge.
+   ========================= */
+
+.suspension-status-lifted {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+.suspension-history-row-removed td {
+    color: var(--text-muted);
+    text-decoration: line-through;
+    text-decoration-color: rgba(156, 163, 175, 0.55);
+}
+
+.suspension-history-row-removed .suspension-status {
+    text-decoration: none;
+}

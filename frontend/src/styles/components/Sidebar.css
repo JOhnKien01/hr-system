@@ -1,229 +1,684 @@
-.sidebar {
-  width: 78px;
-  min-width: 78px;
-  max-width: 260px;
-  height: 100%;
-  background: #edf7fc;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-sizing: border-box;
-  border-right: 1px solid #dbeafe;
-  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.05);
-  position: relative;
+/*
+ * Sidebar. Floating card ported from the WorkMate reference repository.
+ * Geometry rule: every icon is centered in the rail, so collapsing never moves an icon.
+ * Motion: transform, opacity and size only, on the spring curves from mainlayout.css.
+ */
+
+/* ---------- Card (shared shell: float wrapper + scrolling panel) ---------- */
+
+.sb-float {
+  position: absolute;
   z-index: 20;
-  white-space: nowrap;
-  transition: width 0.28s ease;
-}
-
-.sidebar:hover,
-.sidebar.open {
-  width: 240px;
-}
-
-/* Logo */
-
-.sidebar-logo {
+  inset: var(--sidebar-gap);
   display: flex;
-  align-items: center;
-  gap: 15px;
-  padding: 20px 22px;
-  min-height: 72px;
 }
 
-.sidebar-logo-img {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
-  flex-shrink: 0;
+.sb-panel {
+  --item-h: 55px;
+  --icon-x: calc((var(--rail-w) - 26px) / 2);
+
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  max-height: 100%;
+  min-height: 0;
+  padding-bottom: 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+  color: var(--sidebar-text);
+  box-sizing: border-box;
 }
 
-.sidebar-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #0f172a;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.18s ease 0.18s, visibility 0.18s ease 0.18s;
+.sb-panel[data-collapsed="false"] {
+  overflow: hidden;
 }
 
-.sidebar.open .sidebar-title,
-.sidebar:hover .sidebar-title {
-  opacity: 1;
-  visibility: visible;
+/* Expanded sidebar: decorative background image (collapsed rail keeps its
+   solid surface). Image covers the whole panel; the bottom wave stays
+   anchored because the panel is more portrait than the artwork. */
+.sb-panel[data-collapsed="false"],
+.sb-panel:not([data-collapsed="true"]) {
+  background-image: url("/sidebar-design.png");
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
 }
 
-/* Menu */
-
-.sidebar-menu {
+/* Keep navigation items from covering the decorative bottom wave. */
+.sb-panel[data-collapsed="false"] .sb-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: clamp(56px, 10vh, 96px);
   display: flex;
   flex-direction: column;
-  gap: 25px;
-  padding: 20px 12px 0;
 }
 
-/* Items */
-
-.sidebar-item {
+.sb-panel[data-collapsed="false"] .sb-body > nav,
+.sb-panel[data-collapsed="false"] .sb-list,
+.sb-panel[data-collapsed="false"] .sb-group {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  height: 50px;
-  min-height: 50px;
-  border-radius: 999px;
-  padding: 0 18px;
-  margin: 0 6px;
-  color: #475569;
-  text-decoration: none;
-  transition: all 0.25s ease;
+  flex-direction: column;
+}
+
+/* Expanded mode: nav sizing, spacing, and states. */
+.sb-panel[data-collapsed="false"] .sb-item {
+  color: #1e3a5f;
+  font-size: 16px;
+  font-weight: 500;
+  height: 54px;
+  padding: 0 16px 0 var(--icon-x);
+  border-radius: 10px;
+  transition: color 180ms ease, background-color 180ms ease;
+  flex: 0 0 auto;
+}
+.sb-panel[data-collapsed="false"] .sb-item__icon {
+  color: #1e3a5f;
+}
+.sb-panel[data-collapsed="false"] .sb-item__icon::before {
+  opacity: 0;
+}
+.sb-panel[data-collapsed="false"] .sb-item:hover:not(.sb-item--active),
+.sb-panel[data-collapsed="false"] .sb-item:focus-visible:not(.sb-item--active) {
+  color: #ffffff;
+  background: var(--primary-color);
+}
+.sb-panel[data-collapsed="false"] .sb-item:hover:not(.sb-item--active) .sb-item__icon,
+.sb-panel[data-collapsed="false"] .sb-item:focus-visible:not(.sb-item--active) .sb-item__icon {
+  color: #ffffff;
+}
+.sb-panel[data-collapsed="false"] .sb-item--active,
+.sb-panel[data-collapsed="false"] .sb-item--active:hover,
+.sb-panel[data-collapsed="false"] .sb-item--active:focus-visible {
+  color: #ffffff;
+  background: var(--primary-color);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.sb-panel[data-collapsed="false"] .sb-item--active .sb-item__icon,
+.sb-panel[data-collapsed="false"] .sb-item--active:hover .sb-item__icon,
+.sb-panel[data-collapsed="false"] .sb-item--active:focus-visible .sb-item__icon {
+  color: #ffffff;
+}
+
+.sb-panel[data-collapsed="false"] .sb-head {
+  --pic: 112px;
+  padding: 16px 16px 10px;
+}
+.sb-panel[data-collapsed="false"] .sb-head::before {
+  height: calc(30px + var(--pic) / 2);
+}
+.sb-panel[data-collapsed="false"] .sb-profile {
+  margin-top: 12px;
+}
+.sb-panel[data-collapsed="false"] .sb-profile__name {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.sb-panel[data-collapsed="false"] .sb-group {
+  gap: 12px;
+}
+.sb-panel[data-collapsed="false"] .sb-group__label {
+  height: 30px;
+  margin-bottom: 0;
+  flex: 0 0 auto;
+}
+.sb-panel[data-collapsed="false"] .contract-service-text {
+  line-height: 1.2;
+  align-self: center;
+}
+
+/* Collapsed rail: keep the icon white on hover/active (never black). */
+.sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-item__icon,
+.sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-item__icon,
+.sb-panel[data-collapsed="true"] .sb-item--active .sb-item__icon {
+  color: #ffffff;
+}
+
+/* Labels leave fast and arrive a beat after the card has opened. */
+.sb-fade {
+  transition: opacity 240ms var(--ease-out) 90ms;
+}
+.sb-panel[data-collapsed="true"] .sb-fade {
+  opacity: 0;
+  transition: opacity 110ms ease-out;
+}
+
+/* ---------- Header: profile on a soft band, big picture with a blue check ---------- */
+
+.sb-head {
+  --pic: 112px;
+
   position: relative;
-  overflow: visible;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 16px 12px;
+  text-align: center;
 }
 
-.sidebar-item svg {
-  min-width: 20px;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+/* The band ends at the picture's middle, so the picture overlaps its edge. */
+.sb-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(36px + var(--pic) / 2); /* top padding + profile gap + half the picture */
+  background: var(--primary-color);
+  transition: opacity 240ms var(--ease-out) 60ms;
+}
+
+.sb-profile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 18px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.sb-pic {
+  position: relative;
   display: block;
+  width: var(--pic);
+  height: var(--pic);
+  transition:
+    width var(--dur-base) var(--ease-spring),
+    height var(--dur-base) var(--ease-spring);
 }
 
-.sidebar-item span {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.18s ease 0.18s, visibility 0.18s ease 0.18s;
-  white-space: nowrap;
-  display: inline-block;
-}
-
-.sidebar.open .sidebar-item span,
-.sidebar:hover .sidebar-item span {
-  opacity: 1;
-  visibility: visible;
-}
-
-.sidebar:not(.open):not(:hover) .sidebar-item {
-  justify-content: center;
-  padding: 0;
-  width: 50px;
-  min-width: 50px;
-  margin: 0 auto;
-  overflow: visible;
-}
-
-.sidebar.open .sidebar-item,
-.sidebar:hover .sidebar-item {
-  margin: 0 8px;
-  padding: 0 20px;
-}
-
-.sidebar:not(.open):not(:hover) .sidebar-item span {
-  display: none;
-  width: 0;
-  margin: 0;
-}
-
-/* Hover */
-
-.sidebar-item:hover {
-  background: #f1f5f9;
-  color: #2563eb;
-}
-
-/* Active */
-
-.sidebar-item.active {
-  background: linear-gradient(
-      90deg,
-      #2563eb,
-      #3b82f6
-    );
-  color: white;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.30);
-  border-radius: 999px;
-}
-
-.sidebar-item.active svg {
-  color: white;
-}
-
-/* Footer */
-
-.sidebar-footer {
-  margin-top: auto;
-  padding-bottom: 20px;
-}
-
-/* Logout */
-
-.logout-btn {
-  width: calc(100% - 40px);
-  height: 50px;
-  min-height: 50px;
-  border: none;
-  outline: none;
-  border-radius: 999px;
+.sb-pic__img {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 0 18px;
-  margin: 0 6px;
-  background: transparent;
-  cursor: pointer;
-  color: #dc2626;
-  transition: all 0.25s ease;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--hover-bg);
+  box-shadow: 0 0 0 4px var(--sidebar-bg);
+  color: var(--text-muted);
+  transition: box-shadow 180ms ease, transform var(--dur-press) ease-out;
+}
+.sb-pic__img > svg {
+  width: 60%;
+  height: 60%;
+}
+.sb-pic__img > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+/* Initials stand in for a missing photo; scale with the avatar at every breakpoint. */
+.sb-pic__initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--avatar-initials);
+  font-size: calc(var(--pic) * 0.42);
+  font-weight: 700;
+  line-height: 1;
+}
+.sb-profile:hover .sb-pic__img {
+  box-shadow:
+    0 0 0 4px var(--sidebar-bg),
+    0 0 0 6px var(--primary-color);
+}
+/* Press feedback on the picture, never on .sb-pic itself. */
+.sb-profile:active .sb-pic__img {
+  transform: scale(0.97);
+}
+
+.sb-profile__name {
+  margin-top: 12px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    opacity 240ms var(--ease-out) 90ms,
+    height var(--dur-base) var(--ease-spring),
+    margin var(--dur-base) var(--ease-spring);
+}
+
+/* On the rail: hide profile/account header; show only nav icons. */
+.sb-panel[data-collapsed="true"] .sb-head {
+  display: none;
+}
+
+/* ---------- Body and separator ---------- */
+
+.sb-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* ---------- Nav ---------- */
+
+.sb-list {
+  position: relative;
+}
+
+.sb-group__label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-left: var(--icon-x);
+  color: var(--text-secondary);
+  /* System mono stands in for the reference's IBM Plex Mono eyebrows. */
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* On the rail the group name becomes a short tick, under the icons. */
+.sb-group__label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: var(--icon-x);
+  width: 20px;
+  height: 1px;
+  background: var(--input-border);
+  opacity: 0;
+  transition: opacity 110ms ease-out;
+}
+.sb-panel[data-collapsed="true"] .sb-group__label::after {
+  opacity: 0;
+}
+
+.sb-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: var(--item-h);
+  padding: 0 20px 0 var(--icon-x);
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sb-panel[data-collapsed="true"] .sb-item {
+  width: var(--rail-w);
+  justify-content: center;
+  padding: 0;
   overflow: visible;
 }
 
-.logout-btn:hover {
-  background: linear-gradient(
-    90deg,
-    #ef4444,
-    #dc2626
-  );
-  color: white;
-  box-shadow: 0 8px 18px rgba(220,38,38,.35);
-  transform: translateX(4px);
+.sb-panel[data-collapsed="true"] .sb-item__icon > svg {
+  width: 22px;
+  height: 22px;
 }
-.logout-btn:hover svg {
-  color: white;
+.sb-item:focus-visible {
+  outline: none; /* the sliding highlight is the focus indicator */
+}
+.sb-item--active,
+.sb-item:hover,
+.sb-item:focus-visible,
+.sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] {
+  color: var(--primary-hover);
+}
+/* The icon's own colour is declared here, so it does not inherit the blue
+   label colour above; hover/focus keep it white over the blue circle. */
+.sb-item--active .sb-item__icon,
+.sb-item:hover .sb-item__icon,
+.sb-item:focus-visible .sb-item__icon {
+  color: var(--on-accent, #ffffff);
 }
 
-.logout-btn span {
+.sb-item__icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  transition:
+    transform var(--dur-press) ease-out,
+    color 200ms ease;
+}
+.sb-item:active .sb-item__icon {
+  transform: scale(0.88);
+}
+
+/* Active-page circle. The ::before paints behind the icon (it is generated
+   before the child SVG), is absolutely centred so it never shifts the row,
+   and every item uses the same 40px circle around the same 24px icon box. */
+.sb-item__icon::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary-color);
   opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.18s ease 0.18s, visibility 0.18s ease 0.18s;
-  white-space: nowrap;
-  display: inline-block;
+  transform: translate(-50%, -50%) scale(0.85);
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease,
+    background-color 200ms ease;
 }
-
-.sidebar:hover .logout-btn span,
-.sidebar.open .logout-btn span {
+/* Same circle for the active page and for hovering/focusing any item (one
+   pseudo-element, so active + hover never stacks a second background). */
+.sb-item--active .sb-item__icon::before,
+.sb-item:hover .sb-item__icon::before,
+.sb-item:focus-visible .sb-item__icon::before {
   opacity: 1;
-  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
 }
 
-.sidebar:not(.open):not(:hover) .logout-btn {
-  justify-content: center;
+/* Breathing room between menu items. */
+.sb-item + .sb-item {
+  margin-top: 6px;
+}
+
+/* Two-line menu label (Contract of Service / Job Order). */
+.contract-service-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.contract-service-text > span {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Hover highlight: a light tile inset from the edges that exists only under the
+   pointer (or keyboard focus), glides between rows, and fades out in place. */
+.sb-indicator {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  z-index: 0;
+  width: calc(100% - 16px);
+  height: var(--item-h);
+  border-radius: 10px;
+  background: var(--hover-bg);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity 200ms ease;
+}
+.sb-indicator[data-visible="true"] {
+  opacity: 1;
+}
+.sb-indicator[data-ready="true"] {
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    opacity 200ms ease;
+}
+/* On the rail the CSS pill replaces the sliding tile: the tile's own rounded
+   shape (10px, gray) used to bleed through the pill's left arc while both
+   faded, which the eye reads as a broken left edge. No tile, no overlap. */
+.sb-panel[data-collapsed="true"] .sb-indicator,
+.sb-panel[data-collapsed="false"] .sb-indicator {
+  display: none;
+}
+
+/* Expanded sidebar: keep all items visible without scrollbar on shorter screens */
+@media (max-height: 1080px) {
+  .sb-panel[data-collapsed="false"] .sb-head { --pic: 106px; padding: 14px 14px 8px; }
+  .sb-panel[data-collapsed="false"] .sb-head::before { height: calc(26px + var(--pic) / 2); }
+  .sb-panel[data-collapsed="false"] .sb-profile { margin-top: 10px; }
+  .sb-panel[data-collapsed="false"] .sb-profile__name { margin-top: 8px; font-size: 16px; }
+  .sb-panel[data-collapsed="false"] .sb-group { gap: 10px; }
+  .sb-panel[data-collapsed="false"] .sb-group__label { height: 28px; margin-bottom: 0; }
+  .sb-panel[data-collapsed="false"] .sb-item { height: 52px; font-size: 16px; }
+  .sb-panel[data-collapsed="false"] .sb-body { padding-bottom: clamp(48px, 9vh, 84px); }
+}
+
+@media (max-height: 900px) {
+  .sb-panel[data-collapsed="false"] .sb-head { --pic: 94px; padding: 10px 12px 6px; }
+  .sb-panel[data-collapsed="false"] .sb-head::before { height: calc(20px + var(--pic) / 2); }
+  .sb-panel[data-collapsed="false"] .sb-profile { margin-top: 8px; }
+  .sb-panel[data-collapsed="false"] .sb-profile__name { margin-top: 6px; font-size: 15px; }
+  .sb-panel[data-collapsed="false"] .sb-group { gap: 6px; }
+  .sb-panel[data-collapsed="false"] .sb-group__label { height: 24px; font-size: 11px; margin-bottom: 0; }
+  .sb-panel[data-collapsed="false"] .sb-item { height: 48px; font-size: 15px; gap: 12px; }
+  .sb-panel[data-collapsed="false"] .sb-body { padding-bottom: clamp(40px, 8vh, 72px); }
+}
+
+@media (max-height: 768px) {
+  .sb-panel[data-collapsed="false"] .sb-head { --pic: 82px; padding: 8px 10px 4px; }
+  .sb-panel[data-collapsed="false"] .sb-head::before { height: calc(16px + var(--pic) / 2); }
+  .sb-panel[data-collapsed="false"] .sb-profile { margin-top: 6px; }
+  .sb-panel[data-collapsed="false"] .sb-profile__name { margin-top: 4px; font-size: 14px; }
+  .sb-panel[data-collapsed="false"] .sb-group { gap: 4px; }
+  .sb-panel[data-collapsed="false"] .sb-group__label { height: 22px; font-size: 10px; letter-spacing: 0.12em; margin-bottom: 0; }
+  .sb-panel[data-collapsed="false"] .sb-item { height: 44px; font-size: 14px; gap: 10px; }
+  .sb-panel[data-collapsed="false"] .sb-body { padding-bottom: clamp(32px, 7vh, 60px); }
+}
+
+/* On the rail the card stops right below the last item instead of filling the column. */
+.sb-float[data-collapsed="true"] .sb-panel {
+  align-self: flex-start;
+  height: auto;
+}
+
+/* ---------- Collapsed rail: hover pill that expands to the right ---------- */
+
+/* The pill (and its label) must paint outside the rail, so the collapsed
+   card drops its clip. Collapsed content always fits — no scroll to lose. */
+.sb-panel[data-collapsed="true"] {
+  flex: 0 0 var(--rail-w);
+  min-width: 0;
+  overflow: visible;
+}
+
+/* Solid-blue capsule behind the icon; widens rightward on hover/focus so it
+   reads as the blue circle expanding into the full pill. Lives in the item's
+   own stacking context (item z-index: 1), so it rides above the sliding
+   indicator and the page content without any JS. */
+.sb-panel[data-collapsed="true"] .sb-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8px;
+  z-index: -1;
+  width: 60px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary-color);
+  box-shadow:
+    0 10px 25px -5px rgba(37, 99, 235, 0.25), /* theme-independent: accent glow, no matching token */
+    0 4px 10px -4px rgba(37, 99, 235, 0.15);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    width 260ms ease-out,
+    opacity 160ms ease-out,
+    background-color 220ms ease;
+}
+
+/* Active page on the rail: a light-blue capsule around the blue icon circle,
+   so leaving a hovered item returns here rather than to a bare circle. */
+.sb-panel[data-collapsed="true"] .sb-item--active::before {
+  width: 60px;
+  opacity: 1;
+  background: var(--primary-light, #eff6ff);
+}
+
+/* Collapsed rail only: the label colour changes a touch more slowly than the
+   expanded list, matching the capsule animation. */
+.sb-panel[data-collapsed="true"] .sb-item {
+  transition: color 220ms ease;
+}
+
+.sb-panel[data-collapsed="true"] .sb-item__label {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 230px;
+  transform: translateY(-50%);
+  text-align: center;
+  /* Invisible (opacity 0 via .sb-fade) but still inside the clickable
+     NavLink and stretching 230px into the content area. Opacity does
+     not remove hit-testing, so keep it click-through until the hover
+     pill makes it visible — otherwise the invisible strip steals
+     content clicks (e.g. table checkboxes) and navigates. */
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"]::before,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible::before {
+    width: 230px;
+    opacity: 1;
+    /* Beats the active-at-rest light-blue capsule above. */
+    background: var(--primary-color);
+  }
+
+  /* On the solid-blue capsule both the glyph and the revealed label are white.
+     Scoped to the collapsed panel so the expanded list keeps its blue label. */
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"],
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible {
+    color: var(--on-accent, #ffffff);
+  }
+
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-item__icon,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-item__icon {
+    color: var(--on-accent, #ffffff);
+  }
+
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-fade,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-fade {
+    opacity: 1;
+    transition: opacity 200ms ease-out 80ms;
+  }
+
+  /* Visible pill keeps its clicks; hidden labels stay click-through. */
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-item__label,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-item__label,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-within .sb-item__label {
+    pointer-events: auto;
+  }
+}
+
+/* ---------- Collapse toggle: sits half outside the card's right edge and rides it ---------- */
+
+.sb-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 24px;
+  left: calc(100% - 14px);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  width: 50px;
-  min-width: 50px;
-  margin: 0 auto;
+  border: 1px solid var(--input-border);
+  border-radius: 50%;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+.sb-toggle:hover {
+  color: var(--primary-hover);
+}
+/* Press feedback and the caret flip go on the icon. */
+.sb-toggle > svg {
+  transition: transform var(--dur-base) var(--ease-spring), scale var(--dur-press) ease-out;
+}
+.sb-toggle:active > svg {
+  scale: 0.8;
+}
+.sb-float[data-collapsed="true"] .sb-toggle > svg {
+  transform: rotate(180deg);
 }
 
-/* =========================
-   SCROLLBAR
-========================= */
+/* ---------- Tooltips: the toggle's own, and the rail's shared one that follows the icon ---------- */
 
-.sidebar::-webkit-scrollbar {
-  width: 6px;
+.sb-toggle__tip,
+.sb-tip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
 }
 
-.sidebar::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 20px;
+.sb-toggle__tip {
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translate(-4px, -50%);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.sb-toggle__tip kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.6;
+}
+.sb-toggle:hover .sb-toggle__tip,
+.sb-toggle:focus-visible .sb-toggle__tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition:
+    opacity 160ms ease 250ms,
+    transform var(--dur-fast) var(--ease-spring) 250ms;
 }
 
+.sb-tip {
+  top: 0;
+  left: calc(var(--rail-w) + 12px);
+  transform: translateY(calc(var(--tip-y) - 50%));
+  transition: opacity 120ms ease, transform var(--dur-fast) var(--ease-spring);
+}
+.sb-tip[data-visible="true"] {
+  opacity: 1;
+}
 
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-panel,
+  .sb-toggle,
+  .sb-pic,
+  .sb-profile__name,
+  .sb-item__icon::before,
+  .sb-panel[data-collapsed="true"] .sb-item::before {
+    transition-duration: 1ms;
+  }
+}

@@ -1,0 +1,146 @@
+/* ==========================================
+   LOAD STATE MESSAGE
+
+   Mirrors the centered empty-state treatment used on
+   the History page: icon, headline, then detail.
+   ========================================== */
+
+.load-state {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  padding: 64px 24px;
+
+  text-align: center;
+}
+
+/* ==========================================
+   ICON
+   ========================================== */
+
+.load-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 48px;
+  height: 48px;
+
+  margin-bottom: 6px;
+
+  background: var(--danger-bg);
+
+  border: 1px solid var(--danger-color);
+  border-radius: 8px;
+
+  color: var(--danger-color);
+}
+
+/* ==========================================
+   TITLE
+   ========================================== */
+
+.load-state-title {
+  margin: 0;
+
+  color: var(--text-primary);
+
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-bold);
+}
+
+/* ==========================================
+   TECHNICAL DETAILS
+   ========================================== */
+
+.load-state-details {
+  margin-top: 2px;
+}
+
+.load-state-details summary {
+  width: fit-content;
+
+  margin: 0 auto;
+
+  color: var(--text-muted);
+
+  font-size: 12px;
+
+  cursor: pointer;
+
+  user-select: none;
+}
+
+.load-state-details summary:hover {
+  color: var(--text-secondary);
+}
+
+.load-state-details-text {
+  display: block;
+
+  max-width: 46ch;
+
+  margin: 8px auto 0;
+
+  padding: 8px 10px;
+
+  background: var(--bg-secondary);
+
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+
+  color: var(--text-muted);
+
+  font-size: 12px;
+
+  text-align: left;
+
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* ==========================================
+   LOADING
+   ========================================== */
+
+.load-state-loading {
+  padding: 48px 24px;
+}
+
+.load-state-spinner {
+  width: 22px;
+  height: 22px;
+
+  margin-bottom: 6px;
+
+  flex-shrink: 0;
+
+  border: 2px solid var(--border-color);
+  border-top-color: var(--primary-color);
+
+  border-radius: 50%;
+
+  animation: load-state-spin 0.8s linear infinite;
+}
+
+@keyframes load-state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================
+   RESPONSIVE
+   ========================================== */
+
+@media (max-width: 600px) {
+  .load-state {
+    padding: 40px 18px;
+  }
+}

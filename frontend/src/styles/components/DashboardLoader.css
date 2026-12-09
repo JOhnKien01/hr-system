@@ -1,0 +1,559 @@
+/* ==========================================
+   GENERIC LOADER
+========================================== */
+
+.loader {
+    width: 100%;
+    box-sizing: border-box;
+    color: var(--text-primary);
+
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+
+    animation:
+        loaderFadeIn 0.3s ease;
+}
+
+/* ==========================================
+   SKELETON BASE
+========================================== */
+
+.loader-skeleton {
+    background:
+        linear-gradient(
+            90deg,
+            var(--bg-tertiary) 25%,
+            var(--hover-bg) 50%,
+            var(--bg-tertiary) 75%
+        );
+
+    background-size:
+        200% 100%;
+
+    animation:
+        loaderShimmer 1.5s ease-in-out infinite;
+
+    border-radius: 8px;
+}
+
+/* ==========================================
+   LOADING STATUS
+========================================== */
+
+.loader-status {
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content: center;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 16px 16px 8px;
+
+    text-align: center;
+}
+
+/* ==========================================
+   SPINNER
+========================================== */
+
+.loader-spinner {
+    width: 20px;
+
+    height: 20px;
+
+    flex-shrink: 0;
+
+    border:
+        3px solid
+        var(--hover-bg);
+
+    border-top-color:
+        var(--primary-color);
+
+    border-radius: 50%;
+
+    animation:
+        loaderSpin 0.8s linear infinite;
+}
+
+/* ==========================================
+   STATUS TITLE
+========================================== */
+
+.loader-status-title {
+    margin: 0;
+
+    color: #0b1f3f;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* ==========================================
+   STATUS MESSAGE
+========================================== */
+
+.loader-status-message {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* ==========================================
+   STATISTICS GRID
+========================================== */
+
+.loader-stats-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            5,
+            minmax(0, 1fr)
+        );
+
+    gap: 12px;
+
+    margin-bottom: 12px;
+}
+
+/* ==========================================
+   STAT CARD
+========================================== */
+
+.loader-stat-card {
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    width: 100%;
+
+    padding: 12px 14px;
+
+    background:
+        var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 14px;
+
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
+
+    box-sizing: border-box;
+
+    overflow: hidden;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+.loader-stat-card::before {
+    content: "";
+
+    position: absolute;
+
+    top: 0;
+    left: 0;
+
+    width: 100%;
+    height: 4px;
+}
+
+.loader-stat-card--blue::before {
+    background: #2563eb;
+}
+
+.loader-stat-card--green::before {
+    background: #16a34a;
+}
+
+.loader-stat-card--orange::before {
+    background: #ea580c;
+}
+
+.loader-stat-card--amber::before {
+    background: var(--amber-color, #eab308);
+}
+
+.loader-stat-card--purple::before {
+    background: #7c3aed;
+}
+
+/* ==========================================
+   STAT ICON
+========================================== */
+
+.loader-stat-icon {
+    width: 40px;
+
+    height: 40px;
+
+    flex-shrink: 0;
+
+    border-radius: 10px;
+}
+
+/* ==========================================
+   STAT CONTENT
+========================================== */
+
+.loader-stat-content {
+    flex: 1;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+}
+
+.loader-stat-label {
+    width: 100%;
+
+    height: 14px;
+
+    border-radius: 5px;
+}
+
+.loader-stat-number {
+    width: 60px;
+
+    height: 28px;
+
+    border-radius: 6px;
+}
+
+/* ==========================================
+   DASHBOARD TABS SKELETON
+========================================== */
+
+.loader-tabs {
+    display: flex;
+
+    align-items: center;
+
+    gap: 4px;
+
+    margin-bottom: 10px;
+
+    padding: 3px;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 999px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.loader-tab {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    flex: 0 0 auto;
+
+    padding: 6px 13px;
+
+    border-radius: 999px;
+}
+
+.loader-tab .loader-tab-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+}
+
+.loader-tab .loader-tab-label {
+    width: 76px;
+    height: 13px;
+    border-radius: 999px;
+}
+
+.loader-tab--active,
+.loader-tab--active:hover {
+    background: var(--primary-color);
+}
+
+.loader-tab--active .loader-tab-icon,
+.loader-tab--active .loader-tab-label {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+/* ==========================================
+   ORGANIZATIONAL OVERVIEW SKELETON
+   Reuses the organizational unit module's real
+   classes so the skeleton keeps its exact layout,
+   proportions and responsive behaviour.
+========================================== */
+
+.ou-sidebar-search > .loader-skeleton {
+    width: 100%;
+    height: 32px;
+    border-radius: 8px;
+}
+
+.ou-unit-icon > .loader-skeleton {
+    width: 14px;
+    height: 14px;
+}
+
+.ou-unit-code > .loader-skeleton {
+    width: 60px;
+    height: 11px;
+}
+
+.ou-unit-name > .loader-skeleton {
+    width: 110px;
+    height: 12px;
+}
+
+.ou-unit-badge > .loader-skeleton {
+    width: 100%;
+    height: 14px;
+}
+
+.ou-header-label > .loader-skeleton {
+    width: 90px;
+    height: 10px;
+}
+
+.ou-header-code > .loader-skeleton {
+    width: 140px;
+    height: 20px;
+}
+
+.ou-header-name > .loader-skeleton {
+    width: 170px;
+    height: 13px;
+}
+
+.ou-stat-icon > .loader-skeleton {
+    width: 14px;
+    height: 14px;
+}
+
+.ou-stat-label > .loader-skeleton {
+    width: 90px;
+    height: 11px;
+}
+
+.ou-stat-value > .loader-skeleton {
+    width: 36px;
+    height: 18px;
+}
+
+.ou-panel-head h4 > .loader-skeleton {
+    width: 150px;
+    height: 12px;
+}
+
+.ou-breakdown th > .loader-skeleton,
+.ou-breakdown td > .loader-skeleton {
+    width: 100%;
+    height: 10px;
+}
+
+.ou-donut-wrap > .loader-skeleton {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.ou-donut-center strong > .loader-skeleton {
+    width: 44px;
+    height: 18px;
+}
+
+.ou-donut-center span > .loader-skeleton {
+    width: 80px;
+    height: 8px;
+}
+
+.ou-legend-label > .loader-skeleton {
+    width: 100%;
+    height: 10px;
+}
+
+.ou-legend-value > .loader-skeleton {
+    width: 30px;
+    height: 12px;
+}
+
+.ou-legend-pct > .loader-skeleton {
+    width: 34px;
+    height: 10px;
+}
+
+.ou-search > .loader-skeleton {
+    width: 240px;
+    height: 32px;
+    border-radius: 16px;
+}
+
+.ou-table-controls > .loader-skeleton {
+    width: 120px;
+    height: 32px;
+    border-radius: 16px;
+}
+
+.ou-reset > .loader-skeleton {
+    width: 60px;
+    height: 14px;
+}
+
+.ou-table th > .loader-skeleton,
+.ou-table td > .loader-skeleton {
+    width: 100%;
+    height: 10px;
+}
+
+/* ==========================================
+   SHIMMER
+========================================== */
+
+@keyframes loaderShimmer {
+
+    0% {
+        background-position:
+            200% 0;
+    }
+
+    100% {
+        background-position:
+            -200% 0;
+    }
+
+}
+
+/* ==========================================
+   SPINNER
+========================================== */
+
+@keyframes loaderSpin {
+
+    from {
+        transform:
+            rotate(0deg);
+    }
+
+    to {
+        transform:
+            rotate(360deg);
+    }
+
+}
+
+/* ==========================================
+   FADE IN
+========================================== */
+
+@keyframes loaderFadeIn {
+
+    from {
+        opacity: 0;
+        transform:
+            translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform:
+            translateY(0);
+    }
+
+}
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 1100px) {
+
+    .loader-stats-grid {
+        grid-template-columns:
+            repeat(
+                2,
+                minmax(0, 1fr)
+            );
+    }
+
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .loader {
+        padding: 18px;
+    }
+
+    .loader-stats-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .loader-stat-card {
+        padding: 18px;
+    }
+
+    .loader-stat-icon {
+        width: 58px;
+        height: 58px;
+    }
+}
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+
+    .loader {
+        padding: 14px;
+    }
+
+    .loader-stat-card {
+        gap: 15px;
+    }
+
+    .loader-stat-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+    }
+
+    .loader-status {
+        padding: 14px 16px 6px;
+    }
+
+}

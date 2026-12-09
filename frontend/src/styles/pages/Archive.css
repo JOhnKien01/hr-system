@@ -1,0 +1,1124 @@
+/* ==========================================
+   ARCHIVE PAGE
+========================================== */
+
+.archive-page-shell {
+  height: calc(100vh - 70px);
+  min-height: 0;
+
+  padding: 10px 15px;
+
+  box-sizing: border-box;
+
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+
+  background: transparent;
+  color: var(--text-primary);
+
+  font-family: var(--font-family-base);
+}
+
+@media (max-width: 768px) {
+  .archive-page-shell {
+    height: calc(100vh - 95px);
+  }
+}
+
+/* ==========================================
+   PAGE HEADER
+========================================== */
+
+.archive-page-header {
+  flex: 0 0 auto;
+
+  position: relative;
+
+  margin-bottom: 14px;
+}
+
+.archive-page-title {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  margin: 0;
+
+  color: var(--text-primary);
+
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
+
+  line-height: var(--line-height-tight);
+}
+
+.archive-total-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 50px;
+  height: 30px;
+
+  padding: 0 9px;
+
+  border-radius: 999px;
+
+  background: var(--primary-light);
+  color: var(--primary-color);
+
+  font-size: 20px;
+  font-weight: 800;
+
+  line-height: 1;
+}
+
+/* ==========================================
+   TABS
+========================================== */
+
+.archive-tabs {
+  flex: 0 0 auto;
+
+  display: flex;
+
+  gap: 4px;
+
+  width: fit-content;
+
+  padding: 4px;
+
+  margin-bottom: 14px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+
+  background: var(--bg-secondary);
+}
+
+.archive-tab {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 8px 14px;
+
+  border: none;
+  border-radius: 9px;
+
+  background: transparent;
+
+  color: var(--text-secondary);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.archive-tab:hover {
+  background: var(--hover-bg);
+
+  color: var(--text-primary);
+}
+
+.archive-tab.active {
+  background: var(--primary-color);
+
+  color: var(--on-accent);
+
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+
+.archive-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 20px;
+  height: 20px;
+
+  padding: 0 6px;
+
+  border-radius: 999px;
+
+  background: var(--bg-tertiary);
+
+  color: var(--text-muted);
+
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.archive-tab.active .archive-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+
+  color: var(--on-accent);
+}
+
+/* ==========================================
+   TOOLBAR
+========================================== */
+
+/* Header action buttons (export, clean up, ...) on Archive/Trash pages */
+.header-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Clean up button — opens the Trash Bin bulk-cleanup dialog */
+.trash-cleanup-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  height: 38px;
+  padding: 0 16px;
+
+  border: 1px solid var(--danger-color);
+  border-radius: 20px;
+
+  background: var(--danger-color);
+  color: var(--on-accent);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+  white-space: nowrap;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.trash-cleanup-open-btn:hover {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
+}
+
+.trash-cleanup-open-btn:active {
+  transform: scale(0.97);
+}
+
+
+.archive-toolbar {
+  flex: 0 0 auto;
+
+  display: flex;
+
+  gap: 12px;
+
+  margin-bottom: 14px;
+}
+
+.archive-search-wrap {
+  position: relative;
+
+  flex: 1;
+
+  min-width: 200px;
+
+  max-width: 420px;
+}
+
+.archive-search-icon {
+  position: absolute;
+
+  left: 14px;
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  color: var(--text-muted);
+
+  pointer-events: none;
+}
+
+.archive-search {
+  width: 100%;
+
+  box-sizing: border-box;
+
+  padding: 10px 36px 10px 40px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+
+  background: var(--input-bg);
+
+  color: var(--text-primary);
+
+  font-family: var(--font-family-base);
+  font-size: 14px;
+
+  outline: none;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* Match the shared sort control height to the archive search field.
+   Trash Bin reuses this toolbar, so both pages stay aligned. */
+.archive-toolbar .employees-sort-group {
+  height: 38px;
+}
+
+.archive-toolbar .employees-sort-control .filter-dropdown-trigger {
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.archive-search::placeholder {
+  color: var(--text-muted);
+}
+
+.archive-search:focus {
+  border-color: var(--primary-color);
+
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.archive-search-clear {
+  position: absolute;
+
+  right: 10px;
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 22px;
+  height: 22px;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 50%;
+
+  background: transparent;
+
+  color: var(--text-muted);
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.archive-search-clear:hover {
+  background: var(--hover-bg);
+
+  color: var(--text-primary);
+}
+
+/* ==========================================
+   TABLE SIZING (ARCHIVE ONLY)
+
+   The Archive page reuses the Employees and Contract
+   table components, so these overrides are scoped
+   under .archive-page-shell — other pages are not
+   affected. Adjust the values below to resize.
+========================================== */
+
+/* WIDTH
+   The table fills the page shell by default.
+   Set max-width to something like 1100px for a
+   narrower, centered table. */
+
+.archive-page-shell .employees-table-container,
+.archive-page-shell .contract-service-table-wrapper {
+  max-width: 100%;
+
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* HEIGHT
+   The table stretches to fill the leftover page
+   height (flex: 1). Give the container a max-height
+   to keep it shorter, e.g. max-height: 600px. */
+
+.archive-page-shell .employees-table-container {
+  flex: 1 1 auto;
+
+  max-height: 100%;
+}
+
+/* ROW DENSITY
+   Cell padding and font size control how tall each
+   row is. Smaller padding = tighter table, e.g.
+   padding: 8px 12px; font-size: 13px. */
+
+.archive-page-shell .employees-table th,
+.archive-page-shell .employees-table td,
+.archive-page-shell .contract-service-table-archive th,
+.archive-page-shell .contract-service-table-archive td {
+  padding: 14px 16px;
+
+  font-size: 14px;
+}
+
+/* ==========================================
+   ARCHIVE EMPLOYEE — COLUMN WIDTHS
+
+   One rule per column, in display order. The table
+   uses table-layout: fixed, so these widths are
+   honored exactly. Use % (of table width) or px.
+   Keep the total roughly 100%.
+========================================== */
+
+/* Column 1 — Plantilla Item Number */
+.archive-page-shell .employees-table colgroup .col-plantilla {
+  width: 14%;
+}
+
+/* Column 2 — Position Title */
+.archive-page-shell .employees-table colgroup .col-position {
+  width: 18%;
+}
+
+/* Column 3 — Full Name */
+.archive-page-shell .employees-table colgroup .col-name {
+  width: 16%;
+}
+
+/* Column 4 — Operating Unit */
+.archive-page-shell .employees-table colgroup .col-opunit {
+  width: 14%;
+}
+
+/* Column 5 — Place of Assignment */
+.archive-page-shell .employees-table colgroup .col-place {
+  width: 13%;
+}
+
+/* Column 6 — Previous Assignment (date + status, stacked) */
+.archive-page-shell .employees-table colgroup .col-assignment {
+  width: 16%;
+}
+
+/* Column 7 — Date Archived (only when the date is not already
+   shown inside the Previous Assignment cell) */
+.archive-page-shell .employees-table colgroup .col-archived {
+  width: 12%;
+}
+
+/* Column 8 — Restore button */
+.archive-page-shell .employees-table colgroup .col-action {
+  width: 7%;
+}
+
+/* ==========================================
+   PREVIOUS ASSIGNMENT CELL
+
+   The date and the status badge are two block-level rows in a
+   column flex layout — never absolute-positioned, so they can
+   not overlap. The header wraps on word boundaries inside the
+   column instead of spilling into its neighbours.
+========================================== */
+
+.archive-page-shell .employees-table .employee-assignment-header {
+  white-space: normal;
+
+  overflow-wrap: break-word;
+  word-break: normal;
+
+  line-height: 1.25;
+
+  vertical-align: middle;
+}
+
+.archive-page-shell .employees-table .employee-assignment-header .employee-th-content,
+.archive-page-shell .employees-table .employee-assignment-header .employee-th-label {
+  white-space: normal;
+
+  overflow-wrap: break-word;
+  word-break: normal;
+
+  line-height: 1.25;
+}
+
+.archive-page-shell .employees-table .employee-assignment-cell {
+  vertical-align: middle;
+}
+
+.previous-assignment-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 6px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.previous-assignment-date {
+  display: block;
+
+  white-space: nowrap;
+
+  font-size: 12px;
+  line-height: 1.35;
+
+  color: var(--text-secondary);
+}
+
+.previous-assignment-cell .plantilla-status-badge {
+  align-self: flex-start;
+
+  max-width: 100%;
+
+  line-height: 1.3;
+
+  /* A long status may wrap instead of spilling into the next column. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Below this width the fixed column widths would squeeze the date and
+   badge, so the table keeps its readable minimum and scrolls instead. */
+@media (max-width: 1280px) {
+  .archive-page-shell .archive-employees-container .employees-table,
+  .archive-page-shell .trash-employees-container .employees-table {
+    min-width: 1080px;
+  }
+
+  .archive-page-shell .archive-employees-container .employees-table-wrapper,
+  .archive-page-shell .trash-employees-container .employees-table-wrapper {
+    overflow-x: auto;
+  }
+}
+
+/* ==========================================
+   ARCHIVE CONTRACT OF SERVICE — TABLE SIZE
+
+   Same idea as the employee block above: scoped
+   under .archive-page-shell so the active Contract
+   of Service page is never affected.
+========================================== */
+
+/* Match the Employee Archive table container size and bottom inset. */
+.archive-page-shell .contract-service-table-wrapper {
+  flex: 1 1 auto;
+
+  max-height: 100%;
+
+  margin-bottom: 6px;
+}
+
+/* HORIZONTAL SCROLL THRESHOLD — below this width the
+   table scrolls sideways instead of squeezing columns.
+   Raise it if columns feel cramped, lower it to fit
+   more on small screens. */
+
+.archive-page-shell .contract-service-table-archive {
+  width: 100%;
+
+  min-width: 900px;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-select,
+.archive-page-shell .contract-service-table-archive .employee-select-header,
+.archive-page-shell .contract-service-table-archive .employee-select-cell {
+  width: 60px;
+
+  min-width: 60px;
+  max-width: 60px;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-name {
+  width: 19%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-type {
+  width: 15%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-date {
+  width: 15%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-sep {
+  width: 17%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-archived {
+  width: 15%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-action,
+.archive-page-shell .contract-service-table-archive th:last-child,
+.archive-page-shell .contract-service-table-archive td:last-child {
+  width: 150px;
+
+  min-width: 150px;
+  max-width: 150px;
+
+  white-space: nowrap;
+}
+
+.archive-page-shell .contract-service-table-archive th:last-child,
+.archive-page-shell .contract-service-table-archive td:last-child {
+  padding: 0 8px !important;
+
+  text-align: right;
+  vertical-align: middle;
+}
+
+/* ==========================================
+   TABLE (legacy — kept for reference)
+========================================== */
+
+.archive-table-container {
+  flex: 1;
+
+  min-height: 0;
+  min-width: 0;
+
+  overflow: hidden;
+
+  padding-bottom: 6px;
+}
+
+.archive-table-wrapper {
+  width: 100%;
+  height: 100%;
+
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: auto;
+
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+
+  background: var(--bg-secondary);
+
+  box-shadow: 0 2px 8px var(--card-shadow);
+
+  -webkit-overflow-scrolling: touch;
+}
+
+.archive-table {
+  width: 100%;
+
+  min-width: 760px;
+
+  border-collapse: collapse;
+}
+
+.archive-table thead {
+  position: sticky;
+  top: 0;
+
+  z-index: 5;
+
+  background: var(--bg-tertiary);
+}
+
+.archive-table th {
+  padding: 12px 16px;
+
+  background: var(--bg-tertiary);
+
+  color: var(--text-primary);
+
+  font-size: 12px;
+  font-weight: 700;
+
+  text-align: left;
+  text-transform: uppercase;
+
+  letter-spacing: 0.3px;
+
+  white-space: nowrap;
+
+  border-bottom: 2px solid var(--border-color);
+}
+
+.archive-table td {
+  padding: 14px 16px;
+
+  color: var(--text-primary);
+
+  font-size: 14px;
+
+  border-bottom: 1px solid var(--border-color);
+
+  vertical-align: middle;
+}
+
+.archive-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.archive-row {
+  transition: background 0.2s ease;
+}
+
+.archive-row:hover td {
+  background: var(--hover-bg);
+}
+
+.archive-code-cell {
+  word-break: break-all;
+
+  font-weight: 600;
+}
+
+.archive-name-cell {
+  font-weight: 600;
+}
+
+/* ==========================================
+   ACTION
+========================================== */
+
+.archive-action-header,
+.archive-action-cell {
+  width: 130px;
+
+  text-align: right;
+}
+
+.archive-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 7px;
+
+  height: 34px;
+
+  padding: 0 14px;
+
+  border: 1px solid var(--primary-color);
+  border-radius: 20px;
+
+  background: transparent;
+
+  color: var(--primary-color);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.archive-restore-btn:hover {
+  background: var(--primary-color);
+
+  color: var(--on-accent);
+
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+}
+
+.archive-restore-btn:active {
+  transform: scale(0.97);
+}
+
+/* ==========================================
+   EMPTY
+========================================== */
+
+.archive-empty {
+  padding: 46px 20px !important;
+
+  color: var(--text-muted) !important;
+
+  font-style: italic;
+
+  text-align: center;
+}
+
+.archive-empty svg {
+  display: block;
+
+  margin: 0 auto 8px;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 768px) {
+  .archive-page-shell {
+    padding: 18px 14px;
+  }
+
+  .archive-tabs {
+    width: 100%;
+  }
+
+  .archive-tab {
+    flex: 1;
+
+    justify-content: center;
+  }
+
+  .archive-search-wrap {
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .archive-page-title {
+    font-size: var(--font-size-page-title);
+  }
+
+  .archive-tab span:not(.archive-tab-count) {
+    font-size: 12px;
+  }
+}
+
+/* ==========================================
+   BATCH RESTORE TOOLBAR ACTIONS
+   ========================================== */
+
+.archive-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.archive-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.archive-selection-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.archive-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.archive-btn-primary {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--on-accent);
+}
+
+.archive-btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.archive-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.archive-btn-ghost {
+  background: transparent;
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+.archive-btn-ghost:hover:not(:disabled) {
+  background: var(--hover-bg);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.archive-spin {
+  animation: archive-spin 0.8s linear infinite;
+}
+
+@keyframes archive-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================
+   TRASH EMPLOYEES — DELETE FOREVER
+
+   Trash rows show Restore + a delete-forever icon,
+   styled like the contract-of-service trash table
+   (bordered square button, red trash icon).
+========================================== */
+
+.archive-page-shell .trash-employees-container colgroup .col-action {
+  width: 190px;
+  min-width: 190px;
+  max-width: 190px;
+}
+
+.archive-page-shell .trash-employees-container .employee-action-header,
+.archive-page-shell .trash-employees-container .employee-action-cell {
+  width: 190px;
+  min-width: 190px;
+
+  /* Restore + Delete forever sit on one line. nowrap keeps the
+     column's min-content width equal to both buttons, so the
+     auto-layout table can no longer squeeze them into a stack
+     (the Employees table here has no fixed layout of its own). */
+  white-space: nowrap;
+}
+
+.archive-page-shell .trash-employees-container .employee-action-cell {
+  text-align: right;
+  vertical-align: middle;
+}
+
+/* One row means the two buttons share a baseline line: align them
+   on their vertical centres so the icon-only delete button does not
+   sit lower than the labeled Restore pill. */
+
+.trash-employees-container .archive-restore-btn,
+.trash-employees-container .employee-trash-delete-btn {
+  vertical-align: middle;
+}
+
+.trash-employees-container .employee-trash-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  /* Same box as the 30px Restore pill it sits beside, so the pair
+     shares one row line instead of the icon hanging 4px lower. */
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-secondary);
+
+  color: var(--danger-color);
+
+  cursor: pointer;
+
+  margin-left: 8px;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.trash-employees-container .employee-trash-delete-btn:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
+}
+
+.trash-employees-container .employee-trash-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   ONE ACTION COLUMN (ARCHIVE + TRASH)
+
+   The employee table and the contract table each end in a
+   Restore pill, but each sized and placed it on its own: the
+   employee cell centred a 92.7px pill 11.7px off the table
+   edge, the contract cell right-aligned a 91.7px pill flush
+   against it (icon gap 7px vs 6px).
+
+   One shared spec — 30px pill, 12px side padding, 7px icon
+   gap, right-aligned 8px in from the table edge — keeps the
+   button identical on all four tabs. 8px is the inset the
+   trash tables already use for their delete icon.
+========================================== */
+
+.archive-page-shell .employees-table .employee-action-header,
+.archive-page-shell .employees-table .employee-action-cell,
+.archive-page-shell .contract-service-table th:last-child,
+.archive-page-shell .contract-service-table td:last-child {
+  text-align: right;
+
+  padding-right: 8px !important;
+}
+
+/* Same fixed column as the contract table. At 7% the column shrank
+   with the viewport and squeezed the pill down to 68px at 1024px
+   while the contract pill stayed 92.7px. */
+
+.archive-page-shell .archive-employees-container colgroup .col-action,
+.archive-page-shell .archive-employees-container .employee-action-header,
+.archive-page-shell .archive-employees-container .employee-action-cell {
+  width: 120px;
+
+  min-width: 120px;
+}
+
+.archive-page-shell .archive-restore-btn,
+.archive-page-shell .contract-service-table .contract-service-restore-button {
+  height: 30px;
+
+  padding: 0 12px;
+
+  gap: 7px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* The trash contract cell now owns the 8px inset, so its delete
+   button stops adding a second one of its own. */
+
+.archive-page-shell .contract-service-table .contract-service-delete-button {
+  margin-right: 0;
+}
+
+/* ==========================================
+   ARCHIVE ROWS NOW CARRY A TRASH ICON TOO
+
+   Restore pill (~92px) + 8px gap + 30px icon = ~130px on one
+   line, so the shared 120px action column is too narrow. 150px
+   leaves room for the pair without the table squeezing them into
+   a stack (no fixed table layout here).
+========================================== */
+
+.archive-page-shell .archive-employees-container colgroup .col-action,
+.archive-page-shell .archive-employees-container .employee-action-header,
+.archive-page-shell .archive-employees-container .employee-action-cell {
+  width: 150px;
+
+  min-width: 150px;
+
+  /* Keep both buttons on one line and on their vertical centres. */
+  white-space: nowrap;
+}
+
+.archive-page-shell .contract-service-table-archive th:last-child,
+.archive-page-shell .contract-service-table-archive td:last-child {
+  white-space: nowrap;
+}
+
+/* Same 30x30 bordered red icon as the Trash Bin table, so a row
+   in Archive and the same record in the bin look identical. */
+
+.archive-employees-container .employee-trash-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-secondary);
+
+  color: var(--danger-color);
+
+  cursor: pointer;
+
+  margin-left: 8px;
+
+  vertical-align: middle;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.archive-employees-container .employee-trash-delete-btn:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
+}
+
+.archive-employees-container .employee-trash-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.archive-page-shell .contract-service-table-archive .contract-service-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-secondary);
+
+  color: var(--danger-color);
+
+  cursor: pointer;
+
+  margin-left: 8px;
+
+  vertical-align: middle;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.archive-page-shell .contract-service-table-archive .contract-service-delete-button:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
+}
+
+.archive-page-shell .contract-service-table-archive .contract-service-delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -1,0 +1,531 @@
+/* ==========================================
+   CONTACT SUPPORT PAGE
+========================================== */
+
+.support-page {
+    min-height: 100vh;
+    width: 100%;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 20px 24px;
+
+    background: transparent;
+
+    font-family: var(--font-family-base);
+
+    box-sizing: border-box;
+}
+
+
+/* ==========================================
+   WRAPPER
+========================================== */
+
+.support-wrapper {
+    width: min(100%, 500px);
+}
+
+
+/* ==========================================
+   CARD
+========================================== */
+
+.support-card {
+    width: 100%;
+
+    background: var(--bg-secondary);
+
+    border-radius: 15px;
+
+    padding: 38px 48px 30px;
+
+    box-sizing: border-box;
+
+    box-shadow:
+        0 4px 12px
+        rgba(15, 23, 42, 0.10);
+
+    border: 1px solid var(--border-color);
+}
+
+
+/* ==========================================
+   HEADER
+========================================== */
+
+.support-header {
+    text-align: center;
+
+    margin-bottom: 28px;
+}
+
+
+/* ==========================================
+   LOGO
+========================================== */
+
+.support-logo {
+    width: 88px;
+    height: 88px;
+
+    object-fit: contain;
+
+    display: block;
+
+    margin: 0 auto 20px;
+}
+
+
+/* ==========================================
+   TITLE
+========================================== */
+
+.support-header h1 {
+    margin: 0 0 12px;
+
+    color: var(--text-primary);
+
+    font-size: var(--font-size-page-title);
+
+    line-height: 1.2;
+
+    font-weight: 700;
+}
+
+
+/* ==========================================
+   DESCRIPTION
+========================================== */
+
+.support-header p {
+    margin: 0 auto;
+
+    max-width: 420px;
+
+    color: var(--text-secondary);
+
+    font-size: 15px;
+
+    line-height: 1.55;
+}
+
+
+/* ==========================================
+   FORM
+========================================== */
+
+.support-form {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 18px;
+}
+
+
+/* ==========================================
+   FIELD
+========================================== */
+
+.support-field {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 7px;
+}
+
+
+.support-field label {
+    font-size: 14px;
+
+    font-weight: 600;
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   INPUT WRAPPER
+========================================== */
+
+.support-input-wrapper {
+    position: relative;
+
+    width: 100%;
+}
+
+
+/* ==========================================
+   INPUT ICON
+========================================== */
+
+.support-input-icon {
+    position: absolute;
+
+    left: 15px;
+
+    top: 50%;
+
+    transform: translateY(-50%);
+
+    color: var(--input-placeholder);
+
+    pointer-events: none;
+}
+
+
+/* ==========================================
+   INPUT
+========================================== */
+
+.support-input-wrapper input {
+    width: 100%;
+
+    height: 46px;
+
+    padding:
+        0
+        15px
+        0
+        44px;
+
+    border:
+        1px solid
+        var(--input-border);
+
+    border-radius: 10px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+
+    font-size: 14px;
+
+    outline: none;
+
+    box-sizing: border-box;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.support-input-wrapper input::placeholder {
+    color: var(--input-placeholder);
+}
+
+
+.support-input-wrapper input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        var(--focus-ring);
+}
+
+
+/* ==========================================
+   TEXTAREA
+========================================== */
+
+.support-field textarea {
+    width: 100%;
+
+    min-height: 120px;
+
+    resize: vertical;
+
+    padding: 13px 15px;
+
+    border:
+        1px solid
+        var(--input-border);
+
+    border-radius: 10px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+
+    font-size: 14px;
+
+    line-height: 1.5;
+
+    outline: none;
+
+    box-sizing: border-box;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.support-field textarea::placeholder {
+    color: var(--input-placeholder);
+}
+
+
+.support-field textarea:focus {
+    border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        var(--focus-ring);
+}
+
+
+/* ==========================================
+   SUBMIT BUTTON
+========================================== */
+
+.support-submit-button {
+    width: 100%;
+
+    height: 50px;
+
+    margin-top: 4px;
+
+    border: none;
+
+    border-radius: 25px;
+
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+
+    font-family: var(--font-family-base);
+
+    font-size: var(--font-size-button);
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.support-submit-button:hover {
+    background: var(--primary-hover);
+
+    box-shadow:
+        0 5px 12px
+        rgba(37, 99, 235, 0.20);
+}
+
+
+.support-submit-button:active {
+    transform: scale(0.98);
+}
+
+
+/* ==========================================
+   SUPPORT INFORMATION
+========================================== */
+
+.support-information {
+    text-align: center;
+
+    margin-top: 24px;
+}
+
+
+.support-information-line {
+    height: 1px;
+
+    width: 100%;
+
+    background: var(--border-color);
+
+    margin-bottom: 16px;
+}
+
+
+.support-information p {
+    margin: 0;
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+
+    line-height: 1.5;
+}
+
+
+/* ==========================================
+   BACK TO LOGIN
+========================================== */
+
+.support-back-link {
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    gap: 6px;
+
+    margin-top: 22px;
+
+    color: var(--primary-color);
+
+    text-decoration: none;
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    transition:
+        color 0.2s ease;
+}
+
+
+.support-back-link:hover {
+    color: var(--primary-hover);
+
+    text-decoration: underline;
+}
+
+
+/* ==========================================
+   SUCCESS
+========================================== */
+
+.support-success {
+    text-align: center;
+
+    padding: 15px 0 10px;
+}
+
+
+.success-icon {
+    width: 58px;
+    height: 58px;
+
+    margin: 0 auto 16px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--success-bg);
+
+    color: var(--success-color);
+
+    font-size: 28px;
+
+    font-weight: 700;
+}
+
+
+.support-success h2 {
+    margin: 0 0 10px;
+
+    color: var(--text-primary);
+
+    font-size: 22px;
+}
+
+
+.support-success p {
+    margin: 0 auto 22px;
+
+    color: var(--text-secondary);
+
+    font-size: 14px;
+
+    line-height: 1.6;
+}
+
+
+/* ==========================================
+   SUCCESS BUTTON
+========================================== */
+
+.support-back-button {
+    border: none;
+
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+
+    padding: 11px 22px;
+
+    border-radius: 20px;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease;
+}
+
+
+.support-back-button:hover {
+    background: var(--primary-hover);
+}
+
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .support-page {
+        padding: 25px 15px;
+    }
+
+    .support-card {
+        padding: 30px 25px 25px;
+    }
+
+    .support-logo {
+        width: 75px;
+        height: 75px;
+
+        margin-bottom: 16px;
+    }
+
+    .support-header h1 {
+        font-size: var(--font-size-page-title);
+    }
+
+    .support-header p {
+        font-size: 14px;
+    }
+
+}
+
+
+@media (max-width: 400px) {
+
+    .support-card {
+        padding: 25px 20px;
+    }
+
+    .support-header h1 {
+        font-size: var(--font-size-page-title);
+    }
+
+}

@@ -1,53 +1,1806 @@
-import { useState } from "react";
-import AddForm from "../components/Addform";
-import EmployeeTable from "../components/EmployeeTable";
-import EmployeeToolbar from "../components/EmployeeToolbar";
-import { employees } from "../data/employees";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Plus } from "lucide-react";
 
+import AddForm from "../components/plantilla/Addform";
+import EmployeeTable from "../components/employees/EmployeeTable";
+import EmployeeToolbar from "../components/employees/EmployeeToolbar";
+import PageLoader from "../components/ui/PageLoader";
+import SortDropdown from "../components/ui/SortDropdown";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import { useRegisterRefresh } from "../context/RefreshContext";
+import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import BulkActionBar from "../components/ui/BulkActionBar";
+import EmptyStateLabel from "../components/ui/EmptyStateLabel";
+import {
+  getEmploymentStatusDisplay,
+  isEmptyStateText,
+  NO_SERVICE_RECORD,
+} from "../utils/serviceRecord";
+import {
+  cleanDisplayLabel,
+  formatEmployeeName,
+  formatEmployeeNameByLastName,
+} from "../utils/display";
+import { showError, showSuccess, showWarning } from "../utils/toast";
+import { buildExportCategories } from "../utils/exportCategories";
+import { previewSignature } from "../utils/employeeSelection";
+import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
+
+import { Archive, Trash2 } from "lucide-react";
+
+import {
+  getAllEmployees,
+  getDropdownOptions,
+  getServiceRecordHistory,
+  getSuspensions,
+} from "../api/employeeApi";
+
+import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
+
+import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
+
+import {
+  exportEmployeeListPDF,
+  exportEmployeeProfileAllDataPDF,
+  exportEmployeeServiceRecordsPDF,
+  exportEmployeeDataOnlyXLSX,
+} from "../utils/employeeExport";
+
+import {
+  buildEmployeeDataOnlyXLSX,
+  DATA_ONLY_TEMPLATE_NAME,
+} from "../utils/exportEmployeeDataOnlyXLSX";
+import {
+  buildServiceRecordXLSXPreview,
+  exportEmployeeServiceRecordsXLSX,
+} from "../utils/exportServiceRecordXLSX";
+import {
+  createServiceRecordDetails,
+  SERVICE_RECORD_DETAIL_FIELDS,
+} from "../utils/serviceRecordForm";
+import {
+  exportFullEmployeeDataXLSX,
+  fullEmployeeDataXlsxPreview,
+} from "../utils/exportProfileXLSX";
+import { fetchTemplateBuffer } from "../utils/templateXLSX";
+import { xlsxWorkbookPreview } from "../utils/xlsxPreview";
+
+import { Helmet } from "react-helmet-async";
+
+import "../styles/components/EmployeeCheckbox.css";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
+// "Date Added" time buckets are evaluated in SQL (DATE_ADDED_BUCKET_SQL on the
+// backend) because the list is paginated — a bucket computed here would only
+// see the loaded page.
+
+function hasCurrentSuspension(employee) {
+  const employmentStatus = String(employee.employment_status_name || "").toLowerCase();
+
+  if (employmentStatus.includes("suspend")) {
+    return true;
+  }
+
+  const suspension = Array.isArray(employee.suspension)
+    ? employee.suspension[0]
+    : employee.suspension;
+
+  if (!suspension) {
+    return false;
+  }
+
+  const start = suspension.start_date || suspension.startDate || suspension.from_date;
+  const end = suspension.end_date || suspension.endDate || suspension.to_date;
+  const today = new Date();
+
+  if (!start || new Date(start) > today) {
+    return false;
+  }
+
+  return !end || new Date(end) >= today;
+}
+
 export default function EmployeesPage() {
+  // ==========================================
+  // STATE
+  // ==========================================
+
+  const [, setSearchParams] = useSearchParams();
+
+  // Read initial filter state from the URL so it survives navigation to a
+  // record's profile and back (browser Back restores the query string).
+  // Fall back to sessionStorage for cases where the query string is dropped
+  // during client-side navigation.
+  let initialSearch = "";
+  try {
+    if (typeof window !== "undefined" && !window.location.search) {
+      const stored = sessionStorage.getItem("employees:listUrl");
+      if (stored && stored.includes("?")) {
+        initialSearch = stored.split("?")[1];
+      }
+    } else if (typeof window !== "undefined") {
+      initialSearch = window.location.search.replace(/^\?/, "");
+    }
+  } catch {
+    /* ignore */
+  }
+  const initialParams = new URLSearchParams(initialSearch);
+
+  const readList = (key) => {
+    const v = initialParams.get(key);
+    return v ? v.split(",").filter(Boolean) : [];
+  };
+
   const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [operatingUnit, setOperatingUnit] = useState("");
-  const [status, setStatus] = useState("");
-  const [loading] = useState(false);
+
+  const [search, setSearch] = useState(initialParams.get("q") || "");
+
+  // Search runs in the database, not over the rows this browser happens to
+  // hold, so it is debounced: one request per pause, passed to getAllEmployees
+  // as `q`. The Filters-panel facets travel the same way (see activeFilters).
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    () => (initialParams.get("q") || "").trim(),
+  );
+
+  const [operatingUnit, setOperatingUnit] = useState(() => readList("operatingUnit"));
+  const [status, setStatus] = useState(() => readList("status"));
+  const [placeOfAssignment, setPlaceOfAssignment] = useState(() => readList("placeOfAssignment"));
+  const [sex, setSex] = useState(() => readList("sex"));
+  const [civilStatus, setCivilStatus] = useState(() => readList("civilStatus"));
+  const [suspension, setSuspension] = useState(() => readList("suspension"));
+
+  const [serviceRecord, setServiceRecord] = useState(() => readList("serviceRecord"));
+
+  const [dateAdded, setDateAdded] = useState(() => readList("dateAdded"));
+
+  const [sortConfig, setSortConfig] = useState(() => {
+    const s = initialParams.get("sort");
+    if (!s) return { key: null, direction: "asc" };
+    const [key, direction] = s.split(":");
+    return { key: key || null, direction: direction === "desc" ? "desc" : "asc" };
+  });
+
+  // The Filters panel runs in the database too (see employeeFilterClause on
+  // the backend). `newest`/`oldest` are ordering values, not buckets — they are
+  // sent as the sort (see listSort) instead of as a dateAdded filter.
+  const activeFilters = useMemo(
+    () => ({
+      operatingUnit,
+      status,
+      placeOfAssignment,
+      sex,
+      civilStatus,
+      suspension,
+      serviceRecord,
+      dateAdded: dateAdded.filter((value) => value !== "newest" && value !== "oldest"),
+    }),
+    [operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, dateAdded],
+  );
+
+  const [employees, setEmployees] = useState([]);
+  const [dbTotalCount, setDbTotalCount] = useState(0);
+  // Sex / employment-status counts for the stat chips, aggregated by the
+  // database over the whole population (null until the first load).
+  const [dbStats, setDbStats] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+
+  const [error, setError] = useState(null);
+
+  // Sync filter state -> URL so it survives navigation to a profile and back.
+  // Uses replace to avoid polluting browser history on every keystroke.
+  // Also stash the full list URL in sessionStorage as a fallback for cases
+  // where the query string is dropped during client-side navigation.
+  // Column sort / "Date Added" ordering, also evaluated by the database: the
+  // list is paginated, so sorting in the browser only reordered one page.
+  // "Date Added" wins over the column sort when it is set, as before.
+  const listSort = useMemo(() => {
+    if (dateAdded.includes("newest")) return { sort: "newest", dir: "desc" };
+    if (dateAdded.includes("oldest")) return { sort: "oldest", dir: "asc" };
+    if (!sortConfig.key) return null;
+    return { sort: sortConfig.key, dir: sortConfig.direction };
+  }, [dateAdded, sortConfig]);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set("q", search);
+    if (operatingUnit.length) params.set("operatingUnit", operatingUnit.join(","));
+    if (status.length) params.set("status", status.join(","));
+    if (placeOfAssignment.length) params.set("placeOfAssignment", placeOfAssignment.join(","));
+    if (sex.length) params.set("sex", sex.join(","));
+    if (civilStatus.length) params.set("civilStatus", civilStatus.join(","));
+    if (suspension.length) params.set("suspension", suspension.join(","));
+    if (serviceRecord.length) params.set("serviceRecord", serviceRecord.join(","));
+    if (dateAdded.length) params.set("dateAdded", dateAdded.join(","));
+    if (sortConfig.key) params.set("sort", `${sortConfig.key}:${sortConfig.direction}`);
+    const searchStr = params.toString();
+    const url = searchStr ? `/employees?${searchStr}` : "/employees";
+    setSearchParams(params, { replace: true });
+    try {
+      sessionStorage.setItem("employees:listUrl", url);
+    } catch {
+      /* ignore */
+    }
+  }, [search, operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, dateAdded, sortConfig, setSearchParams]);
+
+  // Sort state as plain strings: the re-query effect below depends on the
+  // collapsed key (not a fresh object identity every render), and the loader
+  // and "Load more" read the two values directly.
+  const sortBy = listSort?.sort || "";
+  const sortDir = listSort?.dir || "";
+  const listSortKey = sortBy ? `${sortBy}:${sortDir}` : "";
+
+  // Employee IDs currently being archived — lets the table/row disable or
+  // gray itself out mid-request instead of the click feeling like a no-op.
+  const [deletingIds, setDeletingIds] = useState(() => new Set());
+
+  // Employee pending delete — shown in the type-to-confirm dialog
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
+
+  // Pending single-row delete dialog — separate flag so the shared
+  // ArchiveConfirmDialog can serve both the per-row (hover trash icon) flow.
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // ── ARCHIVE (preserves the record as historical data) ──
+  // Separate flow from Delete (→ Trash Bin): archived employees keep all
+  // data + service history and are restorable from the Archive page.
+  const [employeeToArchive, setEmployeeToArchive] = useState(null);
+  const [showArchiveRowConfirm, setShowArchiveRowConfirm] = useState(false);
+  const [archivingRow, setArchivingRow] = useState(false);
+
+  // ==========================================
+  // MULTIPLE SELECTION STATE
+  //
+  // selectedIds holds every checked employee.
+  // The BulkActionBar appears once at least one
+  // row is selected.
+  // ==========================================
+
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+
+  const [archivingSelected, setArchivingSelected] = useState(false);
+
+  // Bulk (multi-select) Delete / Archive confirmation dialogs. Bulk actions use
+  // the shared type-to-confirm dialog; single-row actions use the simple one.
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
+
+  const [operatingUnitOptions, setOperatingUnitOptions] = useState([]);
+
+  const [statusOptions, setStatusOptions] = useState([]);
+
+  const [placeOfAssignmentOptions, setPlaceOfAssignmentOptions] = useState([]);
+
+  // ==========================================
+  // LOAD EMPLOYEES
+  //
+  // Reusable async loader — used both by the
+  // initial-load effect (with a cancellation guard,
+  // via isCancelled) and by handleEmployeeAdded,
+  // which calls it directly from an event handler
+  // where a cancellation guard isn't needed.
+  // ==========================================
+
+  const fetchEmployees = async (
+    isCancelled = () => false,
+    { silent = false } = {},
+  ) => {
+    await Promise.resolve(); // defer so setState below isn't sync w/ the effect call stack
+
+    if (!silent) setLoading(true);
+
+    if (!silent) setError(null);
+
+    try {
+      const data = await getAllEmployees({
+        q: debouncedSearch,
+        filters: activeFilters,
+        sort: sortBy,
+        dir: sortDir,
+      });
+
+      // The backend already excludes archived and trashed employees from
+      // the active list, so no client-side snapshot merging is needed —
+      // restoring a record simply flips its state on the server and it
+      // reappears here on the next fetch.
+
+      // Suspension records are DB-backed now — the API attaches each
+      // employee's latest suspension (as an array) directly to the row.
+      const employeesWithSuspensions = data.map((employee) => ({
+        ...employee,
+        is_currently_suspended: hasCurrentSuspension(employee),
+      }));
+
+      if (!isCancelled()) {
+        employeesWithSuspensions.total = data.total;
+        employeesWithSuspensions.stats = data.stats;
+        setEmployees(employeesWithSuspensions);
+        if (data.total !== undefined) {
+          setDbTotalCount(data.total);
+        }
+        // Population-wide counts for the stat chips come from the server, so
+        // they stay correct once the list is paginated.
+        if (data.stats) {
+          setDbStats(data.stats);
+        }
+      }
+    } catch (err) {
+      if (!isCancelled() && !silent) {
+        setError(err.message);
+      }
+    } finally {
+      if (!isCancelled() && !silent) {
+        setLoading(false);
+      }
+    }
+  };
+
+  // Latest loader on a ref: the search and refresh effects below must always
+  // call the current closure (and current debounced term) without re-running
+  // their effects on every render.
+  const fetchEmployeesRef = useRef(fetchEmployees);
+  useEffect(() => {
+    fetchEmployeesRef.current = fetchEmployees;
+  });
+
+  // ==========================================
+  // SEARCH (server-side, debounced)
+  // ==========================================
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return undefined;
+    const timer = window.setTimeout(() => setDebouncedSearch(trimmed), 300);
+    return () => window.clearTimeout(timer);
+  }, [search, debouncedSearch]);
+
+  // Re-query the server when the search term or any filter changes, so the
+  // result set (and its total) reflects the whole population. The first run is
+  // skipped: the initial-load effect below already fetches with these values.
+  const queryEffectMounted = useRef(false);
+  const filterKey = useMemo(
+    () =>
+      [
+        activeFilters.operatingUnit,
+        activeFilters.status,
+        activeFilters.placeOfAssignment,
+        activeFilters.sex,
+        activeFilters.civilStatus,
+        activeFilters.suspension,
+        activeFilters.serviceRecord,
+        activeFilters.dateAdded,
+      ]
+        .map((values) => values.join("\u0001"))
+        .join("\u0002"),
+    [activeFilters],
+  );
+  useEffect(() => {
+    if (!queryEffectMounted.current) {
+      queryEffectMounted.current = true;
+      return undefined;
+    }
+    let cancelled = false;
+    fetchEmployeesRef.current(() => cancelled, { silent: true });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, filterKey, listSortKey]);
+
+  // ==========================================
+  // INITIAL LOAD
+  // ==========================================
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchEmployeesRef.current(() => cancelled);
+
+    async function loadFilterOptions() {
+      try {
+        const data = await getDropdownOptions();
+
+        if (cancelled) return;
+
+        setOperatingUnitOptions(data.operatingUnits);
+
+        setStatusOptions(data.employmentStatuses);
+
+        setPlaceOfAssignmentOptions(data.placesOfAssignment);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to load filter options:", err);
+        }
+      }
+    }
+
+    loadFilterOptions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Registered loaders are re-run by the single configurable refresh bus;
+  // silent mode keeps the table's filters, pagination and loading flags.
+  useRegisterRefresh(
+    "employees",
+    useCallback(async () => {
+      await fetchEmployeesRef.current(() => false, { silent: true });
+    }, []),
+  );
+
+
+
+  // ==========================================
+  // DELETE EMPLOYEE
+  //
+  // The table calls onDelete(employeeObj) which
+  // opens the type-to-confirm delete dialog. Only
+  // the confirm handler hits the API.
+  // ==========================================
+
+  const handleDeleteEmployee = async (employeeId) => {
+    setDeletingIds((prev) => new Set(prev).add(employeeId));
+
+    try {
+      // Moving to the Trash Bin is a server-side state change now — the
+      // record (with all its service history) stays in the database and can
+      // be restored from the Trash Bin page or permanently deleted there.
+      await trashEmployee(employeeId);
+      showSuccess("Employee moved to the Trash Bin.", {
+        key: "employee-delete",
+      });
+
+      setEmployees((currentEmployees) =>
+        currentEmployees.filter(
+          (employee) => employee.employee_id !== employeeId,
+        ),
+      );
+
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+    } catch {
+      showError("Could not move the employee to the Trash Bin. Please try again.", { key: "employee-delete" });
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+    }
+  };
+
+  // ==========================================
+  // ARCHIVE EMPLOYEE (single row)
+  //
+  // Archived = historical/reference state: everything stays in the
+  // database (unlike Delete which moves to the Trash Bin) and the
+  // record can be restored from the Archive page later.
+  // ==========================================
+
+  const handleArchiveEmployee = async (employeeId) => {
+    setDeletingIds((prev) => new Set(prev).add(employeeId));
+    setArchivingRow(true);
+
+    try {
+      await archiveEmployee(employeeId);
+
+      setEmployees((currentEmployees) =>
+        currentEmployees.filter(
+          (employee) => employee.employee_id !== employeeId,
+        ),
+      );
+
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+
+      showSuccess("Employee moved to the Archive.", { key: "employee-archive" });
+    } catch {
+      showError("Could not move the employee to the Archive. Please try again.", { key: "employee-archive" });
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+      setArchivingRow(false);
+      setShowArchiveRowConfirm(false);
+      setEmployeeToArchive(null);
+    }
+  };
+
+  // ==========================================
+  // BULK ARCHIVE SELECTED
+  //
+  // Same per-row loop as the bulk delete: one
+  // failure doesn't discard the rest — successful
+  // IDs leave the list, failed ones stay selected
+  // so the user can retry.
+  // ==========================================
+
+  const confirmBulkArchive = async () => {
+    const targetIds = Array.from(selectedIds);
+
+    setArchivingSelected(true);
+    setDeletingIds((prev) => new Set([...prev, ...targetIds]));
+
+    const archivedIds = [];
+    const failedIds = [];
+
+    for (const employeeId of targetIds) {
+      try {
+        // Archiving is a server-side state change — data + service history
+        // are fully preserved and the record shows on the Archive page.
+        await archiveEmployee(employeeId);
+        archivedIds.push(employeeId);
+      } catch (err) {
+        console.error(`Failed to archive employee ${employeeId}:`, err);
+        failedIds.push(employeeId);
+      }
+    }
+
+    setEmployees((currentEmployees) =>
+      currentEmployees.filter(
+        (employee) => !archivedIds.includes(employee.employee_id),
+      ),
+    );
+
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      targetIds.forEach((employeeId) => next.delete(employeeId));
+      return next;
+    });
+
+    setSelectedIds(new Set(failedIds));
+
+    setArchivingSelected(false);
+
+    if (failedIds.length > 0 && archivedIds.length > 0) {
+      showWarning(
+        `${archivedIds.length} ${archivedIds.length === 1 ? "employee archived" : "employees archived"}; ${failedIds.length} could not be archived.`,
+        { key: "employee-archive" },
+      );
+    } else if (failedIds.length > 0) {
+      showError("Could not archive the selected employees. Please try again.", { key: "employee-archive" });
+    } else {
+      showSuccess(
+        `${archivedIds.length} ${archivedIds.length === 1 ? "employee" : "employees"} moved to the Archive.`,
+        { key: "employee-archive" },
+      );
+    }
+  };
+
+  // ==========================================
+  // BULK DELETE — moves selected records to Trash Bin
+  // ==========================================
+
+  const confirmBulkDelete = async () => {
+    const targetIds = Array.from(selectedIds);
+
+    setArchivingSelected(true);
+    setDeletingIds((prev) => new Set([...prev, ...targetIds]));
+
+    const deletedIds = [];
+    const failedIds = [];
+
+    for (const employeeId of targetIds) {
+      try {
+        // Move to Trash Bin server-side.
+        await trashEmployee(employeeId);
+        deletedIds.push(employeeId);
+      } catch (err) {
+        console.error(`Failed to move employee ${employeeId} to Trash Bin:`, err);
+        failedIds.push(employeeId);
+      }
+    }
+
+    setEmployees((currentEmployees) =>
+      currentEmployees.filter(
+        (employee) => !deletedIds.includes(employee.employee_id),
+      ),
+    );
+
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      targetIds.forEach((employeeId) => next.delete(employeeId));
+      return next;
+    });
+
+    setSelectedIds(new Set(failedIds));
+
+    setArchivingSelected(false);
+
+    if (failedIds.length > 0 && deletedIds.length > 0) {
+      showWarning(
+        `${deletedIds.length} ${deletedIds.length === 1 ? "employee moved" : "employees moved"} to the Trash Bin; ${failedIds.length} could not be moved.`,
+        { key: "employee-delete" },
+      );
+    } else if (failedIds.length > 0) {
+      showError("Could not move the selected employees to the Trash Bin. Please try again.", { key: "employee-delete" });
+    } else {
+      showSuccess(
+        `${deletedIds.length} ${deletedIds.length === 1 ? "employee" : "employees"} moved to the Trash Bin.`,
+        { key: "employee-delete" },
+      );
+    }
+  };
+
+  // ==========================================
+  // PLANTILLA ITEM NUMBER → POSITION HISTORY
+  // ==========================================
+  // TABLE COLUMNS
+  // ==========================================
 
   const columns = [
-    { key: "itemNumber", label: "Plantilla Item Number" },
-    { key: "position", label: "Position Title" },
-    { key: "fullname", label: "Fullname" },
-    { key: "operatingUnit", label: "Operating Unit" },
-    { key: "sex", label: "Sex" },
-    { key: "dateAppointment", label: "Date Appointment" },
-    { key: "status", label: "Status" },
+    {
+      key: "full_name",
+      label: "Employee Name",
+      // The name column is shown but not sortable: names are ordered through
+      // the First Name / Last Name options, so there is no full-name sort.
+      // Display follows the active name sort: sorting by last name puts the
+      // surname first, every other mode keeps "First Middle Last".
+      render: (employee) =>
+        sortConfig.key === "last_name"
+          ? formatEmployeeNameByLastName(employee)
+          : formatEmployeeName(employee),
+    },
+
+    {
+      key: "plantilla_item_no",
+      label: "Plantilla Item Number",
+      sortable: true,
+      render: (employee) => employee.plantilla_item_no,
+    },
+
+    {
+      key: "position_title",
+      label: "Position Title",
+      sortable: true,
+    },
+
+    {
+      key: "operating_unit_name",
+      label: "Operating Unit",
+      sortable: true,
+    },
+
+    {
+      key: "place_name",
+      label: "Place of Assignment",
+      sortable: true,
+    },
+
+    {
+      key: "sex",
+      label: "Sex",
+      sortable: true,
+      render: (employee) => {
+        const sex = employee.sex;
+        if (!sex) return <EmptyStateLabel value="" />;
+
+        // Rounded colored pill — kebab-case modifier from the value
+        // (Male -> employee-badge-male, Female -> employee-badge-female).
+        return (
+          <span
+            className={`employee-badge employee-badge-${sex.toLowerCase()}`}
+          >
+            {sex}
+          </span>
+        );
+      },
+    },
+
+
+    {
+      key: "employment_status_name",
+      label: "Status",
+      sortable: true,
+      render: (employee) => {
+        const display = getEmploymentStatusDisplay(
+          employee.employment_status_name,
+          Boolean(employee.employment_status_name),
+        );
+
+        // Empty states ("No service record yet") keep the placeholder look.
+        if (isEmptyStateText(display)) {
+          if (display === NO_SERVICE_RECORD) {
+            return (
+              <span className="not-specified no-service-record">
+                No service
+                <br />
+                record yet
+              </span>
+            );
+          }
+
+          return <EmptyStateLabel value={display} />;
+        }
+
+        // Real statuses get the same rounded pill treatment, colored per
+        // status (permanent/temporary/casual/presidential-appointment).
+        return (
+          <span
+            className={`employee-badge employee-badge-${display
+              .toLowerCase()
+              .replace(/\s+/g, "-")}`}
+          >
+            {display === "Presidential Appointment" ? (
+              <>
+                Presidential
+                <br />
+                Appointment
+              </>
+            ) : (
+              display
+            )}
+          </span>
+        );
+      },
+    },
   ];
 
-  const employeeCount = employees.length;
+  // Sort options for the main "Sort by" control — derived from the
+  // same column definitions so the menu can never drift from the table.
+  // Sex/Status stay filter + table-header-sort only; they appear in the
+  // menu while active so the control never lies about the current sort.
+  // Name sorting uses the structured first/last name fields. The direction
+  // control supplies A–Z / Z–A, so these two entries plus the existing
+  // toggle cover all four name orderings without a second sort control.
+  // The Employee Name column itself is not sortable, so no full-name sort
+  // appears in this menu or on its header.
+  const NAME_SORT_OPTIONS = [
+    { value: "first_name", label: "First Name" },
+    { value: "last_name", label: "Last Name" },
+  ];
+
+  const sortOptions = [
+    ...NAME_SORT_OPTIONS,
+    ...columns
+      .filter(
+        (column) =>
+          column.sortable &&
+          ((column.key !== "sex" && column.key !== "employment_status_name") ||
+            column.key === sortConfig.key),
+      )
+      .map((column) => ({ value: column.key, label: column.label })),
+  ];
+
+  // ==========================================
+  // FILTER EMPLOYEES
+  // ==========================================
+
+  // The search term and the Filters panel are NOT applied here: the API
+  // already returned only the matching employees (see fetchEmployees), so
+  // filtering again in the browser would only re-filter the loaded page — which
+  // is exactly the bug this replaced (a filter used to see just the first 100
+  // rows while the header counted the whole population).
+  const filteredEmployees = employees;
+
+  // ==========================================
+  // SORTING
+  //
+  // Clicking a column header cycles: ascending →
+  // descending → back to the backend default order
+  // (surname, given name). The order is produced by
+  // the database (employeeSortClause), not here: the
+  // list is paginated, and sorting the loaded rows
+  // would (a) only sort one page and (b) disagree with
+  // the order of the pages loaded after it.
+  // ==========================================
+
+  const handleSort = (columnKey) => {
+    setSortConfig((previous) => nextSortConfig(previous, columnKey));
+  };
+
+  // Main sort control (stats row) writes to the SAME sortConfig the
+  // header arrows use, so both stay in sync and share one sort pass.
+  const handleSortKeyChange = (key) => {
+    setSortConfig((prev) => ({
+      key: key || null,
+      direction: prev.key === key ? prev.direction : "asc",
+    }));
+  };
+
+  const handleSortDirToggle = () => {
+    // With no active sort, start on the first remaining sortable column —
+    // never on the (now unsortable) Employee Name column.
+    setSortConfig((previous) => sortDirectionConfig(previous, "plantilla_item_no"));
+  };
+
+  // The rows arrive already ordered by the server (see listSort / the
+  // employeeSortClause whitelist), so there is no sort pass here: the order of
+  // a page of a sorted query cannot be reproduced locally, and re-sorting the
+  // loaded rows would put them out of step with the next page.
+  const sortedEmployees = filteredEmployees;
+
+  const PAGE_SIZE = 10;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    setLoadingMore(false);
+  }, [search, operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded, sortConfig]);
+
+  useEffect(() => {
+    setVisibleCount((count) => Math.min(Math.max(PAGE_SIZE, count), Math.max(PAGE_SIZE, sortedEmployees.length || PAGE_SIZE)));
+  }, [sortedEmployees.length]);
+
+  // const visibleEmployees = useMemo(
+  //   () => sortedEmployees.slice(0, Math.min(visibleCount, sortedEmployees.length)),
+  //   [sortedEmployees, visibleCount],
+  // );
+
+  const loadMoreEmployees = useCallback(async () => {
+    if (loadingMore || employees.length >= (dbTotalCount || employees.length)) return;
+    setLoadingMore(true);
+    try {
+      const currentOffset = employees.length;
+      const result = await getAllEmployees({
+        offset: currentOffset,
+        limit: PAGE_SIZE,
+        q: debouncedSearch,
+        filters: activeFilters,
+        sort: sortBy,
+        dir: sortDir,
+      });
+      const data = result.data || result;
+      const total = result.total || data.length;
+
+      // The chips are population-wide, so keep them in sync with this page too
+      // (they can change between loads when someone adds/archives personnel).
+      if (result.stats) setDbStats(result.stats);
+
+      const newEmployeesWithSuspensions = data.map((employee) => ({
+        ...employee,
+        is_currently_suspended: hasCurrentSuspension(employee),
+      }));
+
+      if (total !== undefined) {
+        setDbTotalCount(total);
+      }
+
+      setEmployees((prevEmployees) => {
+        const existingIds = new Set(prevEmployees.map((e) => e.employee_id));
+        const uniqueNew = newEmployeesWithSuspensions.filter((e) => !existingIds.has(e.employee_id));
+        const updatedList = [...prevEmployees, ...uniqueNew];
+        updatedList.total = total;
+        return updatedList;
+      });
+    } catch (err) {
+      console.error("Failed to load more employees:", err);
+      showError("Could not load more employees. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, employees.length, dbTotalCount, debouncedSearch, activeFilters, sortBy, sortDir]);
+
+  useEffect(() => {
+    if (!loadingMore) return;
+    const id = window.requestAnimationFrame(() => setLoadingMore(false));
+    return () => window.cancelAnimationFrame(id);
+  }, [loadingMore, visibleCount]);
+
+  // ==========================================
+  // EXPORT (PDF / XLSX)
+  // ==========================================
+
+  // Scope control: with rows selected the menu defaults to exporting exactly
+  // those rows; "All in view" drops back to the whole filtered/sorted list.
+  // The list is fetched unfiltered from the API, so a full export always
+  // covers every employee the user can see — never just a page.
+  const [exportScope, setExportScope] = useState("selected");
+
+  const selectedEmployees = useMemo(
+    () => sortedEmployees.filter((employee) => selectedIds.has(employee.employee_id)),
+    [sortedEmployees, selectedIds],
+  );
+
+  const usingSelected = selectedIds.size > 0 && exportScope === "selected";
+  const scopeEmployees = usingSelected ? selectedEmployees : sortedEmployees;
+
+  const filtersActive = Boolean(
+    search ||
+      operatingUnit.length ||
+      status.length ||
+      placeOfAssignment.length ||
+      sex.length ||
+      suspension.length ||
+      serviceRecord.length ||
+      dateAdded.length,
+  );
+
+  // What the export will cover: the selected rows, the filtered view, or
+  // every active employee.
+  const scopeNote = usingSelected
+    ? `${selectedIds.size} selected ${selectedIds.size === 1 ? "employee" : "employees"}`
+    : filtersActive
+      ? `${sortedEmployees.length} of ${employees.length} active employees`
+      : `${employees.length} active ${employees.length === 1 ? "employee" : "employees"}`;
+
+  // ==========================================
+  // SERVICE RECORD HISTORY (for the full export)
+  //
+  // The Full Employee Data PDF prints each employee's official Service
+  // Record form, so every employee's history is fetched from the API. The
+  // cache is keyed by employee id: opening the preview and then downloading
+  // reuses the same requests, and a failed fetch is retried next time.
+  // ==========================================
+
+  const serviceRecordsCache = useRef(new Map());
+
+  const loadServiceRecords = useCallback(async (list) => {
+    const entries = await Promise.all(
+      list.map(async (employee) => {
+        const employeeId = employee.employee_id;
+        const cache = serviceRecordsCache.current;
+
+        if (!cache.has(employeeId)) {
+          cache.set(
+            employeeId,
+            getServiceRecordHistory(employeeId).catch((error) => {
+              console.error(
+                `Failed to load service records for employee ${employeeId}:`,
+                error,
+              );
+              cache.delete(employeeId);
+              return [];
+            }),
+          );
+        }
+
+        return [employeeId, await cache.get(employeeId)];
+      }),
+    );
+
+    return Object.fromEntries(entries);
+  }, []);
+
+  // Suspension history for the same full export. Keyed and retried like the
+  // service records, so the preview and the download share one fetch.
+  const suspensionCache = useRef(new Map());
+
+  const loadSuspensionHistory = useCallback(async (list) => {
+    const entries = await Promise.all(
+      list.map(async (employee) => {
+        const employeeId = employee.employee_id;
+        const cache = suspensionCache.current;
+
+        if (!cache.has(employeeId)) {
+          cache.set(
+            employeeId,
+            getSuspensions(employeeId).catch((error) => {
+              console.error(
+                `Failed to load suspensions for employee ${employeeId}:`,
+                error,
+              );
+              cache.delete(employeeId);
+              return [];
+            }),
+          );
+        }
+
+        return [employeeId, await cache.get(employeeId)];
+      }),
+    );
+
+    return Object.fromEntries(entries);
+  }, []);
+
+  // `list` is the employees the export covers — the picked ones for the
+  // Full Employee Data export, the whole scope for the others.
+  const handleExport = async (variant, format, list = scopeEmployees) => {
+    try {
+      let fileContent = null;
+
+      // Full Employee Data carries each employee's own Service Record and
+      // Suspension history in BOTH formats — the same documents the profile
+      // exports, so the PDF and the workbook hold the same records.
+      const [serviceRecords, suspensions] =
+        variant === "full"
+          ? await Promise.all([
+              loadServiceRecords(list),
+              loadSuspensionHistory(list),
+            ])
+          : [null, null];
+
+      if (format === "pdf") {
+        fileContent = await exportEmployeeListPDF(list, variant, {
+          serviceRecords,
+          suspensions,
+        });
+      } else if (format === "xlsx") {
+        const result =
+          variant === "core"
+            ? await exportEmployeeDataOnlyXLSX(list)
+            : await exportFullEmployeeDataXLSX(list, {
+                serviceRecords,
+                suspensions,
+              });
+
+        if (!result) return null;
+        fileContent = result.bytes;
+      }
+
+      if (!fileContent) return null;
+
+      return fileContent;
+    } catch (error) {
+      console.error("Export failed:", error);
+      throw error;
+    }
+  };
+
+  // The export categories: WHAT to export. The formats live in the preview
+  // card, which opens as soon as a category is picked.
+  const [exportPreview, setExportPreview] = useState(null);
+
+  // Which employees the Full Employee Data export covers. The ids are kept
+  // apart from the search query and the visible list, so searching never
+  // changes the selection.
+  const [exportEmployeeIds, setExportEmployeeIds] = useState([]);
+
+  // The employees the export will actually write: the ones in scope that
+  // are picked.
+  const selectedExportEmployees = useMemo(
+    () =>
+      scopeEmployees.filter((employee) =>
+        exportEmployeeIds.includes(employee.employee_id),
+      ),
+    [scopeEmployees, exportEmployeeIds],
+  );
+
+  // The employees the preview shows. The list is refetched every 30 seconds
+  // and the records come back as new objects even when nothing changed, so
+  // the preview is keyed on the DATA (its signature) — a background refresh
+  // must not rebuild the document or reload the preview.
+  const previewEmployees = useMemo(
+    () =>
+      exportPreview?.categoryId === "full"
+        ? selectedExportEmployees
+        : scopeEmployees,
+    [exportPreview?.categoryId, selectedExportEmployees, scopeEmployees],
+  );
+
+  const previewKey = useMemo(
+    () => previewSignature(exportPreview?.categoryId, previewEmployees),
+    [exportPreview?.categoryId, previewEmployees],
+  );
+
+  // The Service Record details the HR officer may edit before the form is
+  // written — they start from the employee's own values.
+  const [serviceRecordDetails, setServiceRecordDetails] = useState(null);
+
+  const openExportPreview = (categoryId) => {
+    if (scopeEmployees.length === 0) {
+      showError("No employee data is available to export.", { key: "export" });
+      return;
+    }
+
+    const category = exportCategories.find((item) => item.id === categoryId);
+    if (!category) return;
+
+    // A new export starts with everyone in scope selected.
+    setExportEmployeeIds(scopeEmployees.map((employee) => employee.employee_id));
+
+    if (categoryId === "service") {
+      setServiceRecordDetails(createServiceRecordDetails(scopeEmployees[0]));
+    }
+
+    setExportPreview({
+      categoryId,
+      title: `Export ${category.label}`,
+      formats: category.items.map((item) => item.key),
+      formatHints: Object.fromEntries(
+        category.items.map((item) => [item.key, item.hint]),
+      ),
+    });
+  };
+
+  // The Service Record form is a single-employee document → offered only when
+  // exactly one employee is in scope. Its history is fetched on demand so the
+  // file matches what the profile's Service Record table shows.
+  const serviceRecordOf = useCallback(async () => {
+    const [employee] = scopeEmployees;
+    let records = [];
+    try {
+      records = await getServiceRecordHistory(employee.employee_id);
+    } catch (err) {
+      console.error("Failed to load service records for export:", err);
+    }
+    return { employee, records };
+  }, [scopeEmployees]);
+
+  // The previews are the very documents the downloads write.
+  const buildExportPreviewPdf = useCallback(async () => {
+    if (exportPreview?.categoryId === "service") {
+      const { employee, records } = await serviceRecordOf();
+      return exportEmployeeServiceRecordsPDF(employee, records, {
+        save: false,
+        details: serviceRecordDetails,
+      });
+    }
+
+    // Full Employee Data covers the employees the user picked, and carries
+    // each one's Service Record and Suspension history — fetched on demand.
+    if (exportPreview?.categoryId === "full") {
+      const [serviceRecords, suspensions] = await Promise.all([
+        loadServiceRecords(selectedExportEmployees),
+        loadSuspensionHistory(selectedExportEmployees),
+      ]);
+
+      return exportEmployeeListPDF(selectedExportEmployees, "full", {
+        save: false,
+        serviceRecords,
+        suspensions,
+      });
+    }
+
+    return exportEmployeeListPDF(scopeEmployees, "core", { save: false });
+  }, [
+    exportPreview,
+    scopeEmployees,
+    selectedExportEmployees,
+    serviceRecordOf,
+    serviceRecordDetails,
+    loadServiceRecords,
+    loadSuspensionHistory,
+  ]);
+
+  // The XLSX preview: the workbook's own cells.
+  const buildExportPreviewXlsx = useCallback(async () => {
+    if (exportPreview?.categoryId === "service") {
+      const { employee, records } = await serviceRecordOf();
+      return buildServiceRecordXLSXPreview(employee, records, {
+        details: serviceRecordDetails,
+      });
+    }
+
+    // Full Employee Data is the profile's documents per employee — the very
+    // workbook the download writes, one sheet per document.
+    if (exportPreview?.categoryId === "full") {
+      const [serviceRecords, suspensions] = await Promise.all([
+        loadServiceRecords(selectedExportEmployees),
+        loadSuspensionHistory(selectedExportEmployees),
+      ]);
+
+      return fullEmployeeDataXlsxPreview(selectedExportEmployees, {
+        serviceRecords,
+        suspensions,
+      });
+    }
+
+    const template = await fetchTemplateBuffer(DATA_ONLY_TEMPLATE_NAME);
+    return xlsxWorkbookPreview(
+      await buildEmployeeDataOnlyXLSX(template, scopeEmployees),
+    );
+  }, [
+    exportPreview,
+    scopeEmployees,
+    selectedExportEmployees,
+    serviceRecordOf,
+    serviceRecordDetails,
+    loadServiceRecords,
+    loadSuspensionHistory,
+  ]);
+
+  // The download handler per format: the modal calls the one for the format
+  // the user picked.
+  const downloadExportPreview = async (format) => {
+    if (exportPreview?.categoryId === "service") {
+      const { employee, records } = await serviceRecordOf();
+
+      if (format === "pdf") {
+        return await exportEmployeeServiceRecordsPDF(employee, records, {
+          details: serviceRecordDetails,
+        });
+      }
+      if (format === "xlsx") {
+        return await exportEmployeeServiceRecordsXLSX(employee, records, {
+          details: serviceRecordDetails,
+        });
+      }
+      return null;
+    }
+
+    const variant = exportPreview?.categoryId === "full" ? "full" : "core";
+    const list =
+      variant === "full" ? selectedExportEmployees : scopeEmployees;
+
+    const result = await handleExport(variant, format, list);
+    return result ? { exported: true } : null;
+  };
+
+  // The export menu: three categories, each expanding into its formats.
+  // The Service Record form is a single-employee document, so its category
+  // needs exactly one employee in scope.
+  const serviceRecordAvailable = scopeEmployees.length === 1;
+
+  const exportCategories = buildExportCategories({
+    scopeNote,
+    serviceRecordAvailable,
+  }).map((category) => ({
+    ...category,
+    onClick: () => openExportPreview(category.id),
+  }));
+
+  // Solo export — fired from the per-row context menu. Loads the
+  // employee's service-record + suspension history first, then writes the
+  // very documents the Employee Profile's "All Data" export writes —
+  // Personal Information, the official Service Record form and the Suspension
+  // Records document — so both pages produce the same report.
+  const handleExportEmployee = async (employee) => {
+    const related = { serviceRecords: [], suspensions: [] };
+    try {
+      const [serviceRecords, suspensions] = await Promise.all([
+        getServiceRecordHistory(employee.employee_id),
+        getSuspensions(employee.employee_id),
+      ]);
+      related.serviceRecords = serviceRecords;
+      related.suspensions = suspensions;
+    } catch {
+      // Falls back to the row data alone when history is unavailable.
+    }
+
+    try {
+      const blob = await exportEmployeeProfileAllDataPDF(employee, related);
+      if (!blob) return;
+
+      showSuccess("Employee data exported successfully.", { key: "export" });
+    } catch (error) {
+      console.error("Export failed:", error);
+      showError("Could not export employee data. Please try again.", { key: "export" });
+    }
+  };
+
+  // ==========================================
+  // SELECTION
+  //
+  // Toggling "select all" only affects the rows
+  // currently visible, so a filtered view never
+  // silently archives records the user can't see.
+  // ==========================================
+
+  const toggleSelect = (employeeId) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+
+      if (next.has(employeeId)) {
+        next.delete(employeeId);
+      } else {
+        next.add(employeeId);
+      }
+
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (shouldSelect) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+
+      filteredEmployees.forEach((employee) => {
+        if (shouldSelect) {
+          next.add(employee.employee_id);
+        } else {
+          next.delete(employee.employee_id);
+        }
+      });
+
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const selectedCount = selectedIds.size;
+
+  // ==========================================
+  // TOTAL EMPLOYEE COUNT
+  //
+  // This is based on ALL employees,
+  // not the filtered result.
+  // ==========================================
+
+  // The header badge shows the whole official population, so it stays at 135
+  // (or whatever the population is) even while searching/filtering. The
+  // filtered count is still kept in dbTotalCount for pagination/load-more.
+  // dbStats is populated after the first fetch; employeeStats is defined further
+  // down, so read the population total straight from dbStats here.
+  const totalEmployees =
+    typeof dbStats?.total === 'number'
+      ? dbStats.total
+      : (dbTotalCount || employees.total || employees.length);
+
+  // ==========================================
+  // SEX & STATUS BREAKDOWN
+  //
+  // Counted by the DATABASE over the whole
+  // official population, not over the rows
+  // this browser happens to hold: the list is
+  // paginated, so counting rendered rows made
+  // every chip under-report. The loaded rows are
+  // only a fallback for an older backend that
+  // sends no `stats`.
+  // ==========================================
+
+  const loadedEmployeeStats = useMemo(() => {
+    const bySex = { Male: 0, Female: 0 };
+
+    const byStatus = {};
+
+    employees.forEach((employee) => {
+      if (employee.sex === "Male") {
+        bySex.Male += 1;
+      } else if (employee.sex === "Female") {
+        bySex.Female += 1;
+      }
+
+      const statusName = employee.employment_status_name;
+
+      if (statusName) {
+        byStatus[statusName] = (byStatus[statusName] || 0) + 1;
+      }
+    });
+
+    return { bySex, byStatus };
+  }, [employees]);
+
+  const employeeStats = useMemo(
+    () =>
+      dbStats
+        ? {
+            bySex: {
+              Male: dbStats.bySex?.Male || 0,
+              Female: dbStats.bySex?.Female || 0,
+            },
+            byStatus: dbStats.byStatus || {},
+            total: typeof dbStats.total === 'number' ? dbStats.total : null,
+          }
+        : { ...loadedEmployeeStats, total: null },
+    [dbStats, loadedEmployeeStats],
+  );
+
+  // ==========================================
+  // STATUS BREAKDOWN, ORDERED
+  //
+  // Ordered using statusOptions (from the
+  // dropdown API) instead of Object.keys()
+  // so a status with 0 employees still shows
+  // up instead of silently disappearing.
+  // ==========================================
+
+  const statusStats = statusOptions.map((option) => ({
+    label: option.employment_status_name,
+    count: employeeStats.byStatus[option.employment_status_name] || 0,
+  }));
+
+  // Whitelist for the Employment Status stats row only. New statuses stay
+  // hidden until added here; toolbar filters and badges use the full list.
+  const VISIBLE_STATUS_STATS = [
+    "permanent",
+    "presidential appointment",
+    "temporary",
+  ];
+
+  const visibleStatusStats = statusStats.filter((stat) =>
+    VISIBLE_STATUS_STATS.includes(stat.label?.trim().toLowerCase()),
+  );
+
+  // ==========================================
+  // EMPLOYEE ADDED
+  // ==========================================
+
+  const handleEmployeeAdded = () => {
+    fetchEmployees();
+  };
+
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
-    <div className="page-shell">
-      <h2 className="page-title">Employees</h2>
-      <p className="page-description">
-        This screen shows a list of all employees in the system.
-      </p>
-    <div className="employees-page">
-      <EmployeeToolbar
-        search={search}
-        setSearch={setSearch}
-        operatingUnit={operatingUnit}
-        setOperatingUnit={setOperatingUnit}
-        status={status}
-        setStatus={setStatus}
-        employeeCount={employeeCount}
-        onAddEmployee={() => setIsOpen(true)}
-      />
+    <>
+      <Helmet>
+        <title>Plantilla Employees | DOTr Human Resource Information System</title>
+      </Helmet>
 
-      <EmployeeTable columns={columns} data={employees} loading={loading} />
+      <div className="employees-page-shell">
+        <div className="employees-page-header">
+          <h1 className="employees-page-title">
+            <span>Plantilla Employees</span>
 
-      {isOpen && <AddForm onClose={() => setIsOpen(false)} />}
-    </div>
-    </div>
+            <span className="employees-total-number">{totalEmployees}</span>
+          </h1>
+
+          {/* Export / Add stay hidden until the first load finishes so no
+              record action can fire against an empty list. */}
+          {!loading && (
+            <div className="employees-page-actions">
+              <ExportMenu
+                label="Export"
+                categories={exportCategories}
+                scope={
+                  selectedIds.size > 0
+                    ? {
+                        options: [
+                          { value: "selected", label: `Selected (${selectedIds.size})` },
+                          { value: "all", label: `All in view (${sortedEmployees.length})` },
+                        ],
+                        value: exportScope,
+                        onChange: setExportScope,
+                      }
+                    : null
+                }
+              />
+
+              <button
+                type="button"
+                className="add-employee-btn"
+                onClick={() => setIsOpen(true)}
+              >
+                <Plus size={17} strokeWidth={2.5} />
+                <span>Add Plantilla Personnel</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+          {/* ====================================
+            SEX & STATUS STATS
+        ==================================== */}
+
+          <div className="employees-stats-row">
+            <button
+              type="button"
+              className={
+                "stat-chip stat-chip-male" +
+                (sex.includes("Male") ? " stat-chip-active" : "")
+              }
+              title={
+                sex.includes("Male")
+                  ? "Click to remove Male filter"
+                  : "Filter by Male"
+              }
+              onClick={() => setSex(sex.includes("Male") ? [] : ["Male"])}
+            >
+              <span className="stat-chip-label">Male</span>
+              <span className="stat-chip-value">
+                {employeeStats.bySex.Male}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={
+                "stat-chip stat-chip-female" +
+                (sex.includes("Female") ? " stat-chip-active" : "")
+              }
+              title={
+                sex.includes("Female")
+                  ? "Click to remove Female filter"
+                  : "Filter by Female"
+              }
+              onClick={() => setSex(sex.includes("Female") ? [] : ["Female"])}
+            >
+              <span className="stat-chip-label">Female</span>
+              <span className="stat-chip-value">
+                {employeeStats.bySex.Female}
+              </span>
+            </button>
+
+            {visibleStatusStats.map((stat) => {
+              const isActive = status.includes(stat.label);
+              return (
+                <button
+                  type="button"
+                  className={
+                    "stat-chip stat-chip-status" +
+                    (isActive ? " stat-chip-active" : "")
+                  }
+                  key={stat.label}
+                  title={
+                    isActive
+                      ? `Click to remove ${stat.label} filter`
+                      : `Filter by ${stat.label}`
+                  }
+                  onClick={() => setStatus(isActive ? [] : [stat.label])}
+                >
+                  <span className="stat-chip-label">{cleanDisplayLabel(stat.label)}</span>
+                  <span className="stat-chip-value">{stat.count}</span>
+                </button>
+              );
+            })}
+
+            {/* ====================================
+              MAIN SORT CONTROL — far right of the stats row.
+              Drives the same sortConfig as the table header arrows.
+          ==================================== */}
+
+            <SortDropdown
+              options={sortOptions}
+              sortConfig={sortConfig}
+              onSortKeyChange={handleSortKeyChange}
+              onSortDirToggle={handleSortDirToggle}
+            />
+          </div>
+
+          {/* ====================================
+            EMPLOYEE PAGE
+        ==================================== */}
+
+          <div className="employees-page">
+            <EmployeeToolbar
+              search={search}
+              setSearch={setSearch}
+              operatingUnit={operatingUnit}
+              setOperatingUnit={setOperatingUnit}
+              status={status}
+              setStatus={setStatus}
+              placeOfAssignment={placeOfAssignment}
+              setPlaceOfAssignment={setPlaceOfAssignment}
+              sex={sex}
+              setSex={setSex}
+              civilStatus={civilStatus}
+              setCivilStatus={setCivilStatus}
+              suspension={suspension}
+              setSuspension={setSuspension}
+              serviceRecord={serviceRecord}
+              setServiceRecord={setServiceRecord}
+              dateAdded={dateAdded}
+              setDateAdded={setDateAdded}
+              operatingUnitOptions={operatingUnitOptions}
+              statusOptions={statusOptions}
+              placeOfAssignmentOptions={placeOfAssignmentOptions}
+              onAddEmployee={() => setIsOpen(true)}
+            />
+
+            {/* ==================================
+                BULK ACTION BAR — floating bottom bar
+            ================================== */}
+
+            <BulkActionBar
+              open={!loading && selectedCount > 0}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              onClear={clearSelection}
+              busy={archivingSelected}
+              actions={[
+                {
+                  icon: Archive,
+                  label: "Archive",
+                  className: "bulk-bar-archive-btn",
+                  onClick: () => setBulkArchiveOpen(true),
+                },
+                {
+                  icon: Trash2,
+                  label: "Move to Trash",
+                  className: "bulk-bar-destructive",
+                  onClick: () => setBulkDeleteOpen(true),
+                },
+              ]}
+            />
+
+            {/* ==================================
+              ERROR
+          ================================== */}
+
+            {loading ? (
+              <PageLoader message="Loading Plantilla records..." />
+            ) : error ? (
+              <LoadStateMessage
+                variant="error"
+                title="Couldn't load employees"
+                detail={error}
+              />
+            ) : (
+              <EmployeeTable
+                columns={columns}
+                data={sortedEmployees}
+                loading={loading}
+                sortConfig={sortConfig}
+                onSort={handleSort}
+                onDelete={(employee) => {
+                  setEmployeeToDelete(employee);
+                  setShowDeleteConfirm(true);
+                }}
+                onArchive={(employee) => {
+                  setEmployeeToArchive(employee);
+                  setShowArchiveRowConfirm(true);
+                }}
+                onExport={handleExportEmployee}
+                deletingIds={deletingIds}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onToggleSelectAll={toggleSelectAll}
+                hasMore={employees.length < (dbTotalCount || employees.length)}
+                onLoadMore={loadMoreEmployees}
+                loadingMore={loadingMore}
+              />
+            )}
+
+            {/* ==================================
+              EXPORT PREVIEW MODAL — the Employee Profile
+              page's modal: the PDF is shown before it is
+              downloaded.
+          ================================== */}
+
+            {exportPreview && (
+              <ExportPreviewModal
+                title={exportPreview.title}
+                formats={exportPreview.formats}
+                formatHints={exportPreview.formatHints}
+                previewKey={previewKey}
+                buildPdf={buildExportPreviewPdf}
+                buildXlsxPreview={buildExportPreviewXlsx}
+                onDownload={{
+                  pdf: () => downloadExportPreview("pdf"),
+                  xlsx: () => downloadExportPreview("xlsx"),
+                }}
+                employeeSelection={
+                  exportPreview.categoryId === "full"
+                    ? {
+                        employees: scopeEmployees,
+                        selectedIds: exportEmployeeIds,
+                        onSelectedIdsChange: setExportEmployeeIds,
+                      }
+                    : null
+                }
+                details={
+                  exportPreview.categoryId === "service" && serviceRecordDetails
+                    ? {
+                        fields: SERVICE_RECORD_DETAIL_FIELDS,
+                        values: serviceRecordDetails,
+                        onChange: setServiceRecordDetails,
+                      }
+                    : null
+                }
+                onClose={() => setExportPreview(null)}
+              />
+            )}
+
+            {/* ==================================
+              ADD EMPLOYEE FORM
+          ================================== */}
+
+            {isOpen && (
+              <AddForm
+                onClose={() => setIsOpen(false)}
+                onEmployeeAdded={handleEmployeeAdded}
+              />
+            )}
+
+            {/* ==================================
+              DELETE CONFIRMATION — single row via
+              the hover trash icon. Simple confirm
+              (no type-to-confirm for one record).
+          ================================== */}
+
+            <ConfirmDialog
+              open={showDeleteConfirm}
+              title="Move this record to the Trash Bin?"
+              subject={employeeToDelete?.full_name}
+              message={
+                employeeToDelete
+                  ? `${employeeToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later, or delete it permanently from there.`
+                  : ""
+              }
+              confirmLabel="Move to Trash"
+              cancelLabel="Cancel"
+              danger
+              busy={false}
+              onConfirm={() => {
+                if (employeeToDelete) {
+                  handleDeleteEmployee(employeeToDelete.employee_id);
+                }
+                setShowDeleteConfirm(false);
+                setEmployeeToDelete(null);
+              }}
+              onCancel={() => {
+                setShowDeleteConfirm(false);
+                setEmployeeToDelete(null);
+              }}
+            />
+
+            {/* ==================================
+              ARCHIVE CONFIRMATION — single row
+              via the hover archive icon.
+              Preserves the record as historical
+              data; restorable from the Archive
+              page. Not a delete.
+          ================================== */}
+
+            <ConfirmDialog
+              open={showArchiveRowConfirm}
+              title={`Archive ${employeeToArchive?.full_name ?? "employee"}?`}
+              subject={employeeToArchive?.full_name}
+              message={
+                employeeToArchive
+                  ? `${employeeToArchive.full_name} will be moved to the Archive. All information and service history are preserved, and the record can be restored to the active list at any time.`
+                  : ""
+              }
+              confirmLabel="Archive"
+              cancelLabel="Cancel"
+              danger={false}
+              busy={archivingRow}
+              onConfirm={() => {
+                if (employeeToArchive) {
+                  handleArchiveEmployee(employeeToArchive.employee_id);
+                }
+              }}
+              onCancel={() => {
+                setShowArchiveRowConfirm(false);
+                setEmployeeToArchive(null);
+              }}
+            />
+
+            {/* ==================================
+              BULK DELETE VERIFICATION — moves the
+              selected records to the TRASH BIN.
+              Type-to-confirm, so a multi-record
+              action can't fire by accident.
+          ================================== */}
+
+            <ArchiveConfirmDialog
+              open={bulkDeleteOpen}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              title="Move selected records to the Trash Bin?"
+              bodyText={`${selectedCount} ${selectedCount === 1 ? "record" : "records"} will be moved to the Trash Bin. You can restore them later, or delete them permanently from there.`}
+              confirmWord="trash"
+              confirmLabel="Move to Trash"
+              badgeLabel="TRASH"
+              busyLabel="Moving to Trash…"
+              actionType="delete"
+              busy={archivingSelected}
+              onConfirm={async () => {
+                await confirmBulkDelete();
+                setBulkDeleteOpen(false);
+              }}
+              onCancel={() => setBulkDeleteOpen(false)}
+            />
+
+            {/* ==================================
+              BULK ARCHIVE VERIFICATION — moves the
+              selected records to the Archive.
+              Type-to-confirm, so a multi-record
+              action can't fire by accident.
+          ================================== */}
+
+            <ArchiveConfirmDialog
+              open={bulkArchiveOpen}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              title="Archive selected records?"
+              bodyText={`${selectedCount} ${selectedCount === 1 ? "record" : "records"} will be moved to the Archive. All information and service history are preserved, and the records can be restored at any time.`}
+              confirmWord="archive"
+              confirmLabel="Archive"
+              busyLabel="Archiving…"
+              actionType="archive"
+              busy={archivingSelected}
+              onConfirm={async () => {
+                await confirmBulkArchive();
+                setBulkArchiveOpen(false);
+              }}
+              onCancel={() => setBulkArchiveOpen(false)}
+            />
+          </div>
+        </div>
+
+    </>
   );
 }

@@ -1,0 +1,183 @@
+/* Toast notifications - viewport-fixed, premium operation feedback. */
+
+.toast-stack {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100002; /* above confirm dialog (100001) */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: min(400px, calc(100vw - 48px));
+  pointer-events: none;
+}
+
+.toast {
+  --toast-accent: var(--info-color);
+  --toast-accent-bg: var(--info-bg);
+
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 40px 16px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--toast-accent);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  animation: toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.toast:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* Action-based accent mapping */
+.toast--success,
+.toast--create {
+  --toast-accent: var(--success-color);
+  --toast-accent-bg: var(--success-bg);
+}
+
+.toast--update,
+.toast--info {
+  --toast-accent: var(--info-color);
+  --toast-accent-bg: var(--info-bg);
+}
+
+.toast--delete,
+.toast--error {
+  --toast-accent: var(--danger-color);
+  --toast-accent-bg: var(--danger-bg);
+}
+
+.toast--warning {
+  --toast-accent: var(--warning-color);
+  --toast-accent-bg: var(--warning-bg);
+}
+
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--toast-accent-bg);
+  color: var(--toast-accent);
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.toast-title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+.toast-message {
+  font-size: var(--font-size-table);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.toast-close:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.toast-close:focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 1px;
+}
+
+.toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--toast-accent);
+  animation-name: toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  animation-duration: 4000ms;
+}
+
+/* The countdown never pauses: the bar and the dismissal timeout are started
+   together with the same duration, and hover only changes appearance (the
+   .toast:hover lift above). */
+
+@keyframes toast-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes toast-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .toast-stack {
+    right: 12px;
+    bottom: 12px;
+    max-width: calc(100vw - 24px);
+  }
+  .toast {
+    padding: 12px 36px 14px 12px;
+  }
+}

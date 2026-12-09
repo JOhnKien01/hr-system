@@ -1,0 +1,1348 @@
+/* =========================================================
+   CONTRACT OF SERVICE PROFILE
+========================================================= */
+
+.contract-service-profile {
+    width: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
+
+    padding: 20px 24px;
+
+    /* Subtle surface over the decorative app background so table/content stay readable. */
+    background: color-mix(in srgb, var(--bg-primary) 90%, transparent);
+    border-radius: 16px;
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+}
+
+
+/* =========================================================
+   BACK BUTTON
+========================================================= */
+
+.contract-back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    margin-bottom: 18px;
+    padding: 0;
+
+    border: none;
+    background: transparent;
+
+    color: var(--text-muted);
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition:
+        color 0.2s ease;
+}
+
+.contract-back-button:hover {
+    color: var(--primary-color);
+}
+
+
+/* =========================================================
+   PROFILE HEADER
+========================================================= */
+
+.contract-profile-header {
+    width: 100%;
+    box-sizing: border-box;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 24px;
+
+    padding: 28px 30px;
+    margin-bottom: 20px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+
+    background: var(--bg-secondary);
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* =========================================================
+   PROFILE LEFT
+========================================================= */
+
+.contract-profile-left {
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+
+    gap: 16px;
+}
+
+.contract-profile-avatar-wrap {
+    position: relative;
+    flex: 0 0 84px;
+}
+
+
+/* =========================================================
+   AVATAR
+========================================================= */
+
+.contract-profile-avatar {
+    width: 84px;
+    height: 84px;
+
+    flex: 0 0 84px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+
+    border-radius: 999px;
+
+    background: var(--primary-light);
+    color: var(--primary-color);
+
+    font-size: 23px;
+    font-weight: 700;
+}
+
+.contract-profile-photo-button {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 2px solid var(--bg-secondary);
+    border-radius: 50%;
+    background: var(--primary-color);
+    color: var(--on-accent);
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.contract-profile-photo-button:hover {
+    background: var(--primary-hover);
+    transform: scale(1.06);
+}
+
+.contract-profile-photo-input {
+    display: none;
+}
+
+.contract-profile-avatar img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+}
+
+
+/* =========================================================
+   PROFILE DETAILS
+========================================================= */
+
+.contract-profile-details {
+    min-width: 0;
+}
+
+.contract-profile-details h1 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 30px;
+    font-weight: 700;
+
+    line-height: 1.25;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   POSITION
+========================================================= */
+
+.contract-profile-position {
+    margin: 5px 0 8px;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   PROFILE META
+========================================================= */
+
+.contract-profile-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 8px;
+}
+
+.contract-profile-meta > span:first-child {
+    color: var(--text-muted);
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   STATUS
+========================================================= */
+
+.contract-profile-meta .status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 26px;
+
+    padding: 4px 10px;
+
+    border-radius: 999px;
+
+    font-size: 11px;
+    font-weight: 700;
+
+    white-space: nowrap;
+}
+
+
+/* CONTRACT OF SERVICE */
+
+.contract-profile-meta .status.contractofservice {
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+
+/* JOB ORDER */
+
+.contract-profile-meta .status.joborder {
+    background: var(--warning-bg);
+    color: var(--warning-color);
+}
+
+
+/* =========================================================
+   PROFILE RIGHT
+========================================================= */
+
+.contract-profile-right {
+    display: flex;
+    align-items: center;
+
+    gap: 8px;
+
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   PROFILE BUTTON
+========================================================= */
+
+.contract-profile-btn {
+    height: 40px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 0 15px;
+
+    border-radius: 8px;
+
+    font-family: var(--font-family-base);
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+
+/* =========================================================
+   EXPORT BUTTON
+========================================================= */
+
+.contract-profile-btn.export-btn {
+    border: 1px solid var(--border-color);
+
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.contract-profile-btn.export-btn:hover {
+    background: var(--bg-hover);
+
+    border-color: var(--border-color);
+}
+
+
+/* =========================================================
+   UPDATE BUTTON
+========================================================= */
+
+.contract-profile-btn.edit-btn {
+    border: 1px solid var(--primary-color);
+
+    background: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.contract-profile-btn.edit-btn:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+
+/* =========================================================
+   CANCEL EDIT BUTTON
+========================================================= */
+
+.contract-profile-btn.cancel-edit-btn {
+    border: 1px solid var(--danger-color);
+
+    background: var(--bg-secondary);
+    color: var(--danger-color);
+}
+
+.contract-profile-btn.cancel-edit-btn:hover {
+    background: var(--danger-bg);
+
+    border-color: var(--danger-color);
+}
+
+
+/* =========================================================
+   PROFILE GRID
+========================================================= */
+
+.contract-profile-grid {
+    width: 100%;
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 18px;
+}
+
+
+/* =========================================================
+   INFORMATION CARD
+========================================================= */
+
+.contract-info-card {
+    min-width: 0;
+
+    overflow: hidden;
+
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+
+    background: var(--bg-secondary);
+
+    box-shadow:
+        0 2px 8px var(--card-shadow);
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* =========================================================
+   CARD HEADER
+========================================================= */
+
+.contract-card-header {
+    display: flex;
+    align-items: center;
+
+    min-height: 52px;
+
+    padding: 0 20px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    background: var(--bg-secondary);
+}
+
+.contract-card-header h2 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 16px;
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   CARD BODY
+========================================================= */
+
+.contract-card-body {
+    display: flex;
+    flex-direction: column;
+
+    padding: 4px 20px 8px;
+}
+
+
+/* =========================================================
+   INFORMATION ROW
+========================================================= */
+
+.contract-info-row {
+    display: grid;
+
+    grid-template-columns: 180px minmax(0, 1fr);
+
+    align-items: center;
+
+    gap: 18px;
+
+    min-height: 40px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.contract-info-row:last-child {
+    border-bottom: none;
+}
+
+
+/* =========================================================
+   INFORMATION LABEL
+========================================================= */
+
+.contract-info-label {
+    color: var(--text-muted);
+
+    font-size: 13px;
+    font-weight: 600;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   INFORMATION VALUE
+========================================================= */
+
+.contract-info-value {
+    min-width: 0;
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+    font-weight: 500;
+
+    line-height: 1.4;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   EDIT INPUT / SELECT
+========================================================= */
+
+.contract-profile-input {
+    width: 100%;
+    height: 38px;
+
+    box-sizing: border-box;
+
+    padding: 0 11px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+
+    outline: none;
+
+    background: var(--bg-primary);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.contract-profile-input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px var(--focus-ring);
+}
+
+.contract-profile-input::placeholder {
+    color: var(--text-muted);
+}
+
+
+/* =========================================================
+   SELECT
+========================================================= */
+
+select.contract-profile-input {
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   TEXTAREA
+========================================================= */
+
+.contract-profile-textarea {
+    width: 100%;
+    min-height: 120px;
+
+    box-sizing: border-box;
+
+    padding: 10px 11px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+
+    outline: none;
+
+    background: var(--bg-primary);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+    line-height: 1.5;
+
+    resize: vertical;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.contract-profile-textarea:focus {
+    border-color: var(--primary-color);
+    box-shadow:
+        0 0 0 3px var(--focus-ring);
+}
+
+.contract-profile-textarea::placeholder {
+    color: var(--text-muted);
+}
+
+.contract-info-row:has(.contract-profile-textarea) {
+    align-items: start;
+    padding-top: 14px;
+}
+
+
+/* =========================================================
+   HEADER ACTION GRID — same shape as the employee profile
+   header:
+   Row 1: [Generate Certificate] [Export Personal Information]
+   Row 2: [                   ] [Archive | Delete]
+   Archive + Delete share the cell under Export (both change the
+   record's status) and sit side by side inside it.
+========================================================= */
+
+.contract-actions-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, auto);
+
+    gap: 8px;
+
+    align-items: center;
+}
+
+.contract-actions-grid .profile-certificate-btn {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.contract-actions-grid .profile-export-menu {
+    grid-column: 2;
+    grid-row: 1;
+
+    width: 100%;
+}
+
+.contract-actions-grid .profile-export-trigger {
+    width: 100%;
+}
+
+/* Manage Contract — row 2, directly under Generate Certificate. */
+.contract-actions-grid .profile-manage-btn {
+    grid-column: 1;
+    grid-row: 2;
+
+    border: 1px solid var(--success-color);
+
+    background: transparent;
+    color: var(--success-color);
+}
+
+.contract-actions-grid .profile-manage-btn:not(:disabled):hover {
+    border-color: var(--success-color);
+
+    background: var(--success-color);
+    color: var(--on-accent);
+
+    box-shadow:
+        0 4px 10px
+        color-mix(in srgb, var(--success-color) 20%, transparent);
+
+    transform: translateY(-1px);
+}
+
+.contract-actions-grid .profile-manage-btn:not(:disabled):active {
+    transform: scale(0.97);
+}
+
+.contract-actions-grid .profile-manage-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Record management pair — one grid cell, both buttons side by side. */
+.contract-actions-grid .profile-danger-actions {
+    grid-column: 2;
+    grid-row: 2;
+
+    display: flex;
+
+    align-items: stretch;
+
+    gap: 10px;
+
+    width: 100%;
+
+    min-width: 0;
+}
+
+.contract-actions-grid .profile-danger-actions .profile-btn {
+    flex: 1 1 0;
+
+    width: auto;
+
+    min-width: 0;
+
+    box-sizing: border-box;
+}
+
+/* Narrow screens: one column, stacked — the long Export label would
+   otherwise squeeze the first column and overlap. */
+
+.profile-header-card--contract .profile-right {
+    max-width: 100%;
+}
+
+.profile-header-card--contract .profile-name,
+.profile-header-card--contract .profile-left-section,
+.profile-header-card--contract .profile-position {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Narrow screens: stack header actions before they overlap. */
+@media (max-width: 1200px) {
+    .profile-header-card--contract .profile-header-content {
+        gap: 20px;
+    }
+
+    .profile-header-card--contract .profile-right {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
+    .contract-actions-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .contract-actions-grid .profile-certificate-btn,
+    .contract-actions-grid .profile-manage-btn,
+    .contract-actions-grid .profile-export-menu,
+    .contract-actions-grid .profile-danger-actions {
+        grid-column: auto;
+        grid-row: auto;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .contract-actions-grid .profile-btn,
+    .contract-actions-grid .profile-export-trigger {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 700px) {
+    .contract-actions-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .contract-actions-grid .profile-danger-actions {
+        flex-direction: column;
+    }
+}
+
+
+/* =========================================================
+   CONTRACT HISTORY — panel, table and status badges
+========================================================= */
+
+/* Section header: the same light-blue band and 2px accent rule as the
+   Personal Information card, with a small history icon beside the title. */
+
+.contract-history-card {
+    overflow: hidden;
+}
+
+.contract-history-card .info-card-header {
+    background: linear-gradient(
+        156deg,
+        rgba(37, 99, 235, 0.12),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.contract-history-card .info-card-header h3 {
+    color: var(--primary-color);
+}
+
+.contract-history-card .info-card-body {
+    padding: 16px 18px 18px;
+}
+
+.contract-history-title {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 8px;
+}
+
+.contract-history-title svg {
+    flex-shrink: 0;
+
+    color: var(--primary-color);
+}
+
+/* Full-bleed: the table spans the card edge to edge, so no width is lost
+   to inner padding or a second border. */
+
+.contract-service-profile .service-table-wrapper.contract-history-wrapper {
+    width: 100%;
+    flex: none;
+    min-height: 0;
+    max-height: min(60vh, 520px);
+
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+
+    margin: 0 -18px -18px;
+    border-radius: 0 0 10px 10px;
+}
+
+/* Column widths live on the header cells; fixed layout keeps columns stable
+   while remarks wrap and the table can scroll horizontally when needed. */
+.contract-service-profile .contract-history-bulk-bar {
+    margin: 0 -18px 12px;
+    padding: 10px 18px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+}
+
+.contract-service-profile .contract-history-wrapper .contract-history-table {
+    width: 100%;
+    min-width: 720px;
+    table-layout: fixed;
+}
+
+.contract-history-table .contract-history-col-number {
+    width: 55px;
+    white-space: nowrap;
+}
+
+.contract-history-table .contract-history-col-date {
+    width: 150px;
+    white-space: nowrap;
+}
+
+.contract-history-table .contract-history-col-end {
+    width: 220px;
+    white-space: nowrap;
+}
+
+.contract-history-table .contract-history-col-remarks {
+    /* No reserved width: the remarks column absorbs the leftover space so
+       the fixed columns keep their size and the borderless action column
+       sits flush with the right edge of the table. */
+    white-space: normal;
+}
+
+.contract-service-profile .contract-history-table th,
+.contract-service-profile .contract-history-table td {
+    padding: 10px 12px;
+    vertical-align: middle;
+    font-size: var(--font-size-table, 13px);
+}
+
+.contract-service-profile .contract-history-table th {
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+}
+
+.contract-service-profile .contract-history-table td.contract-history-col-remarks,
+.contract-service-profile .contract-history-table th.contract-history-col-remarks {
+    text-align: left;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.contract-service-profile .contract-history-table td.contract-history-col-number,
+.contract-service-profile .contract-history-table td.contract-history-col-date,
+.contract-service-profile .contract-history-table td.contract-history-col-end {
+    white-space: nowrap;
+}
+
+.contract-service-profile .contract-history-table tbody tr {
+    min-height: 52px;
+}
+
+.contract-service-profile .contract-history-table th.service-col-select,
+.contract-service-profile .contract-history-table td.service-select-cell {
+    padding: 10px 4px;
+    vertical-align: middle;
+    text-align: center;
+}
+
+.contract-service-profile .contract-history-table td.service-record-actions {
+    padding: 4px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.contract-history-table .contract-history-col-actions {
+    width: 56px;
+}
+
+.contract-service-profile .contract-history-table .service-record-actions-cell {
+    padding: 4px;
+}
+
+.contract-service-profile .contract-history-table .service-action-menu {
+    opacity: 1;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    transform: none;
+}
+
+.contract-service-profile .contract-history-table .service-action-menu:hover {
+    background: var(--hover-bg);
+    border-color: color-mix(in srgb, var(--primary-color) 30%, var(--border-color));
+    color: var(--primary-color);
+}
+
+.contract-service-profile .contract-history-table .service-action-menu:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* Filler for the header's band row: it spans the four labelled columns so
+   the labels line up with their body cells and the actions header stays in
+   the last column. Transparent, borderless and zero-height — like the
+   rowSpan checkbox and actions cells — so the header looks exactly as
+   before, only with the labels over the right columns. */
+
+.contract-history-table thead tr:first-child th.contract-history-header-spacer {
+    padding: 0;
+
+    background: transparent;
+
+    border: none;
+}
+
+/* Inline editing reuses the Service Record table's row editor. Its Save /
+   Cancel pair is 60px wide, so it is trimmed to fit this table's
+   intentionally narrow 48px action column instead of widening columns. */
+
+.contract-history-table .service-record-edit-actions {
+    gap: 2px;
+}
+
+.contract-history-table .service-record-edit-actions button {
+    width: 22px;
+    height: 22px;
+}
+
+/* A disabled menu entry (Edit, until per-record editing is supported). */
+
+.contract-history-wrapper .employee-context-menu button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: transparent;
+}
+
+/* Current contract keeps its existing emphasis with the Plantilla row treatment. */
+
+.contract-history-table tbody tr.contract-history-row-current td {
+    background: color-mix(in srgb, var(--primary-color) 6%, var(--bg-secondary));
+}
+
+.contract-history-table tbody tr.contract-history-row-current td:nth-child(2) {
+    box-shadow: inset 3px 0 0 var(--primary-color);
+}
+
+.contract-history-table tbody tr.contract-history-row-current:hover td {
+    background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-secondary));
+}
+
+.contract-history-table tbody tr.contract-history-row-selected td {
+    background: color-mix(in srgb, var(--primary-color) 9%, var(--bg-secondary));
+}
+
+.contract-history-table tbody tr.contract-history-row-selected td:nth-child(2) {
+    box-shadow: inset 3px 0 0 var(--primary-color);
+}
+
+.contract-history-table tbody tr.contract-history-row-selected:hover td {
+    background: color-mix(in srgb, var(--primary-color) 12%, var(--bg-secondary));
+}
+
+/* Status badges: original neutral, renewed green, current blue. */
+
+.contract-history-badge {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 3px 10px;
+
+    border: 1px solid transparent;
+    border-radius: 999px;
+
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.6;
+
+    white-space: nowrap;
+}
+
+.contract-history-badge-renewed {
+    border-color: color-mix(in srgb, var(--success-color) 25%, transparent);
+
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+.contract-history-badge-current {
+    border-color: color-mix(in srgb, var(--primary-color) 22%, transparent);
+
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+.contract-history-badge-neutral {
+    border-color: var(--border-color);
+
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+}
+
+.contract-history-remark-empty {
+    color: var(--text-muted);
+}
+
+.contract-history-empty {
+    margin: 0;
+
+    padding: 35px 20px;
+
+    color: var(--text-muted);
+
+    font-size: var(--font-size-table);
+    line-height: 1.5;
+    text-align: center;
+
+    background: transparent;
+}
+
+/* Small screens: trim the gutters and let badges wrap instead of forcing
+   the table wider than the card. */
+
+@media (max-width: 640px) {
+    .contract-history-card .info-card-body {
+        padding: 12px 12px 14px;
+    }
+
+    .contract-history-wrapper {
+        margin: 0 -12px -12px;
+    }
+
+    .contract-history-table .contract-history-col-number {
+        width: 55px;
+    }
+
+    .contract-history-table .contract-history-col-date {
+        width: 22%;
+    }
+
+    .contract-history-table .contract-history-col-end {
+        width: 27%;
+    }
+
+    .contract-history-badge {
+        white-space: normal;
+    }
+}
+
+
+/* =========================================================
+   SAVE CONTAINER
+========================================================= */
+
+.contract-save-container {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 9px;
+
+    margin-top: 18px;
+    padding: 16px 0 4px;
+
+    border-top: 1px solid var(--border-color);
+}
+
+
+/* =========================================================
+   CANCEL BUTTON
+========================================================= */
+
+.contract-cancel-button {
+    height: 40px;
+
+    padding: 0 17px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.contract-cancel-button:hover {
+    background: var(--bg-hover);
+
+    border-color: var(--border-color);
+}
+
+
+/* =========================================================
+   SAVE BUTTON
+========================================================= */
+
+.contract-save-button {
+    height: 40px;
+
+    padding: 0 18px;
+
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+
+    background: var(--primary-color);
+    color: var(--on-accent);
+
+    font-family: var(--font-family-base);
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.contract-save-button:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 1000px) {
+
+    .contract-service-profile {
+        padding: 18px;
+    }
+
+    .contract-profile-header {
+        padding: 24px;
+    }
+
+    .contract-profile-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .contract-info-row {
+        grid-template-columns: 170px minmax(0, 1fr);
+    }
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 650px) {
+
+    .contract-service-profile {
+        padding: 14px;
+    }
+
+
+    /* HEADER */
+
+    .contract-profile-header {
+        align-items: stretch;
+
+        flex-direction: column;
+
+        gap: 18px;
+
+        padding: 18px;
+    }
+
+
+    .contract-profile-left {
+        width: 100%;
+    }
+
+
+    .contract-profile-avatar {
+        width: 72px;
+        height: 72px;
+
+        flex-basis: 72px;
+
+        font-size: 22px;
+    }
+
+    .contract-profile-avatar-wrap {
+        flex-basis: 72px;
+    }
+
+
+    .contract-profile-details h1 {
+        font-size: 21px;
+    }
+
+
+    .contract-profile-position {
+        font-size: 13px;
+    }
+
+
+    .profile-header-card--contract .profile-right {
+        width: 100%;
+        display: block;
+    }
+
+    .profile-header-card--contract .contract-actions-grid {
+        width: 100%;
+    }
+
+
+    /* CARDS */
+
+    .contract-card-header {
+        min-height: 48px;
+
+        padding: 0 16px;
+    }
+
+
+    .contract-card-header h2 {
+        font-size: 15px;
+    }
+
+
+    .contract-card-body {
+        padding: 2px 16px 6px;
+    }
+
+
+    /* ROWS */
+
+    .contract-info-row {
+        grid-template-columns: 1fr;
+
+        align-items: stretch;
+
+        gap: 5px;
+
+        padding: 12px 0;
+    }
+
+
+    .contract-info-label {
+        font-size: 12px;
+    }
+
+
+    .contract-info-value {
+        font-size: 14px;
+    }
+
+
+    /* SAVE */
+
+    .contract-save-container {
+        flex-direction: column-reverse;
+
+        align-items: stretch;
+    }
+
+
+    .contract-cancel-button,
+    .contract-save-button {
+        width: 100%;
+    }
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+========================================================= */
+
+@media (max-width: 400px) {
+
+    .contract-service-profile {
+        padding: 12px;
+    }
+
+
+    .contract-profile-header {
+        padding: 15px;
+    }
+
+
+    .contract-profile-left {
+        gap: 12px;
+    }
+
+
+    .contract-profile-avatar {
+        width: 64px;
+        height: 64px;
+
+        flex-basis: 64px;
+
+        font-size: 20px;
+    }
+
+    .contract-profile-avatar-wrap {
+        flex-basis: 64px;
+    }
+
+
+    .contract-profile-details h1 {
+        font-size: 19px;
+    }
+
+
+    .contract-profile-meta {
+        gap: 6px;
+    }
+
+
+    .contract-profile-btn {
+        height: 38px;
+
+        padding: 0 12px;
+
+        font-size: 12px;
+    }
+}
+
+.contract-history-badge-original {
+    border-color: var(--border-color);
+
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+}

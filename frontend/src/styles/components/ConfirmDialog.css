@@ -1,0 +1,190 @@
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-bg);
+  backdrop-filter: blur(3px);
+  z-index: 100001; /* above the dropdown add/edit modal (99999/100000) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.confirm-modal {
+  position: relative;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  box-shadow: var(--card-shadow);
+}
+
+.confirm-heading {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  margin-bottom: 8px;
+}
+
+.confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+
+  flex-shrink: 0;
+
+  border-radius: 8px;
+}
+
+.confirm-icon.danger {
+  background: var(--danger-bg);
+  color: var(--danger-color);
+}
+
+.confirm-icon.neutral {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.confirm-title {
+  margin: 0;
+  font-size: var(--font-size-section-title);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.confirm-subject {
+  margin: 0 0 8px;
+
+  font-size: var(--font-size-body);
+
+  font-weight: var(--font-weight-semibold, 600);
+
+  color: var(--text-primary);
+
+  line-height: 1.4;
+}
+
+.confirm-message {
+  margin: 0 0 20px;
+  font-size: var(--font-size-body);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Optional extra content between the message and the actions
+   (e.g. the suspension removal-reason textarea). */
+.confirm-field {
+  display: block;
+  margin: 0 0 20px;
+}
+
+.confirm-field > span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.confirm-field > span em {
+  font-weight: 500;
+  font-style: normal;
+  color: var(--danger-color);
+}
+
+.confirm-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  resize: vertical;
+}
+
+.confirm-textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 13%, transparent);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-actions button {
+  padding: 9px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-button);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirm-cancel-btn,
+.confirm-primary-btn,
+.confirm-danger-btn {
+  padding: 9px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-button);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.confirm-cancel-btn {
+  background: var(--hover-bg);
+  color: var(--text-secondary);
+}
+
+.confirm-cancel-btn:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.confirm-cancel-btn:disabled,
+.confirm-primary-btn:disabled,
+.confirm-danger-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirm-danger-btn {
+  background: var(--danger-color);
+  color: var(--on-accent);
+  border-color: var(--danger-color);
+}
+
+.confirm-danger-btn:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+.confirm-primary-btn {
+  background: var(--primary-color);
+  color: var(--on-accent);
+  border-color: var(--primary-color);
+}
+
+.confirm-primary-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}

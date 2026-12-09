@@ -1,70 +1,217 @@
 /* ===========================
-   Main Layout
+   GLOBAL FONT
+   Base size is set once on <html>;
+   everything else inherits from it.
+   Components control their own sizes.
 =========================== */
 
-.layout {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  grid-template-rows: 70px minmax(0, 1fr);
-  grid-template-areas:
-    "navbar navbar"
-    "sidebar content";
-  height: 100vh;
-  min-height: 100vh;
-  background: #eef3fb;
-  overflow: hidden;
-  transition: grid-template-columns 0.3s ease;
+html {
+    font-family: var(--font-family);
+    font-size: var(--font-size);
 }
 
-/* Expanded Sidebar */
+body {
+    margin: 0;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+#root {
+    font-family: inherit;
+    font-size: inherit;
+}
+
+
+/* ===========================
+   MAIN LAYOUT
+=========================== */
+.layout {
+
+    /* Sidebar geometry and motion, shared with Sidebar.css.
+       Solved spring from the WorkMate reference tokens. */
+    --sidebar-w: 272px;
+    --rail-w: 76px;
+    --sidebar-gap: 16px;
+    --sidebar-column-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
+    --ease-spring: linear(0, 0.0941 5.6%, 0.2736 11.1%, 0.4548 16.7%, 0.6076 22.2%, 0.7255 27.8%, 0.8119 33.3%, 0.8732 38.9%, 0.9156 44.4%, 0.9444 50%, 0.9636 55.6%, 0.9764 61.1%, 0.9848 66.7%, 0.9902 72.2%, 0.9938 77.8%, 0.996 83.3%, 0.9975 88.9%, 0.9984 94.4%, 1 100%);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-press: 100ms;
+    --dur-fast: 440ms;
+    --dur-base: 500ms;
+
+    display: grid;
+
+    grid-template-columns:
+        var(--sidebar-column-width)
+        minmax(0, 1fr);
+
+    grid-template-rows:
+        70px
+        minmax(0, 1fr);
+
+    grid-template-areas:
+        "navbar navbar"
+        "sidebar content";
+
+    height: 100vh;
+
+    min-height: 100vh;
+
+    /* The shared body wallpaper is the app background; the layout and the
+       scrolling content column stay transparent so it shows on every page. */
+    background: transparent;
+
+    color: var(--text-primary);
+
+    overflow: hidden;
+
+    transition:
+        grid-template-columns var(--dur-base) var(--ease-spring),
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ===========================
+   PUSH SIDEBAR LAYOUT
+   Sidebar column width changes; navbar spans full width and stays stationary.
+=========================== */
 
 .layout.sidebar-open {
-  grid-template-columns: 240px minmax(0, 1fr);
-}
+    --sidebar-column-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
 
-/* Collapsed Sidebar */
+    grid-template-columns:
+        var(--sidebar-column-width)
+        minmax(0, 1fr);
+}
 
 .layout.sidebar-close {
-  grid-template-columns: 78px minmax(0, 1fr);
+    --sidebar-column-width: calc(var(--rail-w) + 2 * var(--sidebar-gap));
+
+    grid-template-columns:
+        var(--sidebar-column-width)
+        minmax(0, 1fr);
 }
 
+
 /* ===========================
-   Navbar
+   NAVBAR
 =========================== */
 
+/* The navbar paints its own surface edge to edge; this cell only
+   reserves the grid row, so no second themed border can show. */
 .layout-navbar {
-  grid-area: navbar;
-  background: #ffffff;
-  border-bottom: 1px solid #dbe4ef;
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  width: 100%;
+    grid-area: navbar;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    border: 0;
+
+    position: sticky;
+
+    top: 0;
+
+    z-index: 1000;
+
+    width: 100%;
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
 
+
 /* ===========================
-   Sidebar
+   SIDEBAR
 =========================== */
 
 .layout-sidebar {
-  grid-area: sidebar;
-  background: #edf7fc;
-  border-right: 1px solid #464b51;
-  overflow: visible;
-  min-height: 0;
-  position: relative;
-  z-index: 30;
+    grid-area: sidebar;
+
+    /* The card (Sidebar.css) carries its own surface, radius and shadow;
+       this cell only reserves the column and positions the floating card. */
+    background: transparent;
+
+    overflow: visible;
+
+    min-height: 0;
+
+    position: relative;
+
+    z-index: 30;
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
 
+
 /* ===========================
-   Main Content
+   MAIN CONTENT
 =========================== */
 
 .layout-content {
-  grid-area: content;
-  padding: 20px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: #eef3fb;
-  min-width: 0;
+    grid-area: content;
+    padding: 0;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+    
+    overflow-x: hidden;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    min-width: 0;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ===========================
+   MOBILE
+=========================== */
+
+@media (max-width: 768px) {
+
+    .layout {
+        /* Tighter float gap so the rail leaves more room for content. */
+        --sidebar-gap: 10px;
+
+        grid-template-rows:
+            65px
+            minmax(0, 1fr);
+    }
+
+    .layout-content {
+        padding: 0;
+    }
+
+}
+
+
+/* ===========================
+   REDUCED MOTION
+=========================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .layout {
+        --dur-fast: 160ms;
+        --dur-base: 180ms;
+        --ease-spring: ease;
+        --ease-out: ease;
+    }
+
 }

@@ -1,0 +1,521 @@
+/* =========================================================
+   PERSONAL INFORMATION — EDIT MODE
+
+   One consistent two-column form: field labels on the left,
+   controls on the right. The header keeps the profile's
+   light-blue band and blue rule while it is being edited.
+========================================================= */
+
+.info-card.personal-info-card .info-card-header {
+    background: linear-gradient(
+        156deg,
+        rgba(37, 99, 235, 0.16),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.personal-info-card .info-card-actions {
+    align-items: center;
+}
+
+.personal-info-card .info-card-actions .box-edit-btn,
+.personal-info-card .info-card-actions .box-save-btn,
+.personal-info-card .info-card-actions .box-cancel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 34px;
+
+    padding: 0 14px;
+
+    border-radius: 8px;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.personal-info-card .info-card-actions .box-edit-btn {
+    min-height: 30px;
+}
+
+.info-card .info-card-actions .box-save-btn:hover:not(:disabled) {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+    opacity: 1;
+}
+
+.personal-info-edit {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+}
+
+.personal-info-optional-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 2px 0 6px;
+}
+
+.personal-info-optional-controls button {
+    margin: 0;
+}
+
+/* Label | control grid — every field shares the same tracks, so the
+   labels and the left/right edges of every input line up. */
+
+.personal-info-field {
+    display: grid;
+
+    grid-template-columns: 170px minmax(0, 1fr);
+
+    align-items: start;
+    column-gap: 18px;
+
+    padding: 9px 0;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.personal-info-field:last-child {
+    border-bottom: none;
+}
+
+.personal-info-label {
+    padding-top: 10px;
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+    font-weight: 700;
+
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    text-transform: uppercase;
+}
+
+.personal-info-control {
+    display: flex;
+    flex-direction: column;
+
+    gap: 5px;
+
+    min-width: 0;
+}
+
+/* Inputs, date field and combo share one height, radius and border. */
+
+.personal-info-edit input,
+.personal-info-edit textarea,
+.personal-info-edit .combo-field input,
+.personal-info-edit .date-picker-input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+
+    box-sizing: border-box;
+
+    padding: 0 12px;
+
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.18s ease,
+        background-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.personal-info-edit input::placeholder,
+.personal-info-edit textarea::placeholder {
+    color: var(--input-placeholder);
+}
+
+.personal-info-edit input:hover,
+.personal-info-edit textarea:hover,
+.personal-info-edit .date-picker-input:hover,
+.personal-info-edit .combo-field input:hover {
+    border-color: var(--primary-color);
+}
+
+.personal-info-edit input:focus,
+.personal-info-edit textarea:focus,
+.personal-info-edit .date-picker-input:focus,
+.personal-info-edit .combo-field input:focus {
+    border-color: var(--primary-color);
+
+    background: var(--bg-secondary);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* The row label already names the field, so the components' own
+   floating captions would duplicate it. */
+
+.personal-info-edit .field-label,
+.personal-info-edit .date-picker-label {
+    display: none;
+}
+
+/* PH mobile: fixed "+63" prefix next to the subscriber digits. The wrapper
+   carries the field chrome so it matches every other input in the form. */
+
+.personal-info-phone {
+    display: flex;
+
+    align-items: center;
+
+    width: 100%;
+
+    height: 40px;
+
+    box-sizing: border-box;
+
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+
+    background: var(--input-bg);
+
+    overflow: hidden;
+
+    transition:
+        border-color 0.18s ease,
+        background-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.personal-info-phone:hover {
+    border-color: var(--primary-color);
+}
+
+.personal-info-phone:focus-within {
+    border-color: var(--primary-color);
+
+    background: var(--bg-secondary);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.personal-info-phone__prefix {
+    padding: 0 10px;
+
+    border-right: 1px solid var(--input-border);
+
+    color: var(--text-secondary);
+
+    font-weight: 600;
+}
+
+.personal-info-phone input {
+    width: 100%;
+
+    min-width: 0;
+
+    height: 38px;
+
+    padding: 0 12px;
+
+    border: none;
+
+    background: transparent;
+
+    box-shadow: none !important;
+}
+
+.personal-info-phone input:focus {
+    border: none;
+
+    background: transparent;
+
+    box-shadow: none !important;
+}
+
+/* Date picker: fill the same 40px track, keep the calendar icon inside. */
+
+.personal-info-edit .date-picker-field,
+.personal-info-edit .date-picker-input-wrapper,
+.personal-info-edit .combo-field {
+    width: 100%;
+    height: 40px;
+    min-height: 0;
+
+    margin: 0;
+
+    box-sizing: border-box;
+}
+
+/* Dropdown hint: a chevron on the right edge. It sits where the clear
+   button would be when the field is empty, and slides left of the clear
+   button once a value is chosen, so the two never overlap. */
+
+.personal-info-edit .combo-chevron {
+    position: absolute;
+
+    top: 50%;
+    right: 8px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 24px;
+    height: 24px;
+    padding: 0;
+
+    border: 0;
+    background: transparent;
+
+    transform: translateY(-50%);
+
+    color: var(--text-secondary);
+
+    cursor: pointer;
+
+    transition:
+        transform 0.2s ease,
+        color 0.2s ease;
+}
+
+.personal-info-edit .combo-field.has-value .combo-chevron {
+    right: 30px;
+}
+
+.personal-info-edit .combo-field:focus-within .combo-chevron {
+    color: var(--primary-color);
+}
+
+.personal-info-edit .combo-chevron.open {
+    transform: translateY(-50%) rotate(180deg);
+}
+
+/* Keep the text clear of the chevron (and of the clear button beside it). */
+
+.personal-info-edit .combo-field input {
+    padding-right: 38px;
+}
+
+.personal-info-edit .combo-field.has-value input {
+    padding-right: 58px;
+}
+
+.personal-info-edit .date-picker-input-wrapper {
+    display: flex;
+    align-items: center;
+}
+
+.personal-info-edit .date-picker-input {
+    padding-right: 38px;
+}
+
+.personal-info-edit .date-picker-icon {
+    right: 6px;
+
+    width: 30px;
+    height: 30px;
+}
+
+/* Multiline field: grows with its content, never taller than needed. */
+
+.personal-info-edit textarea {
+    height: auto;
+    min-height: 40px;
+
+    padding: 10px 12px;
+
+    line-height: 1.45;
+}
+
+/* Inline validation */
+
+.personal-info-field.has-error input,
+.personal-info-field.has-error textarea,
+.personal-info-field.has-error .date-picker-input,
+.personal-info-field.has-error .combo-field input {
+    border-color: var(--danger-color);
+}
+
+.personal-info-field.has-error .sex-toggle-track {
+    border-color: var(--danger-color);
+}
+
+.personal-info-error {
+    margin: 0;
+
+    color: var(--danger-color);
+
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+/* =========================================================
+   SEX — COMPACT SEGMENTED CONTROL
+========================================================= */
+
+.personal-info-edit .sex-toggle-field {
+    width: 100%;
+    flex: none;
+}
+
+.personal-info-edit .sex-toggle-label {
+    display: none;
+}
+
+.personal-info-edit .sex-toggle-track {
+    --sex-radius: 8px;
+
+    width: 100%;
+    height: 40px;
+
+    padding: 3px;
+
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+
+    background: var(--bg-tertiary);
+
+    box-shadow: none;
+}
+
+.personal-info-edit .sex-toggle-option {
+    height: 34px;
+
+    margin: 0;
+
+    border-radius: 7px;
+
+    background: transparent;
+
+    color: var(--text-secondary);
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="male"] .sex-toggle-male {
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+
+    border-radius: 7px;
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="female"] .sex-toggle-female {
+    background: #c62828;
+
+    color: var(--on-accent);
+
+    border-radius: 7px;
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="male"] .sex-toggle-female,
+.personal-info-edit .sex-toggle-track[data-selected="female"] .sex-toggle-male {
+    background: transparent;
+
+    color: var(--text-secondary);
+}
+
+.personal-info-edit .sex-toggle-thumb {
+    top: 6px;
+
+    width: 26px;
+    height: 26px;
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="male"] .sex-toggle-thumb {
+    left: 4px;
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="female"] .sex-toggle-thumb {
+    right: 4px;
+}
+
+.personal-info-edit .sex-toggle-thumb-icon,
+.personal-info-edit .sex-toggle-track[data-selected="male"] .sex-toggle-thumb-icon {
+    color: var(--primary-color);
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="female"] .sex-toggle-thumb-icon {
+    color: #c62828;
+}
+
+/* Space for the icon circle on the selected side only. */
+
+.personal-info-edit .sex-toggle-male {
+    justify-content: center;
+
+    padding: 0 8px 0 30px;
+}
+
+.personal-info-edit .sex-toggle-female {
+    justify-content: center;
+
+    padding: 0 30px 0 8px;
+}
+
+.personal-info-edit .sex-toggle-track[data-selected="male"] .sex-toggle-female,
+.personal-info-edit .sex-toggle-track[data-selected="female"] .sex-toggle-male {
+    padding: 0 8px;
+}
+
+.personal-info-edit .sex-toggle-option:not(.selected):hover {
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+}
+
+.personal-info-edit .sex-toggle-option:focus-visible {
+    outline: none;
+
+    box-shadow: inset 0 0 0 2px var(--primary-color);
+}
+
+/* =========================================================
+   RESPONSIVE — STACK LABELS ABOVE CONTROLS
+========================================================= */
+
+@media (max-width: 700px) {
+    .info-card.personal-info-card .info-card-header {
+        flex-wrap: wrap;
+
+        gap: 8px;
+
+        padding: 12px 14px;
+    }
+
+    .personal-info-card .info-card-actions .box-edit-btn,
+    .personal-info-card .info-card-actions .box-save-btn,
+    .personal-info-card .info-card-actions .box-cancel-btn {
+        min-height: 32px;
+
+        padding: 0 12px;
+    }
+
+    .personal-info-field {
+        grid-template-columns: minmax(0, 1fr);
+
+        gap: 6px;
+
+        padding: 10px 0;
+    }
+
+    .personal-info-label {
+        padding-top: 0;
+
+        font-size: 12px;
+    }
+}

@@ -1,0 +1,76 @@
+import API_URL from "./apiBase.js";
+
+const BASE = `${API_URL}/backups`;
+
+async function readError(response, fallback) {
+  const data = await response.json().catch(() => ({}));
+  return new Error(data.error || data.message || fallback);
+}
+
+export async function listBackups() {
+  const response = await fetch(`${BASE}`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not load backups.");
+  const data = await response.json();
+  return Array.isArray(data.backups) ? data.backups : [];
+}
+
+export async function createBackup() {
+  const response = await fetch(`${BASE}`, { method: "POST", credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not create backup.");
+  const data = await response.json();
+  return data.backup;
+}
+
+export async function deleteBackup(id) {
+  const response = await fetch(`${BASE}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!response.ok) throw await readError(response, "Could not delete backup.");
+  return true;
+}
+
+export async function getCloudStatus() {
+  const response = await fetch(`${BASE}/cloud/status`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not get cloud status.");
+  return response.json();
+}
+
+export async function connectCloud() {
+  const response = await fetch(`${BASE}/cloud/connect`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not connect to Google Drive.");
+  return response.json();
+}
+
+export async function disconnectCloud() {
+  const response = await fetch(`${BASE}/cloud/disconnect`, { method: "POST", credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not disconnect Google Drive.");
+  return response.json();
+}
+
+export async function listCloudBackups() {
+  const response = await fetch(`${BASE}/cloud`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not list cloud backups.");
+  const data = await response.json();
+  return Array.isArray(data.backups) ? data.backups : [];
+}
+
+export async function uploadCloudBackup(id) {
+  const response = await fetch(`${BASE}/cloud/upload`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  if (!response.ok) throw await readError(response, "Could not upload to cloud.");
+  return response.json();
+}
+
+export async function deleteCloudBackup(fileId) {
+  const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!response.ok) throw await readError(response, "Could not delete cloud backup.");
+  return true;
+}

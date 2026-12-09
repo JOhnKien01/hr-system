@@ -1,0 +1,320 @@
+/* =========================================================
+   EMAIL VERIFICATION SCREEN
+   Compact card: small logo + icon, the heading and the PIN
+   field are the focus, everything else stays quiet.
+   ========================================================= */
+
+.verify-page {
+    min-height: 100vh;
+    width: 100%;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background-color: transparent !important;
+    color: var(--text-primary) !important;
+
+    color-scheme: light;
+
+    padding: 20px;
+
+    box-sizing: border-box;
+}
+
+.verify-wrapper {
+    width: 100%;
+    max-width: 380px;
+    margin: 0 auto;
+}
+
+.verify-card {
+    width: 100%;
+
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+
+    padding: 24px 22px;
+
+    box-shadow: var(--card-shadow);
+
+    box-sizing: border-box;
+}
+
+/* ── Header: small logo + email icon ───────────────────────────────────── */
+
+.verify-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.verify-logo {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
+.verify-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background-color: var(--primary-light);
+    color: var(--primary-color);
+}
+
+.verify-icon-success {
+    background-color: var(--success-bg);
+    color: var(--success-color);
+}
+
+.verify-icon-warning {
+    background-color: #fef3c7;
+    color: #b45309;
+}
+
+.verify-title {
+    font-size: var(--font-size-page-title);
+    font-weight: 600;
+    color: var(--text-primary) !important;
+    text-align: center;
+    line-height: 1.3;
+}
+
+.verify-subtitle {
+    margin-top: 6px;
+    text-align: center;
+    color: var(--text-muted) !important;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* ── The one place the destination address is shown ────────────────────── */
+
+.verify-target {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    word-break: break-all;
+}
+
+.verify-target strong {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+/* ── Alerts ────────────────────────────────────────────────────────────── */
+
+.verify-alert {
+    margin-top: 14px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.verify-alert-error {
+    background-color: var(--danger-bg);
+    border: 1px solid color-mix(in srgb, var(--danger-color) 30%, transparent);
+    color: var(--danger-color) !important;
+}
+
+.verify-alert-warning {
+    background-color: #fef3c7;
+    border: 1px solid color-mix(in srgb, #b45309 30%, transparent);
+    color: #92400e;
+}
+
+.verify-alert-success {
+    background-color: var(--success-bg);
+    border: 1px solid color-mix(in srgb, var(--success-color) 30%, transparent);
+    color: var(--success-color);
+}
+
+/* ── Fields ────────────────────────────────────────────────────────────── */
+
+.verify-field {
+    margin-top: 16px;
+}
+
+.verify-input {
+    width: 100%;
+    box-sizing: border-box;
+
+    padding: 11px 12px;
+
+    background-color: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 15px;
+
+    outline: none;
+
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.verify-input::placeholder {
+    color: var(--input-placeholder);
+}
+
+.verify-input:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 18%, transparent);
+}
+
+.verify-input:disabled {
+    background-color: var(--bg-tertiary);
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.verify-input-error {
+    border-color: var(--danger-color);
+}
+
+.verify-input-error:focus {
+    border-color: var(--danger-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 18%, transparent);
+}
+
+/* The PIN: centred, monospaced digits, NORMAL letter spacing. */
+.verify-pin {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: normal;
+    font-variant-numeric: tabular-nums;
+    padding: 12px 12px;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+.verify-button {
+    width: 100%;
+
+    min-height: 42px;
+    margin-top: 16px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    border: none;
+    border-radius: 10px;
+
+    background-color: var(--primary-color) !important;
+    color: #fff;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.verify-button:hover:not(:disabled) {
+    background-color: var(--primary-hover) !important;
+    transform: translateY(-1px);
+}
+
+.verify-button:active:not(:disabled) {
+    transform: scale(0.99);
+}
+
+.verify-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ── Secondary actions ─────────────────────────────────────────────────── */
+
+.verify-actions {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.verify-link {
+    background: none;
+    border: none;
+    padding: 0;
+
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.verify-link:hover:not(:disabled) {
+    color: var(--primary-hover);
+}
+
+.verify-link:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
+    text-decoration: none;
+}
+
+.verify-divider {
+    color: var(--border-color);
+    font-size: 13px;
+}
+
+/* ── Success state ─────────────────────────────────────────────────────── */
+
+.verify-success-body {
+    text-align: center;
+}
+
+.verify-success-text {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+
+@media (max-width: 420px) {
+    .verify-page {
+        padding: 14px;
+        align-items: flex-start;
+        padding-top: 28px;
+    }
+
+    .verify-card {
+        padding: 20px 16px;
+        border-radius: 10px;
+    }
+
+    .verify-title {
+        font-size: var(--font-size-page-title);
+    }
+
+    .verify-pin {
+        font-size: 20px;
+    }
+}

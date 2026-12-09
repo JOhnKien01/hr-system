@@ -1,2 +1,14 @@
 /node_modules
+.env.local
+.env.test
+.env.aiven
+.certs
+/certs/
+*.pem
+plantilla_import.csv
 .env
+logs/
+storage/*
+!storage/backups/
+storage/backups/*
+!storage/backups/README.md

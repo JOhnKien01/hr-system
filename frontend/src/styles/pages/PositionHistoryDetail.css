@@ -1,0 +1,1192 @@
+/* =========================================================
+   POSITION TITLE HISTORY — DETAIL
+   Frontend-only redesign: page header, plantilla overview,
+   history table (scrollable, sticky grouped header) and the
+   add/edit/view modals.
+   ========================================================= */
+
+.phd-page {
+  --phd-blue: var(--primary-color);
+  --phd-blue-soft: var(--primary-light);
+  --phd-surface: var(--bg-secondary);
+  --phd-surface-soft: var(--bg-primary);
+  --phd-border: var(--border-color);
+  --phd-border-soft: var(--border-light);
+  --phd-ink: var(--text-primary);
+  --phd-ink-soft: var(--text-secondary);
+  --phd-ink-muted: var(--text-muted);
+  --phd-green: var(--success-color);
+  --phd-green-soft: var(--success-bg);
+  --phd-red: var(--danger-color);
+  --phd-red-soft: var(--danger-bg);
+
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  width: 100%;
+  padding: 10px 15px 18px;
+  box-sizing: border-box;
+
+  color: var(--phd-ink);
+  font-family: var(--font-family-base);
+}
+
+/* Long plantilla item numbers, office names and holder names must never widen
+   the page or the table columns. */
+.phd-page * {
+  min-width: 0;
+}
+
+/* ── PAGE HEADER ────────────────────────────────────────── */
+
+.phd-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.phd-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.phd-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+
+  border-radius: 10px;
+
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+}
+
+.phd-header-text {
+  min-width: 0;
+}
+
+.phd-header h1 {
+  margin: 0;
+
+  color: var(--phd-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.phd-header-sub {
+  margin: 2px 0 0;
+
+  color: var(--phd-ink-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.phd-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  height: 36px;
+  padding: 0 14px;
+  flex-shrink: 0;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 9px;
+
+  background: var(--phd-surface);
+  color: var(--phd-ink-soft);
+
+  font-family: var(--font-family-base);
+  font-size: 12.5px;
+  font-weight: 600;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.phd-back-btn:hover {
+  border-color: var(--phd-blue);
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+}
+
+/* ── PLANTILLA POSITION OVERVIEW ────────────────────────── */
+
+.phd-overview {
+  display: flex;
+  align-items: center;
+  gap: 0;
+
+  padding: 16px 20px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 12px;
+
+  background: var(--phd-blue-soft);
+}
+
+.phd-overview-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+
+  flex: 1 1 46%;
+
+  padding-right: 24px;
+}
+
+.phd-overview-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+
+  border-radius: 11px;
+
+  background: var(--phd-surface);
+  color: var(--phd-blue);
+}
+
+.phd-overview-info {
+  min-width: 0;
+}
+
+.phd-overview-label {
+  display: block;
+
+  color: var(--phd-blue);
+
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.phd-overview-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  margin-top: 4px;
+}
+
+.phd-overview-title {
+  margin: 0;
+
+  color: var(--phd-ink);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.phd-occupancy {
+  display: inline-flex;
+  align-items: center;
+
+  height: 22px;
+  padding: 0 10px;
+
+  border-radius: 999px;
+
+  background: var(--phd-green-soft);
+  color: var(--phd-green);
+
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.phd-occupancy.is-vacant {
+  background: var(--warning-bg);
+  color: var(--warning-color);
+}
+
+.phd-overview-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  margin: 6px 0 0;
+
+  color: var(--phd-ink-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.phd-overview-sep {
+  color: var(--phd-border);
+}
+
+.phd-overview-holder-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  margin: 10px 0 0;
+  padding: 10px 12px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 10px;
+
+  background: var(--phd-surface);
+}
+
+.phd-overview-holder-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+
+  border-radius: 9px;
+
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+}
+
+.phd-overview-holder-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.phd-overview-holder-label {
+  color: var(--phd-ink-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.phd-overview-holder-name {
+  color: var(--phd-ink);
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.phd-overview-facts {
+  display: flex;
+  align-items: center;
+
+  flex: 0 1 auto;
+
+  margin: 0;
+}
+
+.phd-fact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 0 22px;
+
+  border-left: 1px solid var(--phd-border);
+}
+
+.phd-fact:last-child {
+  padding-right: 0;
+}
+
+.phd-fact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  color: var(--phd-blue);
+  flex-shrink: 0;
+}
+
+.phd-fact-text {
+  min-width: 0;
+}
+
+.phd-fact dt {
+  color: var(--phd-ink-muted);
+
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.phd-fact dd {
+  margin: 2px 0 0;
+
+  color: var(--phd-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* ── HISTORY SECTION ────────────────────────────────────── */
+
+.phd-history {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  padding: 18px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 12px;
+
+  background: var(--phd-surface);
+}
+
+.phd-history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.phd-history-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  min-width: 0;
+}
+
+.phd-section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+
+  border-radius: 9px;
+
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+}
+
+.phd-history-heading-text {
+  min-width: 0;
+}
+
+.phd-history-heading h2 {
+  margin: 0;
+
+  color: var(--phd-ink);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.phd-history-sub {
+  margin: 2px 0 0;
+
+  color: var(--phd-ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.phd-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.phd-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  height: 34px;
+  padding: 0 13px;
+
+  border: 1px solid var(--phd-blue);
+  border-radius: 8px;
+
+  background: var(--phd-blue);
+  color: #ffffff;
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: opacity 0.15s ease;
+}
+
+.phd-add-btn:hover {
+  opacity: 0.92;
+}
+
+/* ── SORT DROPDOWN ──────────────────────────────────────── */
+
+.phd-sort {
+  position: relative;
+}
+
+.phd-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  height: 34px;
+  padding: 0 12px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 8px;
+
+  background: var(--phd-surface);
+  color: var(--phd-ink-soft);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.phd-tool-btn:hover {
+  border-color: var(--phd-blue);
+  color: var(--phd-blue);
+}
+
+.phd-tool-chevron {
+  transition: transform 0.15s ease;
+}
+
+.phd-tool-chevron.open {
+  transform: rotate(180deg);
+}
+
+.phd-sort-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+
+  min-width: 190px;
+
+  margin: 0;
+  padding: 5px;
+
+  list-style: none;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 9px;
+
+  background: var(--phd-surface);
+  box-shadow: 0 10px 24px var(--card-shadow);
+}
+
+.phd-sort-option {
+  display: block;
+  width: 100%;
+
+  padding: 8px 10px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: var(--phd-ink);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.phd-sort-option:hover {
+  background: var(--hover-bg);
+}
+
+.phd-sort-option.is-active {
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+  font-weight: 700;
+}
+
+/* ── SUMMARY PILLS ──────────────────────────────────────── */
+
+.phd-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.phd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  height: 30px;
+  padding: 0 12px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 999px;
+
+  background: var(--phd-surface-soft);
+  color: var(--phd-ink-soft);
+
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.phd-pill svg {
+  color: var(--phd-ink-muted);
+}
+
+.phd-pill strong {
+  color: var(--phd-ink);
+  font-weight: 700;
+}
+
+.phd-pill.is-blue {
+  border-color: transparent;
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+}
+
+.phd-pill.is-blue svg,
+.phd-pill.is-blue strong {
+  color: var(--phd-blue);
+}
+
+.phd-sort-note {
+  margin: 0 0 0 auto;
+
+  color: var(--phd-ink-muted);
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: right;
+}
+
+/* ── TABLE ──────────────────────────────────────────────── */
+
+.phd-table-scroll {
+  /* The table owns the vertical scroll, so the page itself stays still.
+     A short history keeps the container compact instead of stretching. */
+  max-height: clamp(240px, 46vh, 460px);
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 10px;
+
+  background: var(--phd-surface);
+}
+
+.phd-table {
+  width: 100%;
+  min-width: 880px;
+
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.phd-col-no {
+  width: 52px;
+}
+
+.phd-col-holder {
+  width: 26%;
+}
+
+.phd-col-status {
+  width: 13%;
+}
+
+.phd-col-date {
+  width: 11%;
+}
+
+.phd-col-remarks {
+  width: 20%;
+}
+
+.phd-col-type {
+  width: 9%;
+}
+
+.phd-col-actions {
+  width: 124px;
+}
+
+/* `.phd-table thead th` / `tbody td` are more specific than a bare class, so
+   the centering rules are scoped to the cells that need them. */
+.phd-table th.phd-align-center,
+.phd-table td.phd-align-center {
+  text-align: center;
+}
+
+.phd-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+
+  height: 34px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+
+  border-bottom: 1px solid var(--phd-border);
+
+  background: var(--bg-tertiary);
+  color: var(--phd-ink);
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Second header row (From / To) sits directly under the group row while the
+   body scrolls. 34px is the fixed height of the first row above. */
+.phd-table thead .phd-head-row-sub th {
+  top: 34px;
+}
+
+.phd-table thead tr:last-child th {
+  border-bottom: 2px solid var(--phd-border);
+}
+
+/* Service Period group + its From/To columns are the only blue headers. */
+.phd-period-head {
+  color: var(--primary-color);
+}
+
+/* The grouped Service Period header must stay centered over From/To. */
+.phd-table thead th.phd-period-group {
+  text-align: center;
+}
+
+.phd-table tbody td {
+  padding: 10px 12px;
+
+  border-bottom: 1px solid var(--phd-border-soft);
+
+  color: var(--phd-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.phd-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.phd-table tbody tr.is-current td {
+  background: var(--phd-green-soft);
+}
+
+.phd-table tbody tr:not(.is-current):hover td {
+  background: var(--hover-bg);
+}
+
+.phd-holder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.phd-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.phd-table tr.is-current .phd-avatar {
+  background: var(--phd-surface);
+  color: var(--phd-green);
+}
+
+.phd-holder-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.phd-holder-name {
+  color: var(--phd-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.phd-holder-source {
+  color: var(--phd-ink-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.phd-emp-pill {
+  display: inline-flex;
+  align-items: center;
+
+  padding: 2px 9px;
+
+  border-radius: 999px;
+
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.phd-date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.phd-remarks {
+  color: var(--phd-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.phd-type-badge {
+  display: inline-flex;
+  align-items: center;
+
+  padding: 3px 10px;
+
+  border-radius: 999px;
+
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.phd-type-badge.is-current {
+  background: var(--phd-green-soft);
+  color: var(--phd-green);
+}
+
+.phd-type-badge.is-previous {
+  border: 1px solid var(--phd-border);
+  background: var(--phd-surface-soft);
+  color: var(--phd-ink-soft);
+}
+
+.phd-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phd-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 7px;
+
+  background: var(--phd-surface);
+  color: var(--phd-ink-soft);
+
+  cursor: pointer;
+
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.phd-icon-btn:hover {
+  border-color: var(--phd-blue);
+  background: var(--phd-blue-soft);
+  color: var(--phd-blue);
+}
+
+.phd-icon-btn.is-danger:hover {
+  border-color: var(--phd-red);
+  background: var(--phd-red-soft);
+  color: var(--phd-red);
+}
+
+.phd-empty-cell {
+  padding: 0 !important;
+}
+
+/* ── MODALS ─────────────────────────────────────────────── */
+
+.phd-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.phd-modal {
+  /* Always a solid white panel, so it carries its own light tokens instead of
+     inheriting a dark theme's text colors. */
+  --phd-surface: #ffffff;
+  --phd-surface-soft: #f4f6f9;
+  --phd-border: #e2e8f0;
+  --phd-border-soft: #edf1f6;
+  --phd-ink: #0f172a;
+  --phd-ink-soft: #475569;
+  --phd-ink-muted: #5d6b7e;
+  --phd-blue: #2563eb;
+  --phd-blue-soft: #e8f1fe;
+  --phd-green: #15803d;
+  --phd-green-soft: #dcfce7;
+  --phd-red: #c62828;
+  --phd-red-soft: #fbe3e3;
+
+  display: flex;
+  flex-direction: column;
+
+  width: min(640px, 100%);
+  max-height: calc(100vh - 40px);
+
+  overflow: hidden;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 14px;
+
+  background: #ffffff;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+}
+
+.phd-modal-view {
+  width: min(560px, 100%);
+}
+
+.phd-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  padding: 18px 22px;
+
+  border-bottom: 1px solid var(--phd-border);
+}
+
+.phd-modal-heading {
+  min-width: 0;
+}
+
+.phd-modal-heading h2 {
+  margin: 0;
+
+  color: var(--phd-ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.phd-modal-sub {
+  margin: 4px 0 0;
+
+  color: var(--phd-ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.phd-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 9px;
+
+  background: #ffffff;
+  color: var(--phd-ink-soft);
+
+  cursor: pointer;
+
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.phd-modal-close:hover {
+  border-color: var(--phd-red);
+  background: var(--phd-red-soft);
+  color: var(--phd-red);
+}
+
+.phd-modal-body {
+  flex: 1;
+  min-height: 0;
+
+  padding: 20px 22px;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.phd-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+
+  padding: 14px 22px;
+
+  border-top: 1px solid var(--phd-border);
+}
+
+/* ── FORM ───────────────────────────────────────────────── */
+
+.phd-form-section + .phd-form-section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--phd-border); }
+.phd-form-section-title { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--phd-ink-soft); }
+.phd-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.phd-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.phd-input[readonly] { background: var(--phd-surface-alt); color: var(--phd-ink-muted); }
+
+.phd-field.is-wide {
+  grid-column: 1 / -1;
+}
+
+.phd-field > span:first-child,
+.phd-field > label {
+  color: var(--phd-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.phd-required {
+  margin-left: 2px;
+
+  color: var(--phd-red);
+  font-style: normal;
+}
+
+.phd-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+
+  padding: 8px 10px;
+
+  border: 1px solid var(--phd-border);
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: var(--phd-ink);
+
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+}
+
+.phd-input:focus {
+  border-color: var(--phd-blue);
+  box-shadow: 0 0 0 2px var(--phd-blue-soft);
+}
+
+.phd-input.is-invalid {
+  border-color: var(--phd-red);
+  background: var(--phd-red-soft);
+}
+
+.phd-field-error {
+  color: var(--phd-red);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+/* ── VIEW ───────────────────────────────────────────────── */
+
+.phd-view-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+
+  margin: 0;
+}
+
+.phd-view-item {
+  min-width: 0;
+}
+
+.phd-view-item.is-wide {
+  grid-column: 1 / -1;
+}
+
+.phd-view-item dt {
+  color: var(--phd-ink-muted);
+
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.phd-view-item dd {
+  margin: 4px 0 0;
+
+  color: var(--phd-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* ── RESPONSIVE ─────────────────────────────────────────── */
+
+@media (max-width: 1100px) {
+  .phd-overview {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .phd-overview-main {
+    flex: 1 1 100%;
+    padding-right: 0;
+  }
+
+  .phd-overview-facts {
+    flex: 1 1 100%;
+  }
+
+  .phd-fact:first-child {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .phd-page {
+    padding: 12px;
+  }
+
+  .phd-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .phd-back-btn {
+    align-self: flex-start;
+  }
+
+  .phd-overview-facts {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .phd-fact,
+  .phd-fact:first-child {
+    padding: 0;
+    border-left: none;
+  }
+
+  .phd-fact + .phd-fact {
+    padding-top: 12px;
+    border-top: 1px solid var(--phd-border);
+  }
+
+  .phd-tools {
+    width: 100%;
+  }
+
+  .phd-add-btn {
+    width: 100%;
+  }
+
+  .phd-sort-note {
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .phd-form-grid,
+  .phd-view-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phd-modal-overlay {
+    padding: 12px;
+  }
+}
+
+.phd-archived-badge {
+  display: inline-flex;
+  align-items: center;
+
+  margin-top: 2px;
+  padding: 1px 8px;
+
+  border-radius: 999px;
+
+  background: var(--warning-bg, #fff7ed);
+  color: var(--warning-color, #c2410c);
+
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}

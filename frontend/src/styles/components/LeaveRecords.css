@@ -1,0 +1,1137 @@
+/* ==========================================
+   LEAVE RECORDS TAB
+
+   Same white panel + gradient header band as the Certificate History
+   and Suspension tabs, so the Leave tab reads as part of the profile.
+   ========================================== */
+
+.leave-records-tab { width: 100%; }
+
+.leave-ledger-panel {
+  margin-top: 8px;
+  padding: 20px;
+
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px var(--card-shadow);
+}
+
+.leave-ledger-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+
+  margin: -20px -20px 16px;
+  padding: 14px 20px;
+
+  background: linear-gradient(
+    90deg,
+    rgba(37, 99, 235, 0.14),
+    rgba(37, 99, 235, 0.03)
+  );
+
+  border-bottom: 2px solid var(--primary-color);
+  border-radius: 11px 11px 0 0;
+}
+
+.leave-ledger-heading { min-width: 0; }
+
+.leave-ledger-header h3 {
+  margin: 0 0 5px;
+
+  color: var(--primary-color);
+
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.leave-ledger-header p {
+  margin: 0;
+  max-width: 70ch;
+
+  color: var(--text-muted);
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.leave-records-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.leave-year-filter { display: inline-flex; align-items: center; }
+
+/* Inline label keeps the Year control one line tall inside the band. */
+.leave-year-filter .coe-field {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.leave-year-filter .coe-field > label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.leave-records-actions .leave-year-filter .coe-select-trigger {
+  height: 38px;
+  min-width: 96px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.leave-year-filter .coe-select-panel { min-width: 96px; }
+
+/* The Add button keeps the shared primary pill style, only its
+   height is aligned with the Year control. */
+.leave-records-actions .service-record-add-button {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+
+/* ==========================================
+   SUMMARY CARDS
+   ========================================== */
+
+/* Two-column summary band: VL/SL cards stacked on the left, the Annual Leave
+   Overview on the right, so the ledger below gets more vertical room. */
+.leave-summary-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: start;
+}
+.leave-summary-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.leave-summary-card {
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+.leave-summary-card--vl { border-left: 4px solid #1d4ed8; }
+.leave-summary-card--sl { border-left: 4px solid #16a34a; }
+.leave-summary-card__icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--bg-tertiary); color: var(--text-secondary); }
+.leave-summary-card__label { font-weight: 600; }
+.leave-summary-card__value { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+.leave-summary-card__sub { font-size: 12px; color: var(--text-muted); }
+
+
+/* ==========================================
+   ANNUAL LEAVE OVERVIEW
+
+   Separate from the VL/SL running balances: configured annual allowances for
+   the categories that have no ledger account of their own.
+   ========================================== */
+
+.leave-annual-card {
+  margin-bottom: 0;
+  padding: 14px 16px;
+
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.leave-annual-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.leave-annual-header h4 {
+  margin: 0;
+  color: var(--primary-color);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.leave-annual-year {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-annual-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.leave-annual-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.leave-annual-table th,
+.leave-annual-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #e6edf6;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.leave-annual-table th:first-child,
+.leave-annual-table td:first-child { text-align: left; }
+
+.leave-annual-table thead th {
+  background: #e7f0fb;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #d8e4f2;
+}
+
+.leave-annual-table tbody tr:last-child td { border-bottom: none; }
+
+.leave-annual-total,
+.leave-annual-remaining { font-weight: 700; }
+
+.leave-annual-used { color: #b91c1c; }
+
+.leave-annual-remaining { color: #15803d; }
+
+.leave-annual-table tfoot td {
+  padding: 10px;
+  background: #f8fbff;
+  border-top: 2px solid var(--primary-color);
+  font-weight: 700;
+  text-align: right;
+}
+
+.leave-annual-table tfoot td:first-child { text-align: left; }
+
+.leave-ledger tfoot .leave-total-row td {
+  background: #f1f5f9;
+  font-weight: 700;
+  font-size: 14px;
+  border-top: 2px solid #000;
+  position: sticky;
+  bottom: 0;
+}
+
+.leave-ledger tfoot .leave-total-label {
+  text-align: left;
+}
+
+.leave-ledger.service-table tbody tr.leave-opening-row td.leave-total-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.leave-annual-note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+
+/* ==========================================
+   LEDGER CONTAINER
+
+   The table sits on a solid white card so the page wallpaper stays
+   visible around it instead of showing through the figures.
+   ========================================== */
+
+/* The table draws its own square black outline; the wrapper must not clip it
+   (a rounded, overflow-hidden card cuts the corners and edge borders). */
+.leave-ledger-wrapper.service-table-wrapper {
+  overflow: visible;
+  max-width: 100%;
+  margin-top: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--bg-secondary);
+}
+
+/* Fixed layout + percentage columns keep the whole ledger inside its card;
+   nothing forces a horizontal scrollbar. The compound selector beats the
+   shared .service-table rule regardless of stylesheet order. */
+.leave-ledger.service-table {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  /* Collapsed borders share the 1px grid, so the percentage columns add up
+     to exactly the table width and the outer outline stays one pixel. */
+  border-collapse: collapse;
+  border: 1px solid #000;
+  font-size: 12.5px;
+  background: var(--bg-secondary);
+}
+
+.leave-ledger th,
+.leave-ledger td { box-sizing: border-box; }
+
+
+/* ==========================================
+   GROUPED HEADER
+
+   Row 1: group bands (Period and Particulars span both rows).
+   Row 2: sub-columns on a near-white blue band.
+   ========================================== */
+
+.leave-ledger.service-table thead th {
+  padding: 11px 8px;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.leave-ledger.service-table thead tr:first-child th {
+  background: #e7f0fb;
+  color: #1d4ed8;
+}
+
+.leave-ledger.service-table thead tr:nth-child(2) th.leave-sub {
+  background: #e7f0fb;
+  color: #1d4ed8;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+/* The balance sub-headers sit on the same band as the rest of the header
+   row; their body cells keep the light blue highlight. */
+.leave-ledger.service-table thead tr:nth-child(2) th.leave-balance--vl {
+  background: #e7f0fb;
+  color: #1e40af;
+}
+
+.leave-ledger.service-table thead tr:nth-child(2) th.leave-balance--sl {
+  background: #e7f0fb;
+  color: #1e40af;
+}
+
+
+/* ==========================================
+   BODY
+   ========================================== */
+
+.leave-ledger.service-table tbody tr { background: var(--bg-secondary); }
+.leave-ledger.service-table tbody tr:hover { background: #f5f9ff; }
+
+.leave-ledger.service-table tbody td {
+  padding: 11px 8px;
+  font-size: 12.5px;
+  vertical-align: middle;
+  color: var(--text-primary);
+}
+
+.leave-ledger.service-table tbody td.leave-period {
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-ledger.service-table tbody td.leave-num {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-ledger.service-table tbody td.leave-date {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Date & Action is one column: the date sits above the application for leave. */
+.leave-ledger.service-table tbody td.leave-date-action {
+  text-align: center;
+  white-space: normal;
+}
+
+.leave-ledger.service-table thead th.leave-date-action span { display: block; }
+
+.leave-date-action__date {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-date-action__ref {
+  display: block;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
+/* Date & Action: one icon that opens the picker, then a compact line per leave
+   particular in its own color (plus the shared remark). No permanent
+   placeholder and no text input. */
+.leave-dates-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.leave-dates-cell.has-summary {
+  align-items: stretch;
+}
+
+.leave-dates-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--primary-color);
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.leave-dates-trigger__label {
+  white-space: nowrap;
+}
+
+.leave-dates-cell.has-summary .leave-dates-trigger {
+  align-self: center;
+}
+
+.leave-dates-trigger:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+}
+
+.leave-dates-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.leave-dates-line {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--leave-particular-color) 32%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--leave-particular-color) 10%, transparent);
+  font-size: 10px;
+  line-height: 1.3;
+  color: #334155;
+  text-align: left;
+}
+
+.leave-dates-line-dot {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--leave-particular-color);
+}
+
+.leave-dates-line b {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--leave-particular-color);
+  white-space: nowrap;
+}
+
+/* Dates wrap inside the cell instead of being truncated: every selected day
+   stays visible even when the particular has several. */
+.leave-dates-line-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-dates-remark {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: #475569;
+  text-align: left;
+}
+
+.leave-ledger.service-table tbody td.leave-balance--vl {
+  background: #e8f1fe;
+  color: #000;
+  font-weight: 700;
+}
+
+.leave-ledger.service-table tbody td.leave-balance--sl {
+  background: #e8f1fe;
+  color: #000;
+  font-weight: 700;
+}
+
+/* ==========================================
+   TABLE GRID
+
+   Every header and body cell carries a black hairline so the ledger reads
+   as a table instead of floating figures.
+   ========================================== */
+
+.leave-ledger.service-table thead th,
+.leave-ledger.service-table thead tr:first-child th,
+.leave-ledger.service-table thead tr:nth-child(2) th,
+.leave-ledger.service-table tbody td,
+.leave-ledger.service-table tfoot td {
+  border: 1px solid #000;
+}
+
+.leave-ledger.service-table tbody td.leave-actions { padding: 6px 2px; }
+
+
+/* ==========================================
+   COLUMN WIDTHS
+
+   Percentages that add up to 100%: the table always fits its card, the
+   five PARTICULARS columns stay compact and equal, and corresponding
+   VL/SL columns match. box-sizing keeps padding and the grid inside.
+   ========================================== */
+
+/* Date & Action carries the full leave-date chips, so it gets the width the
+   final action column gives up: it only needs room for the save/cancel pair.
+   The Period column fits one consolidated full-month range. */
+.leave-col-period { width: 10%; }
+.leave-col-part-vlfl { width: 4.1%; }
+.leave-col-part-sl { width: 4.1%; }
+.leave-col-part-vl { width: 4.1%; }
+.leave-col-part-spl { width: 4.1%; }
+.leave-col-part-wl { width: 4.1%; }
+.leave-col-part-ut { width: 4.1%; }
+.leave-col-part-others { width: 5%; }
+.leave-col-vl-earned { width: 5%; }
+.leave-col-vl-abs-w-pay { width: 6%; }
+.leave-col-vl-balance { width: 5.2%; }
+.leave-col-vl-abs-w-o-pay { width: 5%; }
+.leave-col-sl-earned { width: 5%; }
+.leave-col-sl-abs-w-pay { width: 6%; }
+.leave-col-sl-balance { width: 5.2%; }
+.leave-col-sl-abs-w-o-pay { width: 5%; }
+.leave-col-date-action { width: 14%; }
+.leave-col-actions { width: 4%; }
+
+
+/* PARTICULARS cells are the narrowest: tight padding and a smaller label
+   keep the five columns from squeezing the VL/SL blocks. */
+.leave-ledger.service-table thead th.leave-particulars-head { padding: 9px 2px; font-size: 10px; }
+.leave-ledger.service-table tbody td.leave-particulars-count { padding: 11px 2px; }
+.leave-particulars-count .leave-inline-input { padding: 5px 2px; font-size: 11px; text-align: center; }
+
+
+/* ==========================================
+   INLINE ROW EDITING
+   Mirrors the Service Record table's editing row.
+   ========================================== */
+
+.leave-ledger .service-record-editing td { background: var(--primary-light); }
+.leave-inline-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.leave-inline-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 5px 6px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.leave-inline-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+.leave-inline-input--invalid { border-color: var(--danger-color); background: var(--danger-bg); }
+.leave-inline-error { color: var(--danger-color); font-size: 10px; line-height: 1.2; text-align: left; }
+
+
+.leave-ledger .service-record-edit-actions { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.leave-ledger .service-action-save,
+.leave-ledger .service-action-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.leave-ledger .service-action-save:hover { color: var(--primary-color); border-color: var(--primary-color); background: var(--primary-light); }
+.leave-ledger .service-action-cancel:hover { color: var(--danger-color); border-color: var(--danger-color); background: var(--danger-bg); }
+.leave-ledger .service-action-save:disabled,
+.leave-ledger .service-action-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.leave-ledger.service-table tbody td.leave-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+
+/* ==========================================
+   HISTORICAL YEARS
+   ========================================== */
+
+.leave-history-years { margin-top: 24px; }
+.leave-history-years h4 { margin: 0 0 8px; }
+.leave-year-section { margin-bottom: 8px; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.leave-year-toggle { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--bg-tertiary); border: none; cursor: pointer; font-weight: 600; color: var(--text-primary); }
+.leave-year-count { margin-left: auto; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+
+
+/* ==========================================
+   MODALS (record details / change history)
+   ========================================== */
+
+.leave-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1300; }
+.leave-modal { background: var(--bg-secondary); color: var(--text-primary); border-radius: 12px; width: min(560px, 92vw); max-height: 85vh; overflow: auto; box-shadow: var(--card-shadow); }
+.leave-modal__header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border-color); }
+.leave-modal__header h3 { margin: 0; }
+.leave-modal__close { border: none; background: transparent; cursor: pointer; color: var(--text-muted); }
+.leave-modal__body { padding: 16px; }
+.leave-modal__footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border-color); }
+.leave-review-grid { display: grid; gap: 6px; font-size: 14px; }
+.leave-history-entry { padding: 8px 0; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+
+/* Record details: the two leave types are grouped so the numbers are read
+   side by side instead of as one long list. */
+.leave-detail-group { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-primary); }
+.leave-detail-group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.leave-detail-group--vl { border-left: 4px solid #1d4ed8; }
+.leave-detail-group--vl h4 { color: #1e40af; }
+.leave-detail-group--sl { border-left: 4px solid #16a34a; }
+.leave-detail-group--sl h4 { color: #15803d; }
+
+
+/* ==========================================
+   NEW ROW (inline creation)
+
+   The Add button opens this draft row at the top of the ledger. Nothing is
+   written until Save, so the two balance cells stay read-only and show the
+   projection the server confirms afterwards.
+   ========================================== */
+
+.leave-ledger .leave-new-row td { background: #f0f6ff; }
+/* Row whose action menu is currently open: subtle highlight so it is clear
+   which ledger entry the popup applies to. */
+.leave-ledger tbody tr.leave-context-target td { background: #dbeafe; }
+.leave-ledger.service-table tbody tr.leave-new-row:hover td { background: #f0f6ff; }
+
+.leave-ledger .leave-new-row .leave-inline-input {
+  height: 34px;
+  padding: 5px 6px;
+  background: #f0f6ff;
+  border-color: #d5e5ff;
+}
+.leave-ledger .leave-new-row .leave-inline-input:focus { background: var(--bg-secondary); }
+.leave-ledger .leave-new-row td.leave-period .leave-inline-input { padding: 5px 2px; font-size: 11px; }
+.leave-ledger .service-record-editing td.leave-period .leave-inline-input { padding: 4px 2px; font-size: 11px; }
+.leave-ledger .leave-new-row td.leave-num .leave-inline-input { padding: 5px 3px; text-align: center; }
+
+/* Number inputs keep the fixed cell widths stable: no spinner, no growth. */
+.leave-ledger .leave-inline-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.leave-ledger .leave-inline-input[type="number"]::-webkit-outer-spin-button,
+.leave-ledger .leave-inline-input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+
+
+/* ==========================================
+   RESPONSIVE
+   ========================================== */
+
+@media (max-width: 900px) {
+  .leave-summary-layout { grid-template-columns: 1fr; }
+  .leave-ledger { font-size: 11.5px; }
+
+  .leave-ledger.service-table thead th { padding: 9px 4px; }
+  .leave-ledger.service-table tbody td { padding: 9px 4px; }
+  .leave-ledger.service-table tbody td.leave-particulars-count { padding: 9px 2px; }
+  .leave-ledger.service-table tbody td.leave-period { padding: 9px 2px; font-size: 10.5px; }
+
+  .leave-ledger .service-record-edit-actions { gap: 2px; }
+  .leave-ledger .service-action-save,
+  .leave-ledger .service-action-cancel { width: 24px; height: 24px; }
+}
+
+@media (max-width: 640px) {
+  .leave-ledger-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .leave-records-actions { width: 100%; justify-content: space-between; }
+  .leave-records-actions .service-record-add-button { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ==========================================
+   FREE-TEXT ABS UND W/O PAY
+
+   The VL/SL absence-without-pay cells hold numbers, letters or both, so they
+   align as text; every other amount stays centered.
+   ========================================== */
+
+.leave-ledger.service-table tbody td.leave-num--text {
+  text-align: left;
+  white-space: normal;
+  font-variant-numeric: normal;
+}
+
+.leave-ledger .leave-inline-input--text {
+  text-align: left;
+  font-variant-numeric: normal;
+}
+
+.leave-ledger .leave-inline-input--date {
+  text-align: center;
+  font-size: 11px;
+  padding: 4px 2px;
+}
+
+.leave-inline-error--block {
+  display: block;
+  margin: 8px 0 0;
+  text-align: left;
+}
+
+/* ==========================================
+   COVERED PERIOD (Date & Action)
+
+   The single date box is replaced by a compact range control. The calendar and
+   the live computation summary live in a portalled popup, so the calendar can
+   never be clipped by the table and the row keeps its height.
+   ========================================== */
+
+.leave-range-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.leave-range-control { display: flex; align-items: center; gap: 2px; min-width: 0; }
+
+.leave-range-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 5px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--primary-color);
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+.leave-range-trigger:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+}
+
+.leave-range-trigger--set {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.leave-range-trigger__placeholder {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.leave-range-trigger:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.leave-range-trigger:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* The full-month label wraps only when the Period column is too narrow for it,
+   instead of being cut off with an ellipsis. */
+.leave-range-trigger__text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-period-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+/* The picker stays centered in the Period cell on one line. */
+.leave-ledger td.leave-period .leave-range-control {
+  justify-content: center;
+}
+
+.leave-ledger td.leave-period .leave-range-trigger {
+  padding: 4px 6px;
+  font-size: 10px;
+  width: auto;
+  max-width: 100%;
+}
+
+/* The popup is portalled to <body> with a fixed position. */
+.leave-range-popup {
+  position: fixed;
+  z-index: 6000;
+  width: 268px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg-secondary);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+  font-family: var(--font-family-base);
+  color: var(--text-primary);
+}
+
+.leave-range-popup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary-color);
+}
+
+.leave-range-popup__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.leave-range-popup__close:hover { background: var(--danger-bg); color: var(--danger-color); }
+
+.leave-range-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+}
+
+.leave-range-nav__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--input-border);
+  border-radius: 5px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-range-nav__arrow:hover { border-color: var(--primary-color); color: var(--primary-color); }
+
+/* The month/year header reads as a control: hover surface plus a caret. */
+.leave-range-nav__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-family-base);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-range-nav__label:hover,
+.leave-range-nav__label:focus-visible {
+  border-color: var(--input-border);
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.leave-range-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.leave-range-month-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.leave-range-month {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-range-month:hover { background: var(--primary-light); color: var(--primary-color); }
+
+.leave-range-month--active {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+  font-weight: 700;
+}
+
+.leave-range-month--active:hover { background: var(--primary-color); color: #fff; }
+
+.leave-range-weekdays,
+.leave-range-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.leave-range-weekdays span {
+  padding: 2px 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.leave-range-day {
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-range-day:hover { background: var(--primary-light); }
+
+.leave-range-day--empty { height: 26px; }
+
+.leave-range-day--in-range { background: #dbeafe; border-radius: 0; }
+
+.leave-range-day--start,
+.leave-range-day--end {
+  background: var(--primary-color);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 5px;
+}
+
+.leave-range-hint {
+  margin: 5px 0;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.leave-range-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+  margin-bottom: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fbff;
+}
+
+.leave-range-summary__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  color: #334155;
+}
+
+.leave-range-summary__row b { font-variant-numeric: tabular-nums; color: #0f172a; }
+
+.leave-range-summary__row--total {
+  padding-top: 3px;
+  border-top: 1px solid #e2e8f0;
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.leave-range-summary__row--total b { color: var(--primary-color); }
+
+/* Indicator mapping days present -> earned points (Table III). */
+.leave-range-indicator {
+  font-size: 9.5px;
+  color: #475569;
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 3px;
+  margin-top: 2px;
+}
+.leave-range-indicator b { color: #0f172a; }
+
+/* The Earned row: the value plus its recalculate control. */
+.leave-range-earned {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-range-recalc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.leave-range-recalc:disabled { cursor: default; opacity: 0.5; }
+
+.leave-range-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.leave-range-spin { animation: leave-range-spin 0.9s linear infinite; }
+
+@keyframes leave-range-spin {
+  to { transform: rotate(360deg); }
+}
+
+.leave-range-status {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.leave-range-status--warn { color: #b45309; }
+
+.leave-range-note {
+  margin: 4px 0 8px;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.leave-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+
+.leave-range-clear-all,
+.leave-range-done {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  background: var(--bg-secondary);
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.leave-range-clear-all { color: var(--danger-color); }
+.leave-range-clear-all:hover { border-color: var(--danger-color); background: var(--danger-bg); }
+
+.leave-range-done {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+  font-weight: 600;
+}
+
+.leave-range-done:hover { filter: brightness(1.05); }

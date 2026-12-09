@@ -1,0 +1,243 @@
+/* Account status banner (sign-in page).
+   Brand colours come from the global tokens; the four tones mirror the
+   semantic palette already used across the app. */
+
+.account-notice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-tertiary);
+  text-align: left;
+  animation: account-notice-in 220ms ease-out;
+}
+
+@keyframes account-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.account-notice-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: static;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.account-notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-notice-dismiss {
+  position: static;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.account-notice-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--card-shadow);
+}
+
+.account-notice-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.account-notice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+.account-notice-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.account-notice-message {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 46ch;
+}
+
+.account-notice-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  font-size: 12px;
+}
+
+.account-notice-email-label {
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.account-notice-email-value {
+  color: var(--text-primary);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.account-notice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.account-notice-button {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.account-notice-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-notice-button-primary {
+  background: var(--primary-color);
+  color: #fff;
+}
+
+.account-notice-button-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.account-notice-button-secondary {
+  background: transparent;
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+.account-notice-button-secondary:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.account-notice-dismiss {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+  margin-left: auto;
+  flex: 0 0 auto;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.account-notice-dismiss:hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+
+.account-notice-pending {
+  background: var(--primary-light);
+  border-color: color-mix(in srgb, var(--primary-color) 25%, transparent);
+}
+
+.account-notice-pending .account-notice-icon {
+  background: color-mix(in srgb, var(--primary-color) 15%, #fff);
+  color: var(--primary-color);
+}
+
+.account-notice-success {
+  background: var(--success-bg);
+  border-color: color-mix(in srgb, var(--success-color) 30%, transparent);
+}
+
+.account-notice-success .account-notice-icon {
+  background: color-mix(in srgb, var(--success-color) 15%, #fff);
+  color: var(--success-color);
+}
+
+.account-notice-warning {
+  background: #fef3c7;
+  border-color: color-mix(in srgb, #b45309 30%, transparent);
+}
+
+.account-notice-warning .account-notice-icon {
+  background: color-mix(in srgb, #b45309 15%, #fff);
+  color: #b45309;
+}
+
+.account-notice-error {
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger-color) 30%, transparent);
+}
+
+.account-notice-error .account-notice-icon {
+  background: color-mix(in srgb, var(--danger-color) 15%, #fff);
+  color: var(--danger-color);
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+
+@media (max-width: 480px) {
+  .account-notice {
+    padding: 14px 12px;
+  }
+
+  .account-notice-message {
+    font-size: 13px;
+  }
+
+  .account-notice-button {
+    width: 100%;
+  }
+}

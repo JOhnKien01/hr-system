@@ -1,0 +1,1167 @@
+/* ==========================================
+   SERVICE TABLE WRAPPER
+========================================== */
+
+.service-table-wrapper {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+
+    overflow-x: hidden;
+    overflow-y: visible;
+
+    margin-top: 8px;
+
+    border-radius: 8px;
+
+    max-width: 100%;
+
+}
+
+/* ==========================================
+   SERVICE TABLE
+========================================== */
+
+.service-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+
+    /* "separate" (instead of collapse) keeps each cell's
+       border attached to the cell, so the sticky header
+       carries its own grid lines while scrolling */
+    border-collapse: separate;
+    border-spacing: 0;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   TABLE CELLS
+========================================== */
+
+.service-table th,
+.service-table td {
+    border:
+        1px solid
+        var(--border-color);
+
+    padding: 2px;
+
+    text-align: center;
+
+    font-size: var(--font-size-table);
+
+    color: var(--text-primary);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease;
+}
+
+
+.service-actions-header,
+.service-record-actions {
+    width: 4%;
+    white-space: nowrap;
+}
+
+.service-col-select {
+    /* Wide enough for checkbox (18px) + gap (6px) + row
+       number (16px) plus the 8px left padding without the
+       number spilling into the next column */
+    width: 60px;
+}
+
+.service-table th.service-col-select {
+    border-top: none;
+    border-left: none;
+    border-bottom: none;
+}
+
+/* Action column: fully borderless header and body cells */
+
+.service-table th.service-actions-header {
+    border: none;
+}
+
+.service-table td.service-record-actions {
+    border: none;
+}
+
+.service-table td.service-select-cell {
+    border-top: none;
+    border-left: none;
+    border-bottom: none;
+}
+
+.service-col-date {
+    width: 12.5%;
+}
+
+.service-select-cell {
+    text-align: center;
+    vertical-align: top;
+
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.service-table th.service-col-select {
+    vertical-align: top;
+}
+
+
+/* ==========================================
+   ROW NUMBER next to the checkbox
+========================================== */
+
+.service-select-wrap {
+    position: relative;
+    display: block;
+    min-height: 18px;
+}
+
+.service-select-wrap .service-checkbox-wrap {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.service-row-number {
+    display: inline-block;
+
+    min-width: 16px;
+
+    color: var(--text-primary);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    text-align: left;
+
+  white-space: nowrap;
+}
+
+.service-row-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 2px solid var(--border-color);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    vertical-align: middle;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+
+.service-row-checkbox:hover:not(:disabled):not(:checked) {
+    border-color: var(--primary-color);
+
+    background-color: var(--primary-light);
+}
+
+/* Show the circle in blue when hovering anywhere on the row */
+
+.service-table tbody tr:hover .service-row-checkbox:not(:checked):not(:disabled) {
+    border-color: var(--primary-color);
+}
+
+.service-row-checkbox:checked {
+    border-color: var(--primary-color);
+    background-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+    animation: service-checkbox-pop 0.2s ease;
+}
+
+/* Check mark drawn with the lucide <Check /> icon component
+   overlaid on the checkbox (see CheckboxCheckIcon in
+   EmployeeRow.jsx) — no SVG data-URI backgrounds. */
+
+.service-checkbox-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.service-table .checkbox-check-icon {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+    animation: service-checkbox-pop 0.2s ease;
+}
+
+.service-row-checkbox:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+@keyframes service-checkbox-pop {
+    0% { transform: scale(0.8); }
+    60% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+.service-row-checkbox:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.service-table .service-select-wrap .service-checkbox-wrap {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.service-table .service-select-wrap .service-row-number {
+    position: absolute;
+    top: 1px;
+    left: calc(50% + 13px);
+}
+
+.service-bulk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    margin-top: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--primary-light);
+}
+
+.service-bulk-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+.service-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.service-bulk-clear {
+    padding: 6px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.service-bulk-delete {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--danger-color);
+    border-radius: 7px;
+    background: var(--danger-color);
+    color: var(--on-accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.service-col-date {
+    width: 13%;
+}
+
+.service-col-designation {
+    width: 13%;
+}
+
+.service-col-status {
+    width: 10%;
+}
+
+.service-col-salary {
+    width: 9%;
+}
+
+.service-col-station {
+    width: 14%;
+}
+
+.service-col-leave {
+    width: 8%;
+}
+
+.service-col-separation {
+    width: 15%;
+}
+
+.service-col-actions {
+    width: 2%;
+}
+
+.service-separation-edit-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.service-oa-flag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--primary-color);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.service-oa-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: var(--bg-secondary);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.service-oa-icon:hover {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+    transform: scale(1.08);
+}
+
+.service-oa-icon-active {
+    background: var(--primary-light);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+    animation: service-oa-pop 0.25s ease;
+}
+
+.service-oa-icon-active:hover {
+    transform: none;
+}
+
+@keyframes service-oa-pop {
+    0% { transform: scale(0.7); }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+}
+
+.service-oa-remark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--primary-light);
+    color: var(--primary-color);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+/* Promotion marker in the Date/Cause column: applies to the row created by
+   the Promote form and to rows closed by a promotion. */
+.service-promotion-remark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border: 1px solid var(--success-color);
+    border-radius: 999px;
+    background: var(--success-bg);
+    color: var(--success-color);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+.service-record-actions {
+    vertical-align: middle;
+    padding: 5px 4px !important;
+}
+
+
+/* ==========================================
+   ROW ACTIONS — hidden by default, reveal on row hover
+========================================== */
+
+.service-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+/* Managed-by-suspension marker: always visible on its row, not just on hover */
+.service-lock-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
+    cursor: help;
+}
+
+/* Original Appointment: protected, not suspension-managed — keep its own colour */
+.service-oa-protected {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+.service-table tbody tr:hover .service-row-actions {
+    opacity: 1;
+}
+
+/* Suspension-managed rows keep their lock badge (and menu) always visible */
+.service-table tbody tr:has(.service-lock-badge) .service-row-actions {
+    opacity: 1;
+}
+
+.service-row-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+/* ==========================================
+   THREE-DOTS ACTION BUTTON
+   Opens the Edit/Delete popup for the row
+========================================== */
+
+.service-action-menu {
+    opacity: 0;
+
+    transform: translateX(3px) scale(0.9);
+
+    transition:
+        opacity 0.12s ease,
+        transform 0.12s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+        background 0.12s ease,
+        color 0.12s ease,
+        border-color 0.12s ease;
+}
+
+.service-table tbody tr:hover .service-action-menu,
+.service-action-menu[aria-expanded="true"] {
+    opacity: 1;
+
+    transform: translateX(0) scale(1);
+}
+
+.service-action-menu:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+}
+
+.service-action-menu:active {
+    transform: translateX(0) scale(0.9);
+}
+
+/* Stagger the popup items as the menu opens */
+
+.employee-context-menu button {
+    animation: contextMenuItemIn 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+
+.employee-context-menu button:nth-child(3) {
+    animation-delay: 0.035s;
+}
+
+@keyframes contextMenuItemIn {
+    from {
+        opacity: 0;
+
+        transform: translateX(4px);
+    }
+
+    to {
+        opacity: 1;
+
+        transform: translateX(0);
+    }
+}
+
+.service-row-actions .service-action-edit:hover {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+    border-color: var(--border-color);
+}
+
+.service-row-actions .service-action-delete:hover {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    border-color: var(--danger-color);
+}
+
+
+/* Keep actions visible during editing */
+
+.service-record-editing .service-row-actions {
+    opacity: 1;
+}
+
+
+.service-salary-display {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.service-salary-period {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+
+/* ==========================================
+   EDITING ROW
+========================================== */
+
+.service-record-editing td {
+    background: var(--hover-bg);
+    vertical-align: middle;
+    overflow: visible;
+}
+
+
+/* ==========================================
+   DATE CELLS
+   Give the date input enough vertical space
+   so the complete date can be displayed.
+========================================== */
+
+.service-record-editing td:first-child,
+.service-record-editing td:nth-child(2) {
+    padding: 4px;
+    overflow: visible;
+}
+
+.service-record-editing .date-picker-field {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    display: flex;
+    align-items: center;
+}
+
+.service-record-editing .date-picker-input-wrapper {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+}
+
+.service-record-editing .date-picker-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 5px 34px 5px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 19px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.service-record-editing .date-picker-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+}
+
+
+/* ==========================================
+   OTHER EDIT INPUTS
+========================================== */
+
+.service-record-editing input,
+.service-record-editing select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+}
+
+.service-record-editing .previous-service-combo {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.service-record-editing .previous-service-combo textarea {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 7px 24px 7px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: 13px/18px var(--font-family-base);
+    text-align: left;
+}
+
+
+/* ==========================================
+   ROW ACTION BUTTONS
+========================================== */
+
+.service-record-row-actions,
+.service-record-edit-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.service-record-row-actions button,
+.service-record-edit-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.service-action-edit,
+.service-action-save {
+    border: 1px solid var(--primary-color);
+    background: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.service-action-delete,
+.service-action-cancel {
+    border: 1px solid var(--border-color);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.service-action-delete {
+    color: var(--danger-color);
+}
+
+.service-action-delete:disabled {
+    color: var(--disabled-text);
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.service-action-delete:disabled:hover {
+    background: var(--bg-primary);
+    border-color: var(--border-color);
+}
+
+
+/* ==========================================
+   TABLE HEADER
+========================================== */
+
+.service-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    /* Opaque backing that scrolls WITH the sticky header:
+       the translucent blue band cells composite over this
+       instead of over the rows sliding underneath, so no
+       body content or black lines bleed through. It also
+       gives the borderless select/actions cells the same
+       color as the body cells (td). */
+    background: var(--bg-secondary);
+}
+
+/* ==========================================
+   HEADER ROW 1 — GROUP BAND
+   Same blue gradient band as the profile
+   info-card headers (Personal Information)
+========================================== */
+
+.service-table thead tr:first-child th {
+    padding: 8px 6px;
+
+    background: var(--primary-light);
+    
+
+    color: var(--primary-color);
+
+    font-size: 12px;
+    font-weight: 700;
+
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    vertical-align: middle;
+
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.3;
+}
+
+/* ==========================================
+   HEADER ROW 2 — SUB HEADERS
+   Same gradient, slightly smaller text
+========================================== */
+
+.service-table thead tr:nth-child(2) th {
+    padding: 7px 6px;
+
+    /* theme-independent: gradient header band left as-is */
+    background: linear-gradient(
+        180deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    color: var(--primary-color);
+
+    font-size: 12px;
+    font-weight: 700;
+
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    vertical-align: middle;
+
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.3;
+}
+
+/* Blue underline closing the header, like the
+   info-card header's 2px accent border */
+
+.service-table thead tr:first-child th {
+    border-top: 2px solid var(--primary-color);
+}
+
+/* The rowSpan cells (checkbox + actions) stay outside the
+   header bands — no background and no blue top border,
+   matching the body cells. Repeats tr:first-child to
+   out-specify the .service-table thead tr:first-child th
+   band rules. */
+
+.service-table thead tr:first-child th.service-col-select,
+.service-table thead tr:first-child th.service-actions-header {
+    background: transparent;
+
+    border-top: none;
+}
+
+/* Small caption under "SERVICES" */
+
+.service-table .table-subtitle {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+
+    opacity: 1;
+}
+
+
+/* ==========================================
+   TABLE BODY
+========================================== */
+
+.service-table tbody tr {
+    background: var(--bg-secondary);
+
+    transition:
+        background 0.2s ease;
+}
+
+
+/* ==========================================
+   ROW HOVER
+========================================== */
+
+.service-table tbody tr:hover {
+    background: var(--hover-bg);
+}
+
+
+/* ==========================================
+   EMPTY ROW
+========================================== */
+
+
+.empty-row {
+    padding: 35px 20px;
+    color: var(--text-muted);
+    text-align: center;
+    background: transparent;
+}
+
+.empty-service-message {
+    width: 100%;
+}
+
+
+/* ==========================================
+   SUSPENSION RECORD ROW
+
+   Each suspension owns ONE row split into three sections: the row number, the
+   merged information band (8 of the 10 columns) and the three-dots action
+   cell. Only active information bands get a red tint and red horizontal rules;
+   the number and action menu stay on the table's own surface. Nothing is
+   written into the appointment, salary, station or separation columns, and
+   the content stays on one ellipsised line so the fixed table layout never
+   gains horizontal scroll.
+========================================== */
+
+.service-table tbody tr.service-suspension-row {
+    background: var(--bg-secondary);
+}
+
+/* Middle section — the information band carrying the one line. */
+.service-table tbody tr.service-suspension-row td.service-suspension-cell {
+    padding: 0;
+
+    background: var(--bg-secondary);
+
+    text-align: left;
+    vertical-align: middle;
+
+}
+
+.service-table tbody tr.service-suspension-row--active td.service-suspension-cell {
+    background: color-mix(in srgb, var(--danger-color) 7%, var(--bg-secondary));
+    border-top: 1px solid var(--danger-color);
+    border-bottom: 1px solid var(--danger-color);
+}
+
+.service-table tbody tr.service-suspension-row--active:hover td.service-suspension-cell {
+    background: color-mix(in srgb, var(--danger-color) 10%, var(--bg-secondary));
+}
+
+/* First and last sections keep their own plain surface, so the tint stops at
+   the information band and never reaches the row number or the action menu. */
+.service-table tbody tr.service-suspension-row td.service-suspension-select,
+.service-table tbody tr.service-suspension-row td.service-suspension-actions {
+    background: var(--bg-secondary);
+
+    vertical-align: middle;
+}
+
+.service-suspension-record {
+    display: flex;
+    flex-direction: column;
+
+    padding: 4px 12px;
+
+    text-align: left;
+}
+
+/* Give the label, period, duration and remarks equal-width centered sections. */
+.service-suspension-line {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-items: center;
+    align-items: center;
+    gap: 0 16px;
+
+    min-width: 0;
+
+    font-size: var(--font-size-table);
+    line-height: 1.35;
+}
+
+.service-suspension-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    color: var(--danger-color);
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.service-suspension-period {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+
+    min-width: 0;
+
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.service-suspension-duration {
+    color: var(--text-muted);
+
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* Remarks close the line. A long note is ellipsised instead of wrapping, so the
+   entry always stays one line and never widens the fixed table layout. */
+.service-suspension-remarks {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.service-suspension-note-label {
+    color: var(--text-muted);
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* Narrow screens: the centered group stacks without forcing horizontal scroll. */
+
+@media (max-width: 640px) {
+
+    .service-suspension-line {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        gap: 2px 10px;
+    }
+
+    .service-suspension-remarks {
+        max-width: 100%;
+    }
+}
+
+
+/* ==========================================
+   END-OF-SERVICE ROW
+
+   The concluding entry of the Service Record:
+   a table row (not an appointment) carrying
+   the employee's final separation details.
+========================================== */
+
+.service-table tbody tr.service-end-of-service-row {
+    background: color-mix(in srgb, var(--primary-color) 7%, var(--bg-secondary));
+}
+
+.service-table tbody tr.service-end-of-service-row:hover {
+    background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-secondary));
+}
+
+/* The closing rule spans the whole table width. */
+.service-table tbody tr.service-end-of-service-row td {
+    border-top: 2px solid var(--primary-color);
+}
+
+/* The spanning cell carries the padding itself; the selection and action
+   cells keep the table's own spacing. */
+.service-table tbody tr.service-end-of-service-row td.service-end-of-service-cell {
+    padding: 0;
+
+    text-align: center;
+    vertical-align: top;
+}
+
+/* The end-of-service actions use the same three-dots popup as the
+   appointment rows, revealed on row hover like theirs. */
+
+/* ==========================================
+   END-OF-SERVICE CONTENT
+========================================== */
+
+.service-end-of-service {
+    padding: 12px 16px 14px;
+
+    text-align: center;
+}
+
+.service-end-of-service-title {
+    margin-bottom: 10px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+
+    color: var(--primary-color);
+
+    text-align: center;
+}
+
+.service-end-of-service-fields {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    /* The reason has no label of its own, so its value is aligned with the
+       date value below the "Separation Date" label. */
+    align-items: end;
+
+    gap: 10px 64px;
+}
+
+.service-end-of-service-field {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 2px;
+
+    min-width: 180px;
+
+    text-align: center;
+}
+
+.service-end-of-service-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+
+    color: var(--text-muted);
+}
+
+.service-end-of-service-value {
+    font-size: 13px;
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .service-table {
+        min-width: 0;
+    }
+
+    .service-table th,
+    .service-table td {
+        padding: 9px 8px;
+        font-size: 13px;
+    }
+
+    .service-record-editing .date-picker-field,
+    .service-record-editing .date-picker-input-wrapper {
+        min-height: 58px;
+        height: 58px;
+    }
+
+    .service-record-editing .date-picker-input {
+        height: 58px;
+        min-height: 58px;
+        padding: 5px 32px 5px 7px;
+        font-size: 12px;
+        line-height: 18px;
+    }
+}
+
+
+@media (max-width: 480px) {
+
+    .service-table {
+        min-width: 0;
+    }
+
+    .service-table th,
+    .service-table td {
+        padding: 8px 7px;
+        font-size: var(--font-size-table);
+    }
+
+    .service-record-editing .date-picker-field,
+    .service-record-editing .date-picker-input-wrapper {
+        min-height: 60px;
+        height: 60px;
+    }
+
+    .service-record-editing .date-picker-input {
+        height: 60px;
+        min-height: 60px;
+        padding: 5px 30px 5px 6px;
+        font-size: 11px;
+        line-height: 17px;
+    }
+}

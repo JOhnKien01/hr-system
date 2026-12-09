@@ -1,23 +1,51 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
+import RouteErrorFallback from "../components/RouteErrorFallback";
+
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
+import PositionManagement from "../pages/PositionManagement";
+import PlantillaPositionDetail from "../pages/PlantillaPositionDetail";
+import PositionHistory from "../pages/PositionHistory";
+import PositionHistoryDetail from "../pages/PositionHistoryDetail";
 import EmployeeProfile from "../pages/EmployeeProfile";
 import History from "../pages/History";
-import Settings from "../pages/Settings";
 import UnderMaintenance from "../pages/UnderMaintenance";
-import ResetPassword from "../pages/Resetpassword";
-import DropdownOptionsPage from "../pages/DropdownOptionPage";
+import ResetPassword from "../pages/ResetPassword";
+import ProfileSetting from "../pages/ProfileSetting";
+import SettingsPage from "../pages/SettingsPage";
+import SettingsComingSoon from "../pages/SettingsComingSoon";
+import NotificationCenterPage from "../pages/NotificationCenterPage";
+import SettingsSecurity from "../pages/SettingsSecurity";
+import SettingsAbout from "../pages/SettingsAbout";
+import SettingsRetirement from "../pages/SettingsRetirement";
+import SettingsLeaveEntitlements from "../pages/SettingsLeaveEntitlements";
+import DisplaySettings from "../components/account/DisplaySettings";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
+import ContactItSupport from "../pages/ContactItSupport";
+import NotFound from "../pages/NotFound";
+import AdminUsersPage from "../pages/AdminUsersPage";
+import UserPermissionsPage from "../pages/UserPermissionsPage";
+import ContractOfService from "../pages/ContractofService";
+import ContractServiceProfile from "../pages/ContractServiceProfile";
+import ArchivePage from "../pages/Archive";
+import TrashBin from "../pages/TrashBin";
+import Register from "../pages/Register";
+import VerifyEmail from "../pages/VerifyEmail";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
+import AdminRoute from "../routes/adminroute";
 import MainLayout from "../layout/mainlayout";
 
-
-
-
 export const router = createBrowserRouter([
+  {
+    element: <Outlet />,
+    errorElement: <RouteErrorFallback />,
+    children: [
+
+  // PUBLIC ROUTES
+
   {
     element: <PublicRoute />,
     children: [
@@ -25,73 +53,234 @@ export const router = createBrowserRouter([
         path: "/",
         element: <LoginPage />,
       },
+      
+      {
+        path: "/register",
+        element: <Register />
+      },
 
-       {
-            path: "/reset-password",
-            element: <ResetPassword />,
-          },
+      // Landing page for the verification links inside account/verification emails
+      {
+        path: "/verify",
+        element: <VerifyEmail />,
+      },
 
+      {
+        path: "/contact-it-support",
+        element: <ContactItSupport />,
+      },
 
+      {
+        path: "/not-found",
+        element: <NotFound />,
+      },
     ],
   },
 
-  // Protected Routes
+  // Password reset is reachable BOTH signed out and signed in: the emailed
+  // link must still open the Set New Password form on a browser that already
+  // holds a session (PublicRoute would otherwise bounce it to /dashboard and
+  // the new password could never be set).
+  {
+    path: "/reset-password",
+    element: <ResetPassword />,
+  },
+
+  // PROTECTED ROUTES
+
   {
     element: <ProtectedRoute />,
     children: [
       {
         element: <MainLayout />,
         children: [
+          // DASHBOARD
           {
             path: "/dashboard",
             element: <Dashboard />,
           },
 
+          // EMPLOYEES
           {
             path: "/employees",
             element: <Employees />,
           },
+
+          // POSITION MANAGEMENT
           {
-            path: "/employee/:itemNumber",
+            path: "/positions",
+            element: <PositionManagement />,
+          },
+
+          // Dedicated full-page detail/edit view for one plantilla item.
+          // Replaces the cramped editor modal in the Positions listing.
+          {
+            path: "/positions/detail/:plantillaId",
+            element: <PlantillaPositionDetail />,
+          },
+
+          // Legacy URL retained: the original Position Title History listing.
+          {
+            path: "/position-history",
+            element: <PositionHistory />,
+          },
+
+          // One plantilla item's dedicated history page. Reachable from the
+          // listing only — deliberately not a sidebar entry.
+          {
+            path: "/position-history/:plantillaId",
+            element: <PositionHistoryDetail />,
+          },
+
+          // EMPLOYEE PROFILE
+          {
+            path: "/employee/:id",
             element: <EmployeeProfile />,
           },
+
+
+          // CONTRACT OF SERVICE
+          
+          {
+            path: "/contract-of-service",
+            element: <ContractOfService />,
+         },
+
+         {
+            path: "contract-of-service/profile/:employeeId",
+            element: <ContractServiceProfile />,
+          },
+
+          // ARCHIVE
+          {
+            path: "/archive",
+            element: <ArchivePage />,
+          },
+
+          // TRASH BIN
+          {
+            path: "/trash-bin",
+            element: <TrashBin />,
+          },
+
+          // HISTORY
           {
             path: "/history",
-            element: <UnderMaintenance />,
+            element: <History />,
           },
+
+          // NOTIFICATION CENTER (dedicated page, not a Settings category)
+          {
+            path: "/notifications",
+            element: <NotificationCenterPage />,
+          },
+
+          // SETTINGS — centralized settings page with a left-side category
+          // navigation and a right-side content area. Nested routes keep
+          // browser refresh and back/forward working for every category.
           {
             path: "/settings",
-            element: <Settings />,
+            element: <SettingsPage />,
             children: [
               {
                 index: true,
-                element: <Navigate to="dropdown-options" replace />,
+                element: <Navigate to="display" replace />,
+              },
+              // Admin-only: the API answers 403 for everyone else, so send
+              // non-admins away instead of rendering a dead page.
+              {
+                element: <AdminRoute />,
+                children: [
+                  {
+                    path: "backup-recovery",
+                    element: <BackupRecoveryPage />,
+                  },
+                ],
               },
               {
-                path: "dropdown-options",
-                element: <DropdownOptionsPage />,
+                path: "display",
+                element: <DisplaySettings />,
               },
               {
-                path: "backup-recovery",
-                element: <BackupRecoveryPage />,
+                path: "security",
+                element: <SettingsSecurity />,
+              },
+              {
+                path: "privacy",
+                element: (
+                  <SettingsComingSoon
+                    title="Privacy"
+                    description="Privacy controls and personal information protection settings will be available here in a future update."
+                    items={["Personal Data Protection", "Data Retention", "Privacy Controls", "Data Access Information"]}
+                  />
+                ),
+              },
+              {
+                // Old bookmarked URL; redirect to the default Settings page.
+                path: "system",
+                element: <Navigate to="display" replace />,
+              },
+              {
+                path: "retirement",
+                element: <SettingsRetirement />,
+              },
+              {
+                path: "leave-entitlements",
+                element: <SettingsLeaveEntitlements />,
+              },
+              {
+                path: "about",
+                element: <SettingsAbout />,
               },
             ],
           },
 
+          // MY PROFILE (kept separate from Settings)
+          {
+            path: "/settings/profile-settings",
+            element: <ProfileSetting />,
+          },
+
+          // UNDER MAINTENANCE
           {
             path: "/under-maintenance",
             element: <UnderMaintenance />,
           },
 
+          // ADMIN-ONLY ROUTES (admins only; non-admins are redirected to /dashboard)
+          {
+            element: <AdminRoute />,
+            children: [
+              {
+                path: "/admin",
+                element: <AdminUsersPage />,
+              },
+              {
+                path: "/admin/users/:id/permissions",
+                element: <UserPermissionsPage />,
+              },
+            ],
+          },
 
+          // CATCH-ALL UNKNOWN ROUTES (logged in)
+          // Rendered inside the layout so authenticated users
+          // still get the 404 page instead of being bounced to
+          // /dashboard by PublicRoute.
+          {
+            path: "*",
+            element: <NotFound />,
+          },
         ],
       },
     ],
   },
 
-  // Catch all unknown routes
+  // CATCH-ALL UNKNOWN ROUTES
+
   {
     path: "*",
     element: <Navigate to="/not-found" replace />,
+  },
+    ],
   },
 ]);

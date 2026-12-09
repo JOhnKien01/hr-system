@@ -1,0 +1,1856 @@
+/* =========================================================
+   OVERLAY
+========================================================= */
+
+.promote-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: var(--overlay-bg);
+
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+
+    font-family: var(--font-family-base);
+
+    /* Field colors: read-only stays white, editable stays light blue. */
+    --promote-readonly-bg: #ffffff;
+    --promote-readonly-border: #e2e8f0;
+    --promote-editable-bg: #f0f6ff;
+    --promote-editable-border: #d5e5ff;
+    --promote-editable-text: #1e293b;
+    --promote-focus-border: #3b82f6;
+    --promote-focus-ring: rgba(59, 130, 246, 0.12);
+}
+
+
+/* =========================================================
+   MODAL
+========================================================= */
+
+.promote-modal {
+    width: min(100%, 700px);
+
+    max-height: 92vh;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+
+    box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.20);
+
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.promote-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 14px 18px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    flex-shrink: 0;
+}
+
+
+.promote-header-content {
+    min-width: 0;
+}
+
+
+.promote-header h2 {
+    margin: 0 0 2px;
+
+    color: var(--text-primary);
+
+    font-size: 17px;
+    font-weight: 700;
+
+    line-height: 1.3;
+}
+
+
+.promote-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    line-height: 1.45;
+}
+
+
+/* =========================================================
+   CLOSE BUTTON
+========================================================= */
+
+.promote-close-button {
+    width: 34px;
+    height: 34px;
+
+    flex: 0 0 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.promote-close-button:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   SCROLLABLE BODY
+========================================================= */
+
+.promote-modal-body {
+    min-height: 0;
+
+    flex: 1;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+
+/* =========================================================
+   EMPLOYEE
+========================================================= */
+
+.promote-employee {
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+
+    margin: 12px 18px;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--promote-readonly-border);
+    border-radius: 10px;
+
+    background: var(--promote-readonly-bg);
+}
+
+
+.promote-employee-icon {
+    width: 34px;
+    height: 34px;
+
+    flex: 0 0 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+
+.promote-employee-info {
+    min-width: 0;
+}
+
+
+.promote-employee span {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+}
+
+
+.promote-employee strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+/* =========================================================
+   SECTION
+========================================================= */
+
+.promote-section {
+    margin: 0 20px 10px;
+
+    padding: 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+
+    background: var(--bg-secondary);
+}
+
+
+.promote-section-header {
+    display: flex;
+    align-items: flex-start;
+
+    gap: 8px;
+
+    margin-bottom: 10px;
+
+    padding-bottom: 7px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+
+.promote-section-header > div {
+    flex: 1 1 auto;
+
+    min-width: 0;
+}
+
+
+.promote-section-number {
+    flex-shrink: 0;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    border-radius: 999px;
+
+    background: rgba(37, 99, 235, 0.10);
+    color: var(--primary-color);
+
+    font-size: 11px;
+    font-weight: 700;
+}
+
+
+.promote-section-header h3 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+
+.promote-section-description {
+    margin: 5px 0 0;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    line-height: 1.45;
+}
+
+
+/* =========================================================
+   CURRENT INFORMATION
+========================================================= */
+
+.promote-current {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 8px;
+}
+
+
+.promote-current > div {
+    min-width: 0;
+
+    padding: 8px 10px;
+
+    border: 1px solid var(--promote-readonly-border);
+    border-radius: 8px;
+
+    background: var(--promote-readonly-bg);
+}
+
+
+.promote-current span {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: var(--text-muted);
+
+    font-size: 9px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+}
+
+
+.promote-current strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 12px;
+
+    line-height: 1.35;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   PROMOTION TYPE
+========================================================= */
+
+.promote-type-buttons {
+    display: grid;
+
+    grid-template-columns:
+        1fr 1fr;
+
+    gap: 10px;
+}
+
+
+.promote-type-button {
+    min-height: 46px;
+
+    padding: 9px 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family-base);
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.promote-type-button:hover {
+    border-color: var(--primary-color);
+
+    color: var(--primary-color);
+
+    background: var(--bg-tertiary);
+}
+
+
+.promote-type-button.active {
+    border-color: var(--primary-color);
+
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+
+    box-shadow:
+        0 3px 10px rgba(37, 99, 235, 0.15);
+}
+
+
+/* =========================================================
+   FORM
+========================================================= */
+
+.promote-form {
+    padding: 0 18px 16px;
+}
+
+
+/* =========================================================
+   GRID
+========================================================= */
+
+.promote-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 10px;
+}
+
+
+.promote-full-width {
+    grid-column: 1 / -1;
+}
+
+
+/* Keep the Plantilla selector visually separated from Position Title. */
+.promote-section  .promote-full-width {
+    margin-bottom: 10px;
+}
+
+
+/* =========================================================
+   FIELD
+========================================================= */
+
+.promote-field {
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+}
+
+
+.promote-field label {
+    color: var(--text-secondary);
+
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+}
+
+
+/* =========================================================
+   INPUT / SELECT
+========================================================= */
+
+.promote-field input,
+.promote-field select {
+    width: 100%;
+    min-width: 0;
+
+    height: 34px;
+
+    box-sizing: border-box;
+
+    padding: 0 9px;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+
+    font-size: 12px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+
+.promote-field input:focus,
+.promote-field select:focus {
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
+}
+
+
+.promote-field select {
+    cursor: pointer;
+}
+
+
+/* Multiline remarks keep the same system look as the single-line
+   fields (border, background, radius, focus) instead of browser default. */
+.promote-field textarea {
+    width: 100%;
+    min-width: 0;
+
+    min-height: 76px;
+    padding: 8px 9px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+
+    outline: none;
+
+    resize: vertical;
+}
+
+/* Shared AutoGrowTextarea (suspension Remarks): the field sizes itself, so
+   the drag handle is removed. The scoped selector outranks the rule above,
+   and overflow stays hidden so no inner scrollbar appears. */
+.promote-field textarea.auto-grow-textarea {
+    resize: none;
+
+    overflow-y: hidden;
+}
+
+
+/* =========================================================
+   REMOVE SUSPENSION — first-row field alignment
+   Removal Date and Action share the 2-column promote grid.
+   The shared DatePicker is a 56px field with label spacing,
+   and SelectDropdown ships a 13px / 9px-padding trigger, so
+   both are scoped to this modal's compact 34px / 12px form
+   fields. Same border, radius, background and focus ring as
+   the promote inputs; the select's own label uses the same
+   typography as .promote-field label.
+========================================================= */
+
+.remove-suspension-field .coe-field {
+    gap: 6px;
+}
+
+.remove-suspension-field .coe-field > label {
+    color: var(--text-secondary);
+
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+}
+
+.remove-suspension-field .coe-field .coe-select-trigger {
+    height: 34px;
+
+    padding: 0 9px;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+}
+
+.remove-suspension-field .coe-field .coe-select-trigger:focus {
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+}
+
+.remove-suspension-field .date-picker-input {
+    height: 34px;
+
+    padding: 0 34px 0 9px;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+}
+
+.remove-suspension-field .date-picker-input:focus {
+    border-color: var(--promote-focus-border);
+
+    background: var(--promote-editable-bg);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+}
+
+.remove-suspension-field .date-picker-icon {
+    right: 2px;
+
+    width: 30px;
+    height: 30px;
+}
+
+.promote-field textarea:focus {
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
+}
+
+
+/* =========================================================
+   READ ONLY
+========================================================= */
+
+.promote-field input[readonly] {
+    border-color: var(--promote-readonly-border);
+
+    background: var(--promote-readonly-bg);
+
+    color: var(--text-primary);
+
+    cursor: not-allowed;
+}
+
+
+.promote-field input[readonly]:focus {
+    border-color: var(--promote-readonly-border);
+
+    box-shadow: none;
+}
+
+
+/* =========================================================
+   AUTO-FILLED (READ-ONLY) VALUES
+   Plain value blocks — not inputs — so HR can tell editable
+   fields apart from auto-populated ones at a glance. White
+   surface with a light gray border keeps them clearly read-only.
+   ========================================================= */
+
+.promote-readonly-value {
+    box-sizing: border-box;
+    width: 100%;
+
+    min-height: 34px;
+
+    display: flex;
+    align-items: center;
+
+    padding: 0 9px;
+
+    border: 1px solid var(--promote-readonly-border);
+    border-radius: 8px;
+
+    background: var(--promote-readonly-bg);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+
+    overflow-wrap: anywhere;
+}
+
+
+.promote-readonly-value.is-empty {
+    color: var(--text-muted);
+
+    font-style: italic;
+}
+
+
+/* "Auto-filled" badge next to a label — the same signal the
+   white value block gives the field itself. */
+.promote-auto-badge {
+    display: inline-block;
+
+    margin-left: 6px;
+    padding: 1px 6px;
+
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    border-radius: 999px;
+
+    background: rgba(37, 99, 235, 0.08);
+    color: var(--primary-color);
+
+    font-size: 9px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+
+    vertical-align: 1px;
+}
+
+
+/* =========================================================
+   SMALL TEXT
+========================================================= */
+
+.promote-field small {
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   SHARED ComboField (EMPLOYMENT STATUS)
+   The Employment Status dropdown reuses the app-wide ComboField
+   (FormFields.jsx / Addform.css). Resize it here to match the
+   modal's compact 34px fields, and switch the dropdown list from
+   the shared absolute-positioned overlay to an IN-FLOW block so
+   it opens directly below the input, stays inside the form width,
+   and pushes the actions row down instead of covering Cancel/Save.
+========================================================= */
+
+.promote-field .combo-field input {
+    height: 34px;
+
+    padding: 0 30px 0 9px;
+
+    border-color: var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+
+    cursor: pointer;
+}
+
+
+.promote-field .combo-field input:focus {
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
+}
+
+
+.promote-field .combo-field .field-label {
+    /* The outer promote-field label already names the field, so the
+       combo's floating label would duplicate it — hide it, the same
+       way EditableRow's edit mode does. */
+    display: none;
+}
+
+
+/* Open DOWNWARD, in flow: the shared .combo-dropdown is absolute,
+   which made the list float far from the field and cover the
+   Cancel/Save buttons. Rendering it as a normal block directly
+   below the input keeps it inside the form width and lets the
+   modal body scroll — nothing unrelated gets covered. */
+.promote-field .combo-field .combo-dropdown {
+    position: static;
+
+    margin-top: 6px;
+
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+
+    background: var(--bg-secondary);
+
+    box-shadow:
+        0 0 0 2px var(--focus-ring),
+        var(--card-shadow-hover);
+}
+
+
+.promote-field .combo-field .combo-option {
+    padding: 8px 12px;
+
+    border-radius: 8px;
+
+    font-size: 12px;
+
+    color: var(--text-primary);
+
+    text-align: left;
+}
+
+
+.promote-field .combo-field .combo-option + .combo-option {
+    margin-top: 2px;
+}
+
+
+.promote-field .combo-field .combo-option.highlighted,
+.promote-field .combo-field .combo-option:hover {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+
+.promote-field .combo-field .combo-option.combo-empty {
+    color: var(--text-muted);
+}
+
+
+.promote-field .combo-field .combo-clear-btn {
+    /* The shared button centers on the whole .combo-field wrapper,
+       but the in-flow dropdown adds wrapper height when open — the
+       X would slide down into the list. Anchor it to the 34px input
+       (top + height/2 = 17px) so it always sits on the input. */
+    top: 17px;
+
+    right: 6px;
+
+    z-index: 2;
+
+    color: var(--text-muted);
+}
+
+
+.promote-field .combo-field .combo-clear-btn:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* While the in-flow list is open, raise this cell above later grid
+   rows / the actions row so nothing paints on top of the options. */
+.promote-field:has(.combo-dropdown) {
+    position: relative;
+
+    z-index: 5;
+}
+
+
+
+
+/* =========================================================
+   SEARCHABLE COMBO FIELD (Plantilla Item Number, and the
+   shared style for Date of Promotion)
+========================================================= */
+
+.promote-combo-field {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+}
+
+
+.promote-combo-field label {
+    color: var(--text-secondary);
+
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+}
+
+
+.promote-combo-input-wrap {
+    position: relative;
+}
+
+
+/* Base style shared by the text input (Plantilla search) and the
+   DatePicker's inner input */
+.promote-combo-input-wrap input,
+.promote-combo-input-wrap select {
+    width: 100%;
+    min-width: 0;
+
+    height: 34px;
+
+    box-sizing: border-box;
+
+    padding: 0 32px 0 9px;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+
+.promote-combo-input-wrap select {
+    cursor: pointer;
+
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235F5E5A' stroke-width='1.6'%3e%3cpath d='M5 7l5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+}
+
+
+.promote-combo-input-wrap input:focus,
+.promote-combo-input-wrap select:focus {
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
+}
+
+
+.promote-combo-input-wrap > input,
+.promote-combo-input-wrap input[type="date"],
+.promote-combo-input-wrap input[type="text"] {
+    padding-right: 11px;
+}
+
+
+/* The DatePicker is a shared component (DatePicker.css). Scope its
+   colors here so the promotion date reads like the other editable
+   fields without changing its size or behavior. */
+.promote-date-field .date-picker-input {
+    border-color: var(--promote-editable-border);
+
+    background-color: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+}
+
+
+.promote-date-field .date-picker-input:focus {
+    border-color: var(--promote-focus-border);
+
+    background-color: var(--promote-editable-bg);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
+}
+
+
+.promote-combo-clear-btn {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: transparent;
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+
+.promote-combo-clear-btn:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+
+.promote-combo-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+
+    list-style: none;
+
+    margin: 0;
+    padding: 6px;
+
+    max-height: 220px;
+    overflow-y: auto;
+
+    z-index: 100000;
+}
+
+
+.promote-combo-option {
+    padding: 9px 12px;
+
+    border-radius: 8px;
+
+    font-size: 13px;
+    color: var(--text-primary);
+
+    cursor: pointer;
+
+    transition: background 0.12s ease;
+}
+
+
+.promote-combo-option.highlighted,
+.promote-combo-option:hover {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+
+.promote-combo-option.promote-combo-empty {
+    color: var(--text-muted);
+    cursor: default;
+    font-style: italic;
+}
+
+
+.promote-combo-option.promote-combo-empty:hover {
+    background: transparent;
+    color: var(--text-muted);
+}
+
+
+/* =========================================================
+   FIELD ERROR
+========================================================= */
+
+.promote-field-error {
+    display: block;
+
+    margin-top: 6px;
+
+    color: var(--danger-color);
+
+    font-size: 12px;
+
+    line-height: 1.35;
+}
+
+.promote-field-hint {
+    display: block;
+
+    margin-top: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    line-height: 1.35;
+}
+
+.promote-date-hints {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 2px;
+
+    margin-top: 6px;
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.promote-error {
+    margin-bottom: 14px;
+
+    padding: 10px 12px;
+
+    border: 1px solid color-mix(in srgb, var(--danger-color) 30%, transparent);
+    border-radius: 8px;
+
+    background: var(--danger-bg);
+
+    color: var(--danger-color);
+
+    font-size: 12px;
+
+    line-height: 1.45;
+}
+
+/* Validation summary — one bullet per blocking field. */
+.promote-error-list {
+    margin: 6px 0 0;
+
+    padding-left: 18px;
+}
+
+
+/* =========================================================
+   ACTIONS
+========================================================= */
+
+.promote-actions {
+    display: flex;
+
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 9px;
+
+    padding-top: 4px;
+}
+
+
+/* =========================================================
+   CANCEL
+========================================================= */
+
+.promote-cancel {
+    height: 34px;
+
+    padding: 0 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family-base);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+
+.promote-cancel:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   SUBMIT
+========================================================= */
+
+.promote-submit {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    height: 34px;
+
+    padding: 0 14px;
+
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+
+    font-family: var(--font-family-base);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.promote-submit:hover {
+    background: var(--primary-hover);
+
+    border-color: var(--primary-hover);
+
+    transform: translateY(-1px);
+
+    box-shadow:
+        0 5px 14px rgba(37, 99, 235, 0.18);
+}
+
+
+.promote-submit:active {
+    transform: scale(0.98);
+}
+
+
+.promote-submit:disabled,
+.promote-cancel:disabled,
+.promote-close-button:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+
+    transform: none;
+}
+
+
+/* =========================================================
+   LOADING
+========================================================= */
+
+.promote-loading {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    min-height: 180px;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   REQUIRED-BLANK HIGHLIGHT
+   Once a plantilla item is selected, required inputs that are
+   still blank are tinted red so the missing values stand out
+   before the user hits submit. Cleared as soon as the user
+   types (field is no longer blank / error resolved).
+========================================================= */
+
+.promote-required-mark {
+    color: var(--danger-color);
+
+    font-weight: 700;
+}
+
+
+.promote-input-missing {
+    border-color: var(--danger-color) !important;
+
+    background: var(--danger-bg) !important;
+}
+
+
+.promote-input-missing:focus {
+    border-color: var(--danger-color) !important;
+
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 20%, transparent) !important;
+}
+
+
+/* Wrapper-level highlight for shared components (ComboField /
+   DatePicker) whose internals can't take a className. Tints the
+   whole field cell red while the value is missing. */
+.promote-input-missing-wrap .field,
+.promote-input-missing-wrap .date-picker-field {
+    border-color: var(--danger-color);
+}
+
+
+.promote-input-missing-wrap .field input,
+.promote-input-missing-wrap .date-picker-input {
+    border-color: var(--danger-color) !important;
+
+    background: var(--danger-bg) !important;
+}
+
+
+.promote-input-missing-wrap .field input:focus,
+.promote-input-missing-wrap .date-picker-input:focus {
+    border-color: var(--danger-color) !important;
+
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 20%, transparent) !important;
+}
+
+
+.promote-input-missing-wrap .field-label,
+.promote-input-missing-wrap .date-picker-label {
+    color: var(--danger-color);
+}
+
+
+/* The ComboField/DatePicker render labels inside their components, so
+   the "*" is part of the label text — style it consistently. */
+.promote-input-missing-wrap .field-label::after,
+.promote-input-missing-wrap .date-picker-label::after {
+    content: " *";
+    color: var(--danger-color);
+
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   COMPACT VARIANT — STEP INCREMENT
+   The same-position flow only asks for step, salary and date,
+   so its modal renders narrower. All compact spacing values
+   are baked into the base styles above.
+========================================================= */
+
+
+/* =========================================================
+   STEP UP — STEP FLOW
+   Same-position flow shows the current step advancing by one.
+========================================================= */
+
+.promote-step-flow {
+    display: flex;
+
+    align-items: stretch;
+
+    justify-content: center;
+
+    gap: 12px;
+
+    margin-bottom: 12px;
+}
+
+
+.promote-step-card {
+    flex: 1;
+
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--promote-readonly-border);
+    border-radius: 10px;
+
+    background: var(--promote-readonly-bg);
+
+    text-align: center;
+}
+
+
+.promote-step-card small {
+    display: block;
+
+    margin-bottom: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 10px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+}
+
+
+.promote-step-card strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 16px;
+}
+
+
+.promote-step-card--new {
+    border-color: var(--primary-color);
+
+    background: var(--primary-light);
+}
+
+
+.promote-step-card--new strong {
+    color: var(--primary-color);
+}
+
+
+.promote-step-arrow {
+    flex: 0 0 auto;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    color: var(--text-muted);
+}
+
+
+/* =========================================================
+   STEP UP — SALARY BEFORE / AFTER PREVIEW
+========================================================= */
+
+.promote-salary-preview {
+    display: grid;
+
+    grid-template-columns: 1fr auto 1fr;
+
+    align-items: stretch;
+
+    gap: 10px;
+
+    margin-bottom: 12px;
+}
+
+
+.promote-salary-card {
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--promote-readonly-border);
+    border-radius: 10px;
+
+    background: var(--promote-readonly-bg);
+}
+
+
+.promote-salary-card--new {
+    border-color: rgba(37, 99, 235, 0.35);
+}
+
+
+.promote-salary-card-title {
+    display: block;
+
+    margin-bottom: 6px;
+
+    padding-bottom: 6px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    color: var(--text-muted);
+
+    font-size: 10px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+}
+
+
+.promote-salary-card--new .promote-salary-card-title {
+    color: var(--primary-color);
+}
+
+
+.promote-salary-card-row {
+    display: flex;
+
+    align-items: baseline;
+
+    justify-content: space-between;
+
+    gap: 8px;
+
+    margin-top: 4px;
+}
+
+
+.promote-salary-card-row span {
+    color: var(--text-muted);
+
+    font-size: 11px;
+}
+
+
+.promote-salary-card-row strong {
+    color: var(--text-primary);
+
+    font-size: 12px;
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+}
+
+
+.promote-salary-unchanged {
+    color: var(--text-muted);
+
+    font-size: 10px;
+
+    font-style: normal;
+}
+
+
+.promote-salary-arrow {
+    align-self: center;
+
+    color: var(--text-muted);
+
+    font-size: 16px;
+}
+
+
+/* Promotion Summary: the lucide ArrowRight inherits the muted color and
+   stays centered in its own grid column in both layouts. */
+.promote-summary-arrow {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+}
+
+.promote-summary-arrow svg {
+    display: block;
+}
+
+
+/* =========================================================
+   STEP UP — MAX STEP REACHED
+========================================================= */
+
+.promote-max-step {
+    padding: 12px;
+
+    border: 1px solid var(--promote-readonly-border);
+    border-radius: 10px;
+
+    background: var(--promote-readonly-bg);
+
+    text-align: center;
+}
+
+
+.promote-max-step strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+}
+
+
+.promote-max-step small {
+    display: block;
+
+    margin-top: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   STEP UP — MANUAL STEP ADJUSTMENT (opt-in override)
+========================================================= */
+
+.promote-manual-adjust {
+    margin-top: 4px;
+
+    padding-top: 10px;
+
+    border-top: 1px solid var(--border-color);
+}
+
+
+.promote-manual-toggle {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family-base);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: color 0.2s ease;
+}
+
+
+.promote-manual-toggle:hover {
+    color: var(--primary-color);
+}
+
+
+.promote-manual-toggle-icon {
+    transition: transform 0.2s ease;
+}
+
+
+.promote-manual-toggle-icon.open {
+    transform: rotate(180deg);
+}
+
+
+.promote-manual-adjust-body {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    margin-top: 10px;
+}
+
+
+
+
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 700px) {
+
+    .promote-overlay {
+        padding: 12px;
+    }
+
+    .promote-modal {
+        width: 100%;
+        max-height: 94vh;
+        border-radius: 14px;
+    }
+
+    .promote-header {
+        padding: 18px;
+    }
+
+    .promote-employee {
+        margin-left: 18px;
+        margin-right: 18px;
+    }
+
+    .promote-section {
+        margin-left: 18px;
+        margin-right: 18px;
+    }
+
+    .promote-form {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+
+    .promote-current {
+        grid-template-columns:
+            repeat(2, minmax(2, 1fr));
+    }
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 520px) {
+
+    .promote-overlay {
+        align-items: flex-start;
+
+        padding: 8px;
+    }
+
+    .promote-modal {
+        max-height: 96vh;
+
+        border-radius: 12px;
+    }
+
+    .promote-header {
+        padding: 16px;
+    }
+
+    .promote-header h2 {
+        font-size: 18px;
+    }
+
+    .promote-header p {
+        font-size: 12px;
+    }
+
+    .promote-employee {
+        margin: 14px;
+        padding: 11px;
+    }
+
+    .promote-section {
+        margin-left: 14px;
+        margin-right: 14px;
+
+        padding: 14px;
+    }
+
+    .promote-form {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-bottom: 16px;
+    }
+
+    .promote-grid {
+        grid-template-columns: 1fr;
+
+        gap: 12px;
+    }
+
+    .promote-full-width {
+        grid-column: auto;
+    }
+
+    .promote-current {
+        grid-template-columns: 1fr;
+    }
+
+    .promote-type-buttons {
+        grid-template-columns: 1fr;
+    }
+
+    .promote-salary-preview {
+        grid-template-columns: 1fr;
+    }
+
+    .promote-salary-arrow {
+        transform: rotate(90deg);
+    }
+
+    /* The summary arrow must keep pointing right when the cards stack. */
+    .promote-summary-arrow {
+        transform: none;
+    }
+
+    .promote-actions {
+        flex-direction: column-reverse;
+
+        width: 100%;
+    }
+
+    .promote-cancel,
+    .promote-submit {
+        width: 100%;
+    }
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+========================================================= */
+
+@media (max-width: 360px) {
+
+    .promote-header {
+        padding: 14px;
+    }
+
+    .promote-employee {
+        margin-left: 12px;
+        margin-right: 12px;
+    }
+
+    .promote-section {
+        margin-left: 12px;
+        margin-right: 12px;
+    }
+
+    .promote-form {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+
+
+/* =========================================================
+   CHANGED ROWS IN THE PROMOTION SUMMARY
+   The NEW card already has a blue border; this tints the
+   individual rows whose proposed value differs from the
+   current appointment so the changes are scannable.
+   ========================================================= */
+
+.promote-salary-card--new .promote-salary-card-row.promote-changed {
+    border-radius: 6px;
+
+    background: rgba(37, 99, 235, 0.08);
+}
+
+
+.promote-salary-card--new .promote-salary-card-row.promote-changed strong {
+    color: var(--primary-color);
+
+    font-weight: 700;
+}

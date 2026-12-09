@@ -1,0 +1,261 @@
+/* =========================================================
+   LEAVE DATE SELECTION POPOVER
+   One shared calendar (left, ~66%) + compact particulars
+   sidebar (right, ~33%), anchored to its trigger.
+========================================================= */
+
+/* Anchored popover, matching the covered-period calendar: no dimmed or
+   blurred backdrop, the ledger stays visible behind it, and it is placed next
+   to the icon that opened it (the position comes from the component). */
+.leave-date-selection-popover {
+  position: fixed;
+  z-index: 7000;
+  display: flex;
+  width: min(860px, calc(100vw - 20px));
+  max-height: min(620px, calc(100vh - 20px));
+  font-family: var(--font-family-base);
+}
+
+/* No entered leave amount means no dates to pick: only the sidebar remains,
+   so the popover shrinks instead of leaving an empty calendar. */
+.leave-date-selection-popover--sidebar-only {
+  width: min(360px, calc(100vw - 20px));
+}
+
+.leave-date-selection-modal {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18);
+  color: var(--text-primary);
+}
+
+/* ------------------------- header ------------------------- */
+
+.leave-date-selection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--primary-color) 4%, var(--bg-secondary));
+}
+
+.leave-date-selection-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.leave-date-selection-heading-text {
+  min-width: 0;
+}
+
+.leave-date-selection-icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  color: var(--primary-color);
+}
+
+.leave-date-selection-header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.leave-date-selection-subtitle {
+  margin: 1px 0 0;
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.leave-date-selection-close {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.leave-date-selection-close:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.leave-date-selection-close:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ------------------------- body ------------------------- */
+
+.leave-date-selection-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.leave-date-selection-body.is-sidebar-only .leave-particular-sidebar {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.leave-date-selection-calendar-column {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: visible;
+}
+
+.leave-date-selection-notice {
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--warning-color, #d97706) 40%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--warning-color, #d97706) 10%, var(--bg-secondary));
+  color: #8a4b00;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* ------------------------- footer ------------------------- */
+
+.leave-date-selection-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.leave-date-selection-status {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8a4b00;
+}
+
+.leave-date-selection-status.is-complete {
+  color: var(--success-color, #15803d);
+}
+
+.leave-date-selection-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.leave-date-selection-cancel,
+.leave-date-selection-save {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.leave-date-selection-cancel {
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+.leave-date-selection-cancel:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.leave-date-selection-save {
+  border: 1px solid var(--primary-color);
+  background: var(--primary-color);
+  color: var(--on-accent, #fff);
+}
+
+.leave-date-selection-save:hover:not(:disabled) {
+  background: var(--primary-hover, var(--primary-color));
+}
+
+.leave-date-selection-save:disabled,
+.leave-date-selection-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ------------------------- responsive ------------------------- */
+
+@media (max-width: 900px) {
+  .leave-date-selection-modal {
+    max-height: 94vh;
+    border-radius: 12px;
+  }
+
+  .leave-date-selection-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .leave-date-selection-calendar-column {
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+
+  .leave-date-selection-footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .leave-date-selection-modal {
+    width: 100%;
+  }
+
+  .leave-date-selection-header,
+  .leave-date-selection-body,
+  .leave-date-selection-footer {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .leave-date-selection-status {
+    width: 100%;
+  }
+}

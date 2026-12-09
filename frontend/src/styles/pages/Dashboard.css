@@ -2,591 +2,2586 @@
    DASHBOARD
 ========================================== */
 
-.dashboard{
+.dashboard {
+    padding: 10px 15px;
 
-    padding:30px;
+    background:
+        radial-gradient(
+            900px 320px at 85% -80px,
+            rgba(37, 99, 235, 0.08),
+            transparent 70%
+        ),
+        radial-gradient(
+            700px 300px at 0% 110%,
+            rgba(124, 58, 237, 0.06),
+            transparent 70%
+        ),
+        transparent;
 
-    background:#f4f7fb;
+    min-height: 100%;
 
-    min-height:100%;
+    color: var(--text-primary);
 
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
+
 
 /* ==========================================
    HEADER
 ========================================== */
 
-.dashboard-header{
+.dashboard-header {
+    display: flex;
 
-    display:flex;
+    justify-content: space-between;
 
-    justify-content:space-between;
+    align-items: center;
 
-    align-items:center;
-
-    margin-bottom:30px;
-
+    margin-bottom: 10px;
 }
 
-.dashboard-header h1{
 
-    font-size:2rem;
+.dashboard-header h1 {
+    font-size: var(--font-size-page-title);
 
-    color:#0f172a;
+    color: var(--text-primary);
 
-    font-weight:700;
+    font-weight: 700;
 
-    margin-bottom:8px;
-
+    margin-bottom: 5px;
 }
 
-.dashboard-header p{
 
-    color:#64748b;
+.dashboard-header p {
+    color: var(--text-muted);
 
-    font-size:1rem;
+    font-size: 1rem;
 
-    line-height:1.6;
-
+    line-height: 1.6;
 }
+
+
+/* The dashboard's own export action — same pill as the export menu
+   triggers elsewhere, so the header reads like the rest of the app. */
+
+.dashboard-export-button {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    padding: 10px 16px;
+
+    border: 1px solid var(--primary-color);
+
+    border-radius: 20px;
+
+    background: var(--bg-secondary);
+
+    color: var(--primary-color);
+
+    font-family: var(--font-family-base);
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+
+.dashboard-export-button:hover:not(:disabled) {
+    background: var(--primary-light);
+}
+
+
+.dashboard-export-button:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+}
+
+
+/* ==========================================
+   LOADING
+========================================== */
+
+.dashboard-loading {
+    padding: 12px 16px;
+
+    margin-bottom: 20px;
+
+    background: var(--info-bg);
+
+    color: var(--info-text);
+
+    border:
+        1px solid
+        var(--info-border);
+
+    border-radius: 10px;
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   ERROR
+========================================== */
+
+.dashboard-error {
+    padding: 12px 16px;
+
+    margin-bottom: 20px;
+
+    background: var(--danger-bg);
+
+    color: var(--danger-text);
+
+    border:
+        1px solid
+        var(--danger-border);
+
+    border-radius: 10px;
+
+    font-size: 14px;
+}
+
 
 /* ==========================================
    KPI CARDS
 ========================================== */
 
-.stats-grid{
+.stats-grid {
+    display: grid;
 
-    display:grid;
+    /* All five cards on one row at desktop widths. */
+    grid-template-columns:
+        repeat(
+            5,
+            minmax(0, 1fr)
+        );
 
-    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+    gap: 12px;
 
-    gap:22px;
-
-    margin-bottom:30px;
-
+    margin-bottom: 12px;
 }
 
-.stat-card{
 
-    display:flex;
+.stat-card {
+    display: flex;
 
-    align-items:center;
+    align-items: center;
 
-    gap:20px;
+    gap: 10px;
 
-    background:#fff;
+    width: 100%;
+    text-align: left;
+    color: var(--text-primary);
+    font: inherit;
+    cursor: pointer;
 
-    border-radius:18px;
+    background: var(--bg-secondary);
 
-    padding:22px;
+    border-radius: 14px;
 
-    border:1px solid #e2e8f0;
+    padding: 12px 14px;
 
-    box-shadow:0 8px 20px rgba(15,23,42,.06);
+    border:
+        1px solid
+        var(--border-color);
 
-    transition:.3s;
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
 
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
-.stat-card:hover{
-
-    transform:translateY(-5px);
-
-    box-shadow:0 15px 35px rgba(15,23,42,.12);
-
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow-hover);
 }
 
-.stat-card span{
-
-    color:#64748b;
-
-    font-size:.92rem;
-
+.stat-card:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: 3px;
 }
 
-.stat-card h2{
 
-    margin-top:6px;
+.stat-card span {
+    color: var(--text-muted);
 
-    font-size:2rem;
-
-    color:#0f172a;
-
+    font-size: 12px;
+    line-height: 1.25;
 }
+
+
+.stat-card .stat-card-copy {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+
+    flex-wrap: nowrap;
+}
+
+.stat-card .stat-card-copy > span:first-child {
+    min-width: 0;
+
+    overflow-wrap: break-word;
+}
+
+.stat-card .stat-value {
+    flex: 0 0 auto;
+
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.1;
+}
+
 
 /* ==========================================
-   ICONS
+   STAT ICONS
 ========================================== */
 
-.stat-icon{
+.stat-icon {
+    width: 40px;
 
-    width:65px;
+    height: 40px;
 
-    height:65px;
+    border-radius: 10px;
 
-    border-radius:16px;
+    display: flex;
 
-    display:flex;
+    justify-content: center;
 
-    justify-content:center;
+    align-items: center;
 
-    align-items:center;
-
-    flex-shrink:0;
-
+    flex-shrink: 0;
 }
 
-.stat-icon svg{
 
-    color:#fff;
+.stat-icon svg {
+    /* theme-independent: white icon on the fixed brand gradient tiles */
+    color: #ffffff;
 
+    width: 20px;
+    height: 20px;
 }
 
-/* Blue */
 
-.blue{
+/* ==========================================
+   BLUE
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #2563eb,
-        #3b82f6
-    );
-
+.blue {
+    background: #2563eb;
 }
 
-/* Green */
 
-.green{
+/* ==========================================
+   RED
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #16a34a,
-        #22c55e
-    );
-
+.red {
+    background: #dc2626;
 }
 
-/* Orange */
 
-.orange{
+/* ==========================================
+   GREEN
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #ea580c,
-        #fb923c
-    );
-
+.green {
+    background: #16a34a;
 }
 
-/* Purple */
 
-.purple{
+/* ==========================================
+   ORANGE
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #7c3aed,
-        #8b5cf6
-    );
-
+.orange {
+    background: #ea580c;
 }
+
+/* Yellow/amber (Vacant Plantilla Positions card) */
+.amber,
+.yellow {
+    background: var(--amber-color, #EAB308);
+}
+
+
+/* ==========================================
+   PURPLE
+========================================== */
+
+.purple {
+    background: #7c3aed;
+}
+
 
 /* ==========================================
    CHARTS GRID
 ========================================== */
 
-.dashboard-grid{
+.dashboard-grid {
+    display: grid;
 
-    display:grid;
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(0, 1fr)
+        );
 
-    grid-template-columns:repeat(auto-fit, minmax(500px, 1fr));
+    gap: 24px;
 
-    gap:24px;
-
-    margin-bottom:30px;
-
+    margin-bottom: 30px;
 }
 
-@media (max-width: 1200px) {
 
-  .dashboard-grid {
-
-    grid-template-columns: 1fr;
-
-  }
-
+/* Upcoming Birthdays occupies the full dashboard row. */
+.birthday-card {
+    grid-column: 1 / -1;
 }
+
 
 /* ==========================================
-   CARD
+   DASHBOARD CARD
 ========================================== */
 
-.dashboard-card{
+.dashboard-card {
+    background: var(--bg-secondary);
 
-    background:#fff;
+    border-radius: 20px;
 
-    border-radius:20px;
+    padding: 22px;
 
-    padding:22px;
+    border:
+        1px solid
+        var(--border-color);
 
-    border:1px solid #e2e8f0;
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
 
-    box-shadow:0 8px 20px rgba(15,23,42,.06);
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 
-    transition:.3s;
+    min-width: 0;
 
+    color: var(--text-primary);
 }
 
-.dashboard-card:hover{
-
-    transform:translateY(-3px);
-
-    box-shadow:0 14px 30px rgba(15,23,42,.10);
-
-}
 
 /* ==========================================
    CARD HEADER
 ========================================== */
 
-.card-header{
+.card-header {
+    display: flex;
 
-    display:flex;
+    justify-content: space-between;
 
-    justify-content:space-between;
+    align-items: center;
 
-    align-items:center;
+    margin-bottom: 20px;
 
-    margin-bottom:20px;
-
+    gap: 10px;
 }
 
-.card-header h3{
 
-    color:#0f172a;
-
-    font-size:1.1rem;
-
-    font-weight:700;
-
+.card-header h3 {
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
 }
 
-.card-header span{
+.card-header span {
+    color: var(--text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
 
-    color:#64748b;
 
-    font-size:.88rem;
+/* ==========================================
+   PROMOTION PERIOD FILTER
+========================================== */
 
+/* Recent Promotions header: This Year plus a year picker built from the
+   promotion dates. Same typography and rounded pill feel as the list's
+   date badges; the active option takes the app's primary blue. */
+.promotion-period-filter {
+    display: flex;
+
+    align-items: center;
+
+    gap: 4px;
+
+    padding: 3px;
+
+    border-radius: 999px;
+
+    background: var(--bg-tertiary);
+
+    border: 1px solid var(--border-color);
+}
+
+.promotion-period-filter__option {
+    padding: 5px 12px;
+
+    border: none;
+
+    border-radius: 999px;
+
+    background: transparent;
+
+    font-size: 13px;
+
+    font-family: inherit;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.promotion-period-filter__option:hover {
+    color: var(--text-primary);
+}
+
+.promotion-period-filter__option--active,
+.promotion-period-filter__option--active:hover,
+.promotion-period-filter__option--active:focus,
+.promotion-period-filter__option--active:active {
+    background: var(--primary-color);
+
+    color: #ffffff;
+
+    font-weight: 600;
+}
+
+/* The year control reuses the shared FilterDropdown, but its trigger matches
+   the This Year pill: same padding, radius, type and transparent idle fill. */
+.promotion-period-filter .filter-dropdown-trigger {
+    min-width: 0;
+
+    padding: 5px 12px;
+
+    gap: 6px;
+
+    border: none;
+
+    border-radius: 999px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    font-family: inherit;
+
+    white-space: nowrap;
+
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.promotion-period-filter .filter-dropdown-trigger:hover {
+    background: transparent;
+
+    color: var(--text-primary);
+}
+
+.promotion-period-filter .filter-dropdown-trigger.has-value,
+.promotion-period-filter .filter-dropdown-trigger.has-value:hover,
+.promotion-period-filter .filter-dropdown-trigger.has-value:focus,
+.promotion-period-filter .filter-dropdown-trigger.has-value:active {
+    background: var(--primary-color);
+
+    border-color: var(--primary-color);
+
+    color: #ffffff;
+
+    font-weight: 600;
+}
+
+/* .card-header span would otherwise keep the chosen year muted on blue. */
+.promotion-period-filter .filter-dropdown-trigger.has-value span {
+    color: #ffffff;
+}
+
+.promotion-period-filter .filter-dropdown-menu {
+    left: auto;
+
+    right: 0;
+
+    min-width: 120px;
 }
 
 /* ==========================================
    CHART
 ========================================== */
 
-.chart-container{
+.chart-container {
+    position: relative;
 
-    position:relative;
+    width: 100%;
 
-    width:100%;
-
-    height:340px;
-
+    height: 340px;
 }
 
-.chart-container canvas{
 
-    width:100%!important;
+/*
+   DO NOT force canvas width and height.
 
-    height:100%!important;
+   Chart.js needs to control the canvas
+   dimensions to properly display the legend.
+*/
 
+
+/* ==========================================
+   CHART DETAILS (Below charts)
+========================================== */
+
+.chart-details {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
 }
+
+.chart-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.total-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.total-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.chart-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    justify-content: center;
+}
+
+.breakdown-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.breakdown-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: var(--item-color);
+    flex-shrink: 0;
+}
+
+.breakdown-label {
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.breakdown-value {
+    color: var(--text-primary);
+    font-weight: 700;
+    font-size: 12px;
+    background: var(--bg-tertiary);
+    padding: 2px 8px;
+    border-radius: 999px;
+    min-width: 40px;
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    .chart-breakdown {
+        gap: 8px 12px;
+    }
+    .breakdown-value {
+        padding: 1px 6px;
+        min-width: 36px;
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 480px) {
+    .chart-breakdown {
+        gap: 6px 10px;
+    }
+    .breakdown-item {
+        font-size: 11px;
+    }
+    .total-value {
+        font-size: 18px;
+    }
+}
+
 
 /* ==========================================
    INFORMATION PANELS
 ========================================== */
 
-.dashboard-bottom{
+.dashboard-bottom {
+    display: grid;
 
-    display:grid;
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(0, 1fr)
+        );
 
-    grid-template-columns:repeat(auto-fit, minmax(400px, 1fr));
+    gap: 24px;
 
-    gap:24px;
+    margin-bottom: 30px;
 
-    margin-bottom:30px;
-
+    align-items: stretch;
 }
+
+
+/*
+   Both bottom cards
+   have the same height.
+*/
+
+.dashboard-bottom .dashboard-card {
+    height: 420px;
+
+    display: flex;
+
+    flex-direction: column;
+}
+
+
+/* ==========================================
+   GENDER CHART
+========================================== */
+
+.gender-chart-container {
+    height: 300px;
+
+    padding:
+        5px
+        15px
+        15px;
+}
+
 
 /* ==========================================
    LIST GROUP
 ========================================== */
 
-.list-group{
+.list-group {
+    display: flex;
 
-    display:flex;
+    flex-direction: column;
 
-    flex-direction:column;
+    gap: 14px;
 
-    gap:14px;
+    flex: 1;
+    min-height: 0;
+    max-height: 32rem;
+    overflow-y: auto;
 
+    padding-right: 6px;
 }
+
 
 /* ==========================================
    LIST ITEM
 ========================================== */
 
-.list-item{
+.list-item {
+    display: flex;
 
-    display:flex;
+    justify-content: space-between;
 
-    justify-content:space-between;
+    align-items: center;
 
-    align-items:center;
+    gap: 16px;
 
-    padding:16px 18px;
+    padding:
+        16px
+        18px;
 
-    border:1px solid #e2e8f0;
+    border:
+        1px solid
+        var(--border-color);
 
-    border-radius:14px;
+    border-radius: 14px;
 
-    background:#f8fafc;
+    background: var(--bg-tertiary);
 
-    transition:.25s;
+    color: var(--text-primary);
 
+    transition:
+        background 0.25s ease,
+        border-color 0.25s ease;
+
+    flex-shrink: 0;
 }
 
-.list-item:hover{
 
-    background:#eff6ff;
+.list-item > div {
+    flex: 1;
 
-    border-color:#bfdbfe;
-
-    transform:translateX(5px);
-
+    min-width: 0;
 }
 
-.list-item h4{
 
-    font-size:1rem;
+.list-item h4 {
+    font-size: 1rem;
 
-    color:#0f172a;
+    color: var(--text-primary);
 
-    margin-bottom:4px;
+    margin:
+        0
+        0
+        4px;
 
-    font-weight:600;
-
+    font-weight: 600;
 }
 
-.list-item p{
 
-    color:#64748b;
+.list-item p {
+    color: var(--text-muted);
 
-    font-size:.9rem;
+    font-size: 14px;
 
+    margin: 0;
+
+    white-space: nowrap;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
 }
 
-.list-item span{
 
-    background:#dbeafe;
+.list-item span {
+    background: var(--badge-bg);
 
-    color:#2563eb;
+    color: var(--badge-text);
 
-    font-weight:600;
+    font-weight: 600;
 
-    font-size:.85rem;
+    font-size: 14px;
 
-    padding:7px 14px;
+    padding:
+        7px
+        14px;
 
-    border-radius:999px;
+    border-radius: 999px;
 
-    white-space:nowrap;
+    white-space: nowrap;
 
+    align-self: center;
 }
+
+
+/* ==========================================
+   EMPTY LIST
+========================================== */
+
+.empty-list {
+    height: 100%;
+}
+
 
 /* ==========================================
    TABLET
 ========================================== */
 
-@media (max-width:1100px){
+@media (max-width: 1100px) {
 
-    .dashboard-grid{
-
-        grid-template-columns:1fr;
-
+    .dashboard-grid {
+        grid-template-columns: 1fr;
     }
 
-    .dashboard-bottom{
 
-        grid-template-columns:1fr;
-
+    .dashboard-bottom {
+        grid-template-columns: 1fr;
     }
 
 }
+
 
 /* ==========================================
    MOBILE
 ========================================== */
 
-@media (max-width:768px){
+@media (max-width: 768px) {
 
-    .dashboard{
-
-        padding:18px;
-
+    .dashboard {
+        padding: 18px;
     }
 
-    .dashboard-header{
 
-        flex-direction:column;
+    .dashboard-header {
+        flex-direction: column;
 
-        align-items:flex-start;
+        align-items: flex-start;
 
-        gap:10px;
-
+        gap: 10px;
     }
 
-    .dashboard-header h1{
 
-        font-size:1.6rem;
-
+    .dashboard-header h1 {
+        font-size: var(--font-size-page-title);
     }
 
-    .stats-grid{
 
-        grid-template-columns:1fr;
-
+    .dashboard-export-button {
+        align-self: flex-end;
     }
 
-    .stat-card{
 
-        padding:18px;
-
+    .dashboard-header p {
+        font-size: 15px;
     }
 
-    .stat-card h2{
 
-        font-size:1.7rem;
-
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
 
-    .stat-icon{
 
-        width:58px;
-
-        height:58px;
-
+    .stat-card {
+        padding: 12px 13px;
     }
 
-    .dashboard-card{
 
-        padding:18px;
-
+    .stat-card .stat-value {
+        font-size: 1.45rem;
     }
 
-    .chart-container{
 
-        height:280px;
+    .stat-icon {
+        width: 34px;
 
+        height: 34px;
+    }
+
+    .stat-icon svg {
+        width: 18px;
+        height: 18px;
+    }
+
+
+    .dashboard-card {
+        padding: 18px;
+    }
+
+
+    .chart-container {
+        height: 280px;
+    }
+
+
+    .gender-chart-container {
+        height: 280px;
+
+        padding:
+            5px
+            10px
+            15px;
+    }
+
+
+    .dashboard-bottom {
+        grid-template-columns: 1fr;
+    }
+
+
+    .dashboard-bottom .dashboard-card {
+        height: 380px;
     }
 
 }
+
 
 /* ==========================================
    SMALL MOBILE
 ========================================== */
 
-@media (max-width:480px){
+@media (max-width: 480px) {
 
-    .dashboard{
-
-        padding:14px;
-
+    .dashboard {
+        padding: 14px;
     }
 
-    .dashboard-header h1{
 
-        font-size:1.35rem;
-
+    .dashboard-header h1 {
+        font-size: var(--font-size-page-title);
     }
 
-    .dashboard-header p{
 
-        font-size:.9rem;
-
+    .dashboard-header p {
+        font-size: 14px;
     }
 
-    .card-header{
 
-        flex-direction:column;
+    .card-header {
+        flex-direction: column;
 
-        align-items:flex-start;
+        align-items: flex-start;
 
-        gap:6px;
-
+        gap: 6px;
     }
 
-    .chart-container{
-
-        height:240px;
-
+    .promotion-period-filter {
+        gap: 2px;
     }
 
-    .list-item{
+    .promotion-period-filter__option {
+        padding: 4px 10px;
 
-        flex-direction:column;
-
-        align-items:flex-start;
-
-        gap:10px;
-
+        font-size: 12px;
     }
 
-    .list-item span{
 
-        align-self:flex-start;
+    .card-header span {
+        white-space: normal;
+    }
 
+
+    .chart-container {
+        height: 240px;
+    }
+
+
+    .gender-chart-container {
+        height: 250px;
+
+        padding:
+            5px
+            5px
+            15px;
+    }
+
+
+    .dashboard-bottom .dashboard-card {
+        height: 360px;
+    }
+
+
+    .list-item {
+        flex-direction: column;
+
+        align-items: flex-start;
+
+        gap: 10px;
+    }
+
+
+    .list-item span {
+        align-self: flex-start;
     }
 
 }
 
-/* ==========================================
-   SCROLLBAR
-========================================== */
-
-::-webkit-scrollbar{
-
-    width:8px;
-
-}
-
-::-webkit-scrollbar-track{
-
-    background:#edf2f7;
-
-}
-
-::-webkit-scrollbar-thumb{
-
-    background:#cbd5e1;
-
-    border-radius:999px;
-
-}
-
-::-webkit-scrollbar-thumb:hover{
-
-    background:#94a3b8;
-
-}
 
 /* ==========================================
    SMOOTH TRANSITIONS
 ========================================== */
 
-button,
-.dashboard-card,
-.stat-card,
-.list-item{
+button {
+    transition:
+        all
+        0.25s
+        ease;
+}
 
-    transition:all .25s ease;
+.dashboard-header p {
+    margin: 0;
+}
 
+.stat-card {
+    position: relative;
+
+    overflow: hidden;
+}
+
+.stat-card::before {
+    content: "";
+
+    position: absolute;
+
+    top: 0;
+    left: 0;
+
+    width: 100%;
+    height: 4px;
+}
+
+.stat-card:has(.blue)::before {
+    background: #2563eb;
+}
+
+.stat-card:has(.green)::before {
+    background: #16a34a;
+}
+
+.stat-card:has(.red)::before {
+    background: #dc2626;
+}
+
+.stat-card:has(.orange)::before {
+    background: #ea580c;
+}
+
+.stat-card:has(.amber)::before,
+.stat-card:has(.yellow)::before {
+    background: var(--amber-color, #EAB308);
+}
+
+.stat-card:has(.purple)::before {
+    background: #7c3aed;
+}
+
+.stat-icon {
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+}
+
+.dashboard-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+
+    display: grid;
+    place-items: center;
+    padding: 20px;
+
+    background: var(--overlay-bg);
+}
+
+/* Column flex so the body (search + list) takes the leftover height
+   and scrolls inside the dialog instead of a fixed max-height guess. */
+.dashboard-drilldown-dialog {
+    display: flex;
+    flex-direction: column;
+
+    width: min(100%, 560px);
+    max-height: min(80vh, 680px);
+    overflow: hidden;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+}
+
+.dashboard-dialog-header {
+    flex: 0 0 auto;
+
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 22px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.dashboard-dialog-header h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--text-primary);
+}
+
+.dashboard-dialog-header p {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.dashboard-dialog-close {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+
+    color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.dashboard-dialog-close:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.dashboard-directory-back-row {
+    flex: 0 0 auto;
+    padding: 16px 22px 4px;
+}
+
+.dashboard-directory-back {
+    color: var(--primary-color);
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+}
+
+.dashboard-directory-back:hover {
+    text-decoration: underline;
+}
+
+.dashboard-directory-options {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    padding: 20px 22px 22px;
+    box-sizing: border-box;
+}
+
+.dashboard-directory-options button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 1rem;
+    text-align: left;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    cursor: pointer;
+    box-sizing: border-box;
+
+    transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease;
+}
+
+.dashboard-directory-options button:hover {
+    border-color: var(--primary-color);
+    background: var(--primary-light);
+}
+
+.dashboard-directory-options button span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-directory-options strong {
+    flex: 0 0 auto;
+    color: var(--primary-color);
+    font-size: 1.1rem;
+}
+
+/* Search field for the vacancy list — same shape as the page toolbars
+   (rounded field, leading icon, clear button when it has text). */
+.dashboard-vacancy-search {
+    flex: 0 0 auto;
+    padding: 16px 22px 4px;
+}
+
+.dashboard-vacancy-search-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.dashboard-vacancy-search-icon {
+    position: absolute;
+    left: 12px;
+
+    color: var(--text-muted);
+
+    pointer-events: none;
+}
+
+.dashboard-vacancy-search-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 36px;
+    box-sizing: border-box;
+
+    color: var(--text-primary);
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+
+    font-family: var(--font-family-base);
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.dashboard-vacancy-search-input::placeholder {
+    color: var(--text-muted);
+}
+
+.dashboard-vacancy-search-input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.dashboard-vacancy-search-clear {
+    position: absolute;
+    right: 8px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 24px;
+    height: 24px;
+    padding: 0;
+
+    color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.dashboard-vacancy-search-clear:hover {
+    background: var(--bg-hover);
+
+    color: var(--text-primary);
+}
+
+.dashboard-vacancy-list {
+    flex: 1 1 auto;
+    min-height: 0;
+
+    overflow-y: auto;
+    padding: 8px 22px 22px;
+}
+
+.dashboard-vacancy-list ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dashboard-vacancy-list li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.dashboard-vacancy-list li > div {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.dashboard-vacancy-list li strong {
+    color: var(--text-primary);
+}
+
+.dashboard-vacancy-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-vacancy-list li span {
+    color: var(--text-muted);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.dashboard-vacancy-code {
+    text-align: right;
+    justify-self: end;
+    align-self: center;
+}
+
+.dashboard-vacancy-error > button {
+    display: block;
+    margin: 12px auto 0;
+    padding: 8px 14px;
+    color: var(--primary-color);
+    background: transparent;
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.dashboard-vacancy-error > button:hover {
+    color: var(--on-accent);
+    background: var(--primary-color);
+}
+
+@media (max-width: 480px) {
+    .dashboard-dialog-backdrop {
+        padding: 12px;
+    }
+
+    .dashboard-dialog-header,
+    .dashboard-directory-options {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+
+    .dashboard-vacancy-search {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+
+    .dashboard-vacancy-list {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+
+    .dashboard-vacancy-list li {
+        grid-template-columns: auto 1fr;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .dashboard-vacancy-code {
+        grid-column: 1 / -1;
+        text-align: left;
+    }
+}
+
+.list-avatar {
+    width: 40px;
+
+    height: 40px;
+
+    border-radius: 50%;
+
+    display: inline-flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    flex-shrink: 0;
+
+    font: 700 14px var(--font-family-base);
+
+    letter-spacing: 0.5px;
+
+    /* theme-independent: white initials on the fixed brand gradient avatars */
+    color: #ffffff;
+
+    position: relative;
+
+    z-index: 0;
+}
+
+/* Soft halo ring behind the initials avatar */
+.list-avatar::before {
+    content: "";
+
+    position: absolute;
+
+    inset: -5px;
+
+    border-radius: 50%;
+
+    background: inherit;
+
+    opacity: 0.25;
+
+    filter: blur(6px);
+
+    z-index: -1;
+}
+
+/* Thin ring border for definition */
+.list-avatar::after {
+    content: "";
+
+    position: absolute;
+
+    inset: 0;
+
+    border-radius: 50%;
+
+    /* theme-independent: translucent white ring over the gradient avatar */
+    border: 2px solid rgba(255, 255, 255, 0.55);
+
+    box-sizing: border-box;
+
+    pointer-events: none;
+}
+
+.list-avatar-birthday {
+    background: #2563eb;
+}
+
+.list-avatar-promotion {
+    background: #16a34a;
+}
+
+.list-item-date {
+    flex-shrink: 0;
+
+    padding: 5px 12px;
+
+    border-radius: 999px;
+
+    background: var(--bg-tertiary);
+
+    border: 1px solid var(--border-color);
+
+    font-size: 13px;
+
+    color: var(--text-muted);
+
+    white-space: nowrap;
+}
+
+/* ==========================================
+   RETIREMENT MONITORING CARD
+========================================== */
+
+.retirement-card {
+    grid-column: 1 / -1;
+}
+
+.retirement-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+}
+
+.retirement-title h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.retirement-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.retirement-controls {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+}
+
+.retirement-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.retirement-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: var(--font-size-button);
+    font-family: var(--font-family-base);
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.retirement-tab:hover {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+}
+
+.retirement-tab-active {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.retirement-tab-count {
+    font-weight: 700;
+}
+
+.retirement-search {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: var(--font-size-control);
+    font-family: var(--font-family-base);
+    min-width: 400px;
+}
+
+.retirement-sort-wrap {
+    position: relative;
+}
+
+/* Sort dropdown sits on the card's right edge — open its menu leftward
+   so it never overflows the viewport. */
+.retirement-card .filter-dropdown-menu {
+    left: auto;
+    right: 0;
+}
+
+.retirement-card .filter-dropdown-trigger {
+    min-width: 0;
+    padding: 6px 12px;
+}
+
+.retirement-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    max-height: 320px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+}
+
+/* Rows never exceed the card: five bounded columns, each free to shrink. */
+.retirement-card {
+    overflow-x: hidden;
+}
+
+/* Shared five-column template: employee name | age | date of birth |
+   classification | retirement details. Grid columns absorb free space, so
+   long names wrap inside the card instead of pushing columns wide. */
+.retirement-head,
+.retirement-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.retirement-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-tertiary);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--text-muted);
+}
+
+.retirement-head-name,
+.retirement-head-left {
+    text-align: left;
+}
+
+.retirement-head-center {
+    text-align: center;
+}
+
+.retirement-head-right {
+    text-align: right;
+}
+
+.retirement-row {
+    padding: 10px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-secondary);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.retirement-row:hover {
+    border-color: var(--primary-color);
+    box-shadow: 0 2px 8px var(--card-shadow);
+}
+
+.retirement-name {
+    display: block;
+    font-size: 12px;
+    font-weight: var(--font-weight-bold);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.retirement-age {
+    display: block;
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-bold);
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.retirement-dob {
+    display: block;
+    font-size: var(--font-size-body);
+    color: var(--text-muted);
+}
+
+/* The classification sits in the centre of the row, evenly aligned whatever
+   the employee's name width. */
+.retirement-classification {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}
+
+.retirement-details {
+    min-width: 0;
+    text-align: right;
+}
+
+.retirement-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+    color: var(--badge-color, #6b7280);
+    border: 1px solid var(--badge-color, #6b7280);
+    background: transparent;
+    white-space: nowrap;
+}
+
+.retirement-milestone {
+    font-size: var(--font-size-body);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+    .retirement-head,
+    .retirement-row {
+        gap: 8px;
+    }
+
+    .retirement-row {
+        padding: 12px;
+    }
+}
+
+@media (max-width: 640px) {
+    .retirement-toolbar {
+        align-items: stretch;
+    }
+
+    .retirement-controls {
+        width: 100%;
+    }
+
+    .retirement-search {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .retirement-head {
+        display: none;
+    }
+
+    .retirement-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+
+    .retirement-classification {
+        justify-content: flex-start;
+    }
+
+    .retirement-details {
+        text-align: left;
+    }
+}
+
+/* ==========================================
+   COS / JOB ORDER POPULATION CARD
+========================================== */
+
+.cos-jo-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+}
+
+.cos-jo-donut {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.cos-jo-legend {
+    margin-top: 10px;
+}
+
+.cos-jo-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-family: var(--font-family-base);
+}
+
+.cos-jo-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 0 0 auto;
+    min-width: 220px;
+}
+
+.cos-jo-summary-item {
+    padding: 10px 14px;
+    text-align: center;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-secondary);
+}
+
+.cos-jo-summary-label {
+    display: block;
+    font-size: 12px;
+    font-family: var(--font-family-base);
+    color: var(--text-muted);
+}
+
+.cos-jo-summary-value {
+    display: block;
+    margin-top: 2px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+    .cos-jo-body {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cos-jo-summary {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .cos-jo-summary-item {
+        flex: 1 1 140px;
+    }
+}
+
+/* ==========================================
+   TABBED DASHBOARD SHELL
+
+   The header, statistics grid and tab bar stay fixed at the top; the
+   selected tab owns whatever height is left. .layout-content is a
+   definite-height grid cell, so height: 100% resolves to the visible
+   content area — no hardcoded viewport maths and no page scrolling.
+========================================== */
+
+.dashboard--tabbed {
+    display: flex;
+    flex-direction: column;
+
+    height: 100%;
+    min-height: 0;
+    padding: 8px 14px;
+    overflow: hidden;
+}
+
+.dashboard--tabbed .dashboard-header {
+    flex: 0 0 auto;
+    margin-bottom: 8px;
+}
+
+.dashboard--tabbed .dashboard-header h1 {
+    margin: 0;
+    font-size: var(--font-size-page-title);
+    line-height: 1.2;
+}
+
+.dashboard--tabbed .dashboard-export-button {
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.dashboard--tabbed .stats-grid {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+}
+
+
+/* ==========================================
+   TAB BAR
+========================================== */
+
+.dashboard-tabs {
+    flex: 0 0 auto;
+
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    margin-bottom: 10px;
+    padding: 3px;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.dashboard-tabs::-webkit-scrollbar {
+    height: 0;
+}
+
+.dashboard-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+
+    padding: 6px 13px;
+
+    color: var(--text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+
+    font-family: var(--font-family-base);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.18s ease,
+        color 0.18s ease;
+}
+
+.dashboard-tab:hover:not(.dashboard-tab--active) {
+    color: var(--text-primary);
+    background: var(--hover-bg);
+}
+
+.dashboard-tab:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.dashboard-tab--active,
+.dashboard-tab--active:hover {
+    color: #ffffff;
+    background: var(--primary-color);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+
+/* ==========================================
+   TAB BODY
+========================================== */
+
+.dashboard-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+
+    display: flex;
+}
+
+.dashboard-tabpanel {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.dashboard-grid--tab {
+    width: 100%;
+    margin-bottom: 0;
+}
+
+
+/* ==========================================
+   ORGANIZATIONAL OVERVIEW TAB
+
+   The unit module fills the tab: its sidebar list and plantilla table
+   scroll inside the card instead of stretching the dashboard page.
+========================================== */
+
+.dashboard-tabpanel--fit {
+    overflow: hidden;
+}
+
+/* Cards fill the tab's height instead of sizing to their own content, so
+   the leftover space goes to the chart or list inside them. */
+.dashboard-tabpanel--fit > .dashboard-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 16px;
+    align-items: stretch;
+
+    /* One bounded row: both cards take the tab's height and shrink below
+       their content instead of pushing past the viewport. */
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.dashboard-tabpanel--fit > .dashboard-grid > .dashboard-card,
+.dashboard-tabpanel--fit > .dashboard-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+
+    min-height: 0;
+    overflow: hidden;
+    padding: 16px;
+}
+
+.dashboard-tabpanel--fit .card-header {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+}
+
+.dashboard-tabpanel--fit .chart-container {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 140px;
+}
+
+.dashboard-tabpanel--fit .chart-details {
+    flex: 0 0 auto;
+    margin-top: 10px;
+    padding-top: 10px;
+}
+
+.dashboard-tabpanel--fit .list-group {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+}
+
+/* Empty results centre in the leftover height instead of hugging the top. */
+.dashboard-tabpanel--fit .list-group > .empty-state,
+.dashboard-tabpanel--fit > .dashboard-card > .empty-state {
+    margin: auto;
+}
+
+.dashboard-tabpanel--fit .ou-module {
+    flex: 1 1 auto;
+    min-height: 0;
+
+    display: flex;
+    margin-bottom: 0;
+}
+
+.dashboard-tabpanel--fit .ou-module-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+
+    /* A single bounded row so both columns take the card's height instead
+       of growing to fit the plantilla table. */
+    grid-template-rows: minmax(0, 1fr);
+}
+
+/* Organizational Overview: one scrollbar on the right-hand column covers
+   the unit header, statistics, analysis, and every plantilla row. The
+   sidebar beside it keeps its own independent scroll area. */
+.dashboard-tabpanel--fit .ou-main {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.dashboard-tabpanel--fit .ou-table-panel {
+    flex: 0 0 auto;
+}
+
+/* The table grows to its full record count; the column scrolls it into
+   view instead of the table scrolling on its own. Horizontal overflow
+   stays available for narrower widths (the table has a 660px minimum). */
+.dashboard-tabpanel--fit .ou-table-scroll {
+    max-height: none;
+}
+
+.dashboard-tabpanel--fit .ou-unit-list {
+    max-height: none;
+}
+
+/* Compact spacing so the module keeps a usable table inside the tab. */
+.dashboard-tabpanel--fit .ou-header {
+    padding: 10px 16px;
+}
+
+.dashboard-tabpanel--fit .ou-stats {
+    gap: 8px;
+    padding: 10px 16px 0;
+}
+
+.dashboard-tabpanel--fit .ou-stat {
+    padding: 8px 10px;
+}
+
+.dashboard-tabpanel--fit .ou-analysis {
+    gap: 10px;
+    padding: 10px 16px 0;
+}
+
+.dashboard-tabpanel--fit .ou-breakdown th {
+    padding: 5px 8px;
+}
+
+.dashboard-tabpanel--fit .ou-breakdown td {
+    padding: 4px 8px;
+}
+
+.dashboard-tabpanel--fit .ou-donut-wrap {
+    max-width: 130px;
+}
+
+.dashboard-tabpanel--fit .ou-table-toolbar {
+    padding: 8px 16px;
+}
+
+
+/* ---------- Employee Analytics ---------- */
+
+/* The merged Employee Overview + Population Analytics tab: two rows of
+   analytics cards (official status + promotions, then plantilla + COS/JO
+   population). The tab itself scrolls while the header, statistics and tab
+   bar stay fixed above it. */
+.dashboard-tabpanel--analytics > .dashboard-grid {
+    /* Cards keep their own content height; the tab, not the row, scrolls. */
+    flex: 0 0 auto;
+    gap: 16px;
+    align-items: stretch;
+}
+
+/* Both cards in a row share its height; the shorter one puts the extra
+   space in the middle instead of leaving a blank strip at the bottom. */
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card > .chart-details {
+    margin-top: auto;
+}
+
+.dashboard-tabpanel--analytics .cos-jo-body {
+    flex: 1 1 auto;
+}
+
+/* Employee Analytics: consistent card sizing and typography. */
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card {
+    height: 400px;
+    padding: 18px 20px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .card-header {
+    margin-bottom: 12px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .card-header h3 {
+    font-size: 16px;
+    font-weight: var(--font-weight-bold);
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .card-header span {
+    font-size: 12px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card--analytics-compact .chart-container,
+.dashboard-tabpanel--analytics .dashboard-card--analytics-compact .gender-chart-container {
+    height: 220px;
+    min-height: 220px;
+    padding: 4px 8px 8px;
+}
+
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card > .chart-details {
+    margin-top: 10px;
+    padding-top: 10px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .chart-total {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .total-label {
+    font-size: 12px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .total-value {
+    font-size: 18px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .breakdown-label,
+.dashboard-tabpanel--analytics .dashboard-card .breakdown-value {
+    font-size: 11px;
+}
+
+/* Recent Promotions: compact 3-column layout, OU typography. */
+.dashboard-tabpanel--analytics #recent-promotions .card-header h3 {
+    font-size: 16px;
+    font-weight: var(--font-weight-bold);
+    color: var(--text-primary);
+}
+
+.dashboard-tabpanel--analytics .rp-table-wrap {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.dashboard-tabpanel--analytics .rp-table-header,
+.dashboard-tabpanel--analytics .rp-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.45fr) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+}
+
+.dashboard-tabpanel--analytics .rp-table-header {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-family: var(--font-family-base);
+    font-size: 10px;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.dashboard-tabpanel--analytics .rp-table-body {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.dashboard-tabpanel--analytics .rp-row {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.dashboard-tabpanel--analytics .rp-row:last-child {
+    border-bottom: 0;
+}
+
+.dashboard-tabpanel--analytics .rp-col {
+    min-width: 0;
+}
+
+.dashboard-tabpanel--analytics .rp-name {
+    color: var(--text-primary);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.dashboard-tabpanel--analytics .rp-col--position,
+.dashboard-tabpanel--analytics .rp-col--date {
+    color: var(--text-secondary);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+.dashboard-tabpanel--analytics .rp-col--position {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.dashboard-tabpanel--analytics .rp-col--date {
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .dashboard-tabpanel--analytics .rp-table-header,
+    .dashboard-tabpanel--analytics .rp-row {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
+        column-gap: 8px;
+    }
+
+    .dashboard-tabpanel--analytics .rp-table-header,
+    .dashboard-tabpanel--analytics .rp-row {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+}
+
+
+/* ---------- Birthdays ---------- */
+
+.dashboard-tabpanel--fit .birthday-card {
+    /* Fallback for very short windows: scroll the card, never clip it. */
+    overflow-y: auto;
+}
+
+.dashboard-tabpanel--fit .birthday-calendar {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--fit .bday-main {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--fit .bday-side {
+    max-height: none;
+}
+
+/* Day cells follow the window height so the whole month stays visible. */
+.dashboard-tabpanel--fit .bday-cell {
+    max-height: 7vh;
+}
+
+@media (min-width: 1280px) {
+    .dashboard-tabpanel--fit .bday-days {
+        flex: 1 1 auto;
+        min-height: 0;
+        grid-auto-rows: minmax(0, 1fr);
+    }
+
+    .dashboard-tabpanel--fit .bday-cell {
+        height: 100%;
+        min-height: 0;
+        max-height: none;
+    }
+}
+
+
+/* ---------- Population analytics ---------- */
+
+.dashboard-tabpanel--fit .cos-jo-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+}
+
+.dashboard-tabpanel--fit .cos-jo-donut {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--fit .cos-jo-donut .gender-chart-container {
+    flex: 1 1 auto;
+    min-height: 120px;
+    padding: 0 8px 4px;
+}
+
+.dashboard-tabpanel--fit .cos-jo-legend {
+    flex: 0 0 auto;
+    margin-top: 6px;
+}
+
+.dashboard-tabpanel--fit .cos-jo-summary {
+    align-self: center;
+}
+
+
+/* ---------- Retirement monitoring ---------- */
+
+.dashboard-tabpanel--fit .retirement-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+}
+
+.dashboard-tabpanel--fit .retirement-card > .empty-state {
+    margin: auto;
+}
+
+
+/* ==========================================
+   TABLET / MOBILE
+
+   Below the two-column breakpoint the module, calendar and charts stack,
+   so the page itself scrolls again (the tab bar stays horizontally
+   scrollable instead of wrapping).
+========================================== */
+
+/* Below 1280px the cards get too narrow to hold their legends beside a
+   viewport-tall chart, so the tab body scrolls its own content (the
+   header, statistics and tabs stay put). Nothing is clipped. */
+@media (max-width: 1279px) {
+    .dashboard-tabpanel--fit {
+        overflow-y: auto;
+    }
+
+    .dashboard-tabpanel--fit > .dashboard-grid {
+        flex: 0 0 auto;
+        grid-template-rows: none;
+    }
+
+    .dashboard-tabpanel--fit > .dashboard-grid > .dashboard-card,
+    .dashboard-tabpanel--fit > .dashboard-card {
+        flex: 0 0 auto;
+        overflow: visible;
+        padding: 18px;
+    }
+
+    .dashboard-tabpanel--fit .chart-container {
+        flex: 0 0 auto;
+        height: 300px;
+        min-height: 0;
+    }
+
+    .dashboard-tabpanel--fit .cos-jo-donut .gender-chart-container {
+        height: 280px;
+    }
+
+    .dashboard-tabpanel--fit .list-group {
+        max-height: 32rem;
+    }
+
+    .dashboard-tabpanel--fit .retirement-list {
+        max-height: 320px;
+    }
+
+    .dashboard-tabpanel--fit .bday-cell {
+        max-height: none;
+    }
+}
+
+@media (max-width: 900px) {
+    .dashboard--tabbed {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+    }
+
+    .dashboard-tabpanel,
+    .dashboard-tabpanel--fit {
+        overflow: visible;
+    }
+
+    .dashboard-tabpanel--fit .ou-module {
+        display: block;
+    }
+
+    .dashboard-tabpanel--fit .ou-main {
+        overflow: visible;
+    }
+
+    .dashboard-tabpanel--fit .ou-table-panel {
+        display: block;
+    }
+
+    .dashboard-tabpanel--fit .ou-table-scroll {
+        max-height: 320px;
+    }
+
+    .dashboard-tabpanel--fit .ou-unit-list {
+        max-height: 230px;
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard--tabbed .stats-grid {
+        margin-bottom: 14px;
+    }
+
+    .dashboard-tabs {
+        margin-bottom: 14px;
+    }
+
+    .dashboard-tab {
+        padding: 6px 12px;
+        font-size: 12.5px;
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-tab {
+        gap: 5px;
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Statistics fold into fewer columns before the cards get too narrow. */
+@media (max-width: 1279px) {
+    .stats-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1023px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Shorter desktop windows (e.g. a 768px-tall display with browser chrome):
+   trim the module chrome a little more before any list has to scroll. */
+@media (min-width: 901px) and (max-height: 780px) {
+    .dashboard-tabpanel--fit .bday-cell {
+        min-height: 34px;
+        max-height: 6vh;
+    }
+
+    .dashboard-tabpanel--fit .bday-day-number {
+        font-size: 20px;
+    }
+
+    .dashboard-tabpanel--fit .ou-header {
+        padding: 8px 16px;
+    }
+
+    .dashboard-tabpanel--fit .ou-stats {
+        padding-top: 8px;
+    }
+
+    .dashboard-tabpanel--fit .ou-stat {
+        padding: 6px 9px;
+    }
+
+    .dashboard-tabpanel--fit .ou-analysis {
+        padding-top: 8px;
+    }
+
+    .dashboard-tabpanel--fit .ou-table-toolbar {
+        padding: 6px 16px;
+    }
+}
+
+@media (min-width: 1280px) and (max-height: 780px) {
+    .dashboard-tabpanel--fit .bday-cell {
+        min-height: 0;
+        max-height: none;
+    }
+}
+
+
+/* Stat card loading placeholder */
+.stat-value--loading {
+  display: inline-block;
+  width: 56px;
+  height: 1.2em;
+  border-radius: 6px;
+  vertical-align: middle;
+  background: linear-gradient(100deg, #edf2f7 30%, #f8fafc 50%, #edf2f7 70%);
+  background-size: 200% 100%;
+  animation: dashboard-stat-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes dashboard-stat-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

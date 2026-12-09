@@ -1,57 +1,489 @@
-.backup-grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(480px,1fr));
-    gap:25px;
-    margin-top:25px;
+/* ==========================================
+   BACKUP & RESTORE (settings → backup-recovery)
+
+   Renders inside the SettingsPage shell
+   (.page-shell.settings-page → .settings-content), as one
+   .settings-content-card like the other settings subpages.
+   Everything below uses the global theme tokens.
+========================================== */
+
+/* ── Page header ───────────────────────────
+   Title/description left, primary action right.
+   The CTA reuses .settings-save-btn (Settings.css). */
+
+.backup-page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
 }
 
-.backup-card{
-    background:#fff;
-    border-radius:14px;
-    border:1px solid #ddd;
-    overflow:hidden;
-    box-shadow:0 2px 8px rgba(0,0,0,.04);
+.backup-page-header .settings-content-title {
+    margin-bottom: 2px;
 }
 
-.backup-header{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    padding:18px;
-    border-bottom:1px solid #ececec;
+.backup-page-header .settings-content-description {
+    font-size: 13px;
 }
 
-.backup-header button{
-    border:none;
-    background:none;
-    cursor:pointer;
+.backup-create-btn {
+    flex-shrink: 0;
 }
 
-.backup-card table{
-    width:100%;
-    border-collapse:collapse;
+.backup-create-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
 }
 
-.backup-card th{
-    text-align:left;
-    padding:14px;
-    background:#f8f8f8;
-    font-weight:600;
+/* ── Backup overview ───────────────────────
+   One cohesive strip instead of floating pills.
+   Quiet tertiary background; values carry the weight. */
+
+.backup-overview {
+    display: flex;
+    align-items: stretch;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-secondary);
+
+    margin-bottom: 16px;
+
+    overflow: hidden;
 }
 
-.backup-card td{
-    padding:14px;
-    border-top:1px solid #eee;
+.backup-overview-item {
+    flex: 1;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    padding: 12px 18px;
 }
 
-.backup-card tbody button{
-    border:none;
-    background:none;
-    cursor:pointer;
+/* Dividers between items; the first has none. */
+.backup-overview-item + .backup-overview-item {
+    border-left: 1px solid var(--border-light);
 }
 
-.empty{
-    text-align:center;
-    color:#777;
-    padding:30px;
+.backup-overview-label {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.backup-overview-value {
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: var(--font-weight-bold, 700);
+    line-height: 1.25;
+}
+
+/* ── Sections ──────────────────────────────
+   Backup management is the primary section (full bordered
+   panel). Restore logs are the secondary section (lighter
+   treatment, no heavy border). Both sit in one column. */
+
+.backup-section {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-secondary);
+
+    overflow: hidden;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease;
+}
+
+.backup-section + .backup-section {
+    margin-top: 16px;
+}
+
+.backup-section-secondary {
+    border-color: var(--border-light);
+    background: transparent;
+}
+
+.backup-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 14px 18px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.backup-section-secondary .backup-section-header {
+    border-bottom-color: var(--border-light);
+    padding-bottom: 12px;
+}
+
+.backup-section-heading h3 {
+    margin: 0 0 2px 0;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: var(--font-weight-semibold, 600);
+    line-height: 1.3;
+}
+
+.backup-section-heading p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+/* Secondary section header gets slightly smaller type. */
+.backup-section-secondary .backup-section-heading h3 {
+    font-size: 14px;
+}
+
+/* ── Refresh icon button ─────────────────── */
+
+.backup-icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    flex-shrink: 0;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.backup-icon-btn:hover {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.spin {
+    animation: backupSpin 0.8s linear infinite;
+}
+
+@keyframes backupSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+
+/* ── Tables ──────────────────────────────── */
+
+.backup-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.backup-table {
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+
+.backup-table input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid #94a3b8;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+}
+
+.backup-table input[type="checkbox"]::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    transform: scale(0);
+    transition: 0.15s transform ease-in-out;
+    box-shadow: inset 1em 1em #2563eb;
+}
+
+.backup-table input[type="checkbox"]:checked::before {
+    transform: scale(1);
+}
+
+.backup-table input[type="checkbox"]:checked {
+    border-color: #2563eb;
+}
+
+.backup-table input[type="checkbox"]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.backup-context-menu {
+    min-width: 170px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+}
+
+.backup-context-menu button {
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 11px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #0f172a;
+    cursor: pointer;
+    width: 100%;
+}
+
+.backup-context-menu button:hover {
+    background: #f1f5f9;
+}
+
+.backup-context-menu button.danger {
+    color: #dc2626;
+}
+
+.backup-context-menu button.danger:hover {
+    background: #fef2f2;
+}
+
+.backup-table th {
+    padding: 10px 16px;
+
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.backup-table td {
+    padding: 11px 16px;
+
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+
+    border-top: 1px solid var(--border-light);
+}
+
+.backup-section-secondary .backup-table td {
+    font-size: 12.5px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+}
+
+.backup-table tbody tr:first-child td {
+    border-top: none;
+}
+
+.backup-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.backup-table tbody tr:hover {
+    background: var(--hover-bg);
+}
+
+.backup-id-cell {
+    font-weight: 700;
+    color: var(--text-primary) !important;
+}
+
+/* Numeric column and the trailing action column align right. */
+.backup-col-num {
+    text-align: right !important;
+}
+
+.backup-col-actions {
+    text-align: right;
+    width: 84px;
+}
+
+/* ── Status pills ────────────────────────── */
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 3px 10px;
+
+    border-radius: 999px;
+
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.status-pill.status-success {
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+/* ── Row actions ─────────────────────────── */
+
+.backup-actions {
+    display: inline-flex;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.backup-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+
+    /* Resting visibility keeps actions discoverable on touch and
+       keyboard; hover raises them to full strength. */
+    opacity: 0.7;
+
+    transition:
+        opacity 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.backup-table tbody tr:hover .backup-action-btn,
+.backup-action-btn:hover,
+.backup-action-btn:focus-visible {
+    opacity: 1;
+}
+
+.backup-action-btn.restore {
+    color: var(--primary-color);
+}
+
+.backup-action-btn.restore:hover {
+    background: var(--primary-light);
+    color: var(--primary-hover);
+}
+
+.backup-action-btn.delete {
+    color: var(--danger-color);
+}
+
+.backup-action-btn.delete:hover {
+    background: var(--danger-bg);
+    color: var(--danger-hover);
+}
+
+/* ── Empty states ────────────────────────── */
+
+/* The <td> must stay display:table-cell, so the centered empty
+   state lives on the child component (EmptyState). */
+.backup-empty {
+    padding: 0 !important;
+    white-space: normal !important;
+}
+
+/* Compact, balanced empty block for the secondary section —
+   no oversized container. */
+.backup-restore-empty {
+    padding: 18px 18px 22px;
+}
+
+.backup-restore-empty .empty-state {
+    padding: 6px 0;
+}
+
+/* ── Responsive ──────────────────────────── */
+
+@media (max-width: 700px) {
+
+    .backup-page-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .backup-create-btn {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .backup-overview {
+        flex-direction: column;
+    }
+
+    .backup-overview-item {
+        padding: 10px 16px;
+    }
+
+    .backup-overview-item + .backup-overview-item {
+        border-left: none;
+        border-top: 1px solid var(--border-light);
+    }
+
+    .backup-section-header {
+        padding: 12px 14px;
+    }
+
+    .backup-table th,
+    .backup-table td {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+}
+
+/* Backup location tabs */
+.backup-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.backup-tab {
+  padding: 8px 14px;
+  border: 1px solid var(--border-color, #d1d5db);
+  background: var(--card-bg, #fff);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.backup-tab.active {
+  background: var(--primary-color, #2563eb);
+  color: #fff;
+  border-color: var(--primary-color, #2563eb);
 }

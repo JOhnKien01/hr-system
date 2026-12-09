@@ -1,0 +1,28 @@
+/* ==========================================
+   PAGE LOADER
+
+   White, rounded container that holds the shared
+   LoadStateMessage spinner + message, matching the
+   Contract of Service page's loading container
+   exactly: the load-state's own padding sets the
+   height, so the card stays compact while records
+   are loading instead of stretching down the page.
+
+   It deliberately carries no min-height: a tall
+   placeholder here reads as an empty page, not as
+   a loading card.
+   ========================================== */
+
+.page-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  width: 100%;
+
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}

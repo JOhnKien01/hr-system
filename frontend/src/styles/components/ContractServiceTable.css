@@ -1,0 +1,1302 @@
+/* =========================================================
+   CONTRACT SERVICE TABLE
+========================================================= */
+
+.contract-service-table-wrapper {
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    /* Fill the available page height so the page itself never scrolls;
+       only this wrapper scrolls internally (sticky header stays put). */
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 12px;
+
+    box-shadow: 0 2px 8px var(--card-shadow);
+
+    -webkit-overflow-scrolling: touch;
+
+    font-family: var(--font-family-base);
+    transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+
+/* Loading state stays content-sized inside the table area, like the
+   Plantilla Employee page's loading card. */
+.contract-service-table-wrapper.contract-service-table-loading {
+    flex: 0 0 auto;
+}
+
+
+/* =========================================================
+   TABLE SCROLL
+========================================================= */
+
+.contract-service-table-scroll {
+    width: 100%;
+
+    overflow-x: hidden;
+
+    overflow-y: hidden;
+}
+
+
+/* =========================================================
+   TABLE
+========================================================= */
+
+.contract-service-table {
+    width: 100%;
+
+    min-width: 0;
+
+    border-collapse: collapse;
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+
+    table-layout: fixed;
+}
+
+
+/* =========================================================
+   TABLE HEADER
+========================================================= */
+
+.contract-service-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+
+    background: var(--bg-tertiary);
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+
+.contract-service-table th {
+    padding: 12px 16px;
+
+    background: var(--bg-tertiary);
+
+    color: var(--text-primary);
+
+    font-size: var(--font-size-table);
+
+    font-weight: var(--font-weight-bold);
+
+    text-align: left;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.3px;
+
+    white-space: normal;
+
+    overflow-wrap: break-word;
+}
+
+
+/* =========================================================
+   TABLE BODY
+========================================================= */
+
+.contract-service-table td {
+    padding: 14px 16px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    font-size: var(--font-size-table);
+
+    border-bottom: 1px solid var(--border-color);
+
+    white-space: normal;
+
+    word-break: normal;
+
+    overflow-wrap: normal;
+
+    hyphens: none;
+
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+
+.contract-service-table tbody tr {
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+
+.contract-service-table tbody tr:hover {
+    background: var(--bg-primary);
+}
+
+
+.contract-service-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+
+/* =========================================================
+   NAME
+========================================================= */
+
+/* The name reads exactly like the Plantilla Employees table's
+   `.employee-name-link`: table-size type, heavy uppercase weight, blue
+   and underlined. `display: block` + `width: 100%` is what lets a long
+   name wrap onto a second line inside the fixed-width column instead of
+   running past the cell edge. */
+
+.contract-service-name-button {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-table);
+    font-weight: 750;
+    line-height: var(--line-height-body);
+    text-align: left;
+    text-transform: uppercase;
+    text-decoration: none;
+    text-underline-offset: 2px;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+    cursor: pointer;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+
+.contract-service-name-button:hover,
+.contract-service-name-button:focus-visible {
+    color: var(--primary-color);
+    text-decoration: underline;
+}
+
+.contract-service-name-button:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+
+/* =========================================================
+   STATUS
+========================================================= */
+
+.employee-badge {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 5px 12px;
+
+    border-radius: 999px;
+
+    font-size: var(--font-size-small);
+
+    font-weight: var(--font-weight-bold);
+
+    line-height: 1.2;
+
+    white-space: nowrap;
+}
+
+/* Sex pills mirror the Plantilla Employees table (same classes, same tokens). */
+
+.employee-badge-male {
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+}
+
+.employee-badge-female {
+    /* theme-independent: pink gender coding has no token */
+    background: #fdeaf3;
+
+    /* theme-independent: pink gender coding has no token */
+    color: #be185d;
+}
+
+.contract-service-status {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 5px 12px;
+
+    border-radius: 999px;
+
+    font-size: var(--font-size-small);
+
+    font-weight: var(--font-weight-bold);
+
+    line-height: 1.2;
+
+    white-space: nowrap;
+}
+
+
+/* ACTIVE */
+
+.contract-service-status.active {
+    background: var(--success-bg);
+
+    color: var(--success-color);
+}
+
+
+/* EXPIRED */
+
+.contract-service-status.expired {
+    background: var(--danger-bg);
+
+    color: var(--danger-color);
+}
+
+
+/* =========================================================
+   ACTIONS
+========================================================= */
+
+.contract-service-table-actions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 6px;
+}
+
+
+/* =========================================================
+   VIEW
+========================================================= */
+
+.contract-service-view-button,
+.contract-service-archive-button,
+.contract-service-delete-button {
+    width: 34px;
+
+    height: 34px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+
+    cursor: pointer;
+
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease;
+}
+
+
+.contract-service-view-button {
+    color: var(--primary-color);
+}
+
+.contract-service-archive-button {
+    color: var(--primary-color);
+}
+
+.contract-service-archive-button:hover {
+    background: var(--primary-light);
+    border-color: var(--border-color);
+}
+
+
+.contract-service-view-button:hover {
+    background: var(--primary-light);
+
+    border-color: var(--border-color);
+}
+
+
+/* =========================================================
+   DELETE
+========================================================= */
+
+.contract-service-delete-button {
+    color: var(--danger-color);
+}
+
+
+.contract-service-delete-button:hover {
+    background: var(--danger-bg);
+
+    border-color: var(--danger-color);
+}
+
+/* ACTION COLUMN sizing */
+.contract-service-action-header {
+    width: 70px;
+    text-align: center !important;
+}
+
+.contract-service-action-cell {
+    width: 70px;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    text-align: center;
+}
+
+
+/* =========================================================
+   EMPTY
+========================================================= */
+
+.contract-service-table-empty {
+    min-height: 180px;
+}
+
+
+/* =========================================================
+   LOADING
+========================================================= */
+
+.contract-service-table-loading {
+    min-height: 180px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 30px;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+}
+
+/* =========================================================
+   CLICKABLE ROW
+========================================================= */
+
+.contract-service-clickable-row {
+    cursor: pointer;
+
+    transition:
+        background 0.18s ease;
+}
+
+
+/* Whole row highlights */
+
+.contract-service-clickable-row:hover {
+    background: var(--bg-primary) !important;
+}
+
+
+/* Remove special styling from name */
+
+.contract-service-table td {
+    color: var(--text-primary);
+}
+
+
+/* Keep action area normal */
+
+.contract-service-table-actions {
+    cursor: default;
+}
+
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 700px) {
+
+    .contract-service-table {
+        min-width: 950px;
+    }
+
+    .contract-service-table th,
+    .contract-service-table td {
+        padding: 0 12px;
+    }
+
+}
+
+.contract-service-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.contract-service-table th,
+.contract-service-table td {
+    box-sizing: border-box;
+}
+
+/* Column 1 — Full Name */
+.contract-service-table th:nth-child(1),
+.contract-service-table td:nth-child(1) {
+    width: 19.4%;
+}
+
+/* Column 2 — Sex */
+.contract-service-table th:nth-child(2),
+.contract-service-table td:nth-child(2) {
+    width: 19.4%;
+}
+
+/* Column 3 — Position Title */
+.contract-service-table th:nth-child(3),
+.contract-service-table td:nth-child(3) {
+    width: 19.4%;
+}
+
+/* Column 4 — Date Hired */
+.contract-service-table th:nth-child(4),
+.contract-service-table td:nth-child(4) {
+    width: 19.4%;
+}
+
+/* Column 5 — Employment Status */
+.contract-service-table th:nth-child(5),
+.contract-service-table td:nth-child(5) {
+    width: 19.4%;
+}
+
+/* Last column — action buttons */
+.contract-service-table th:last-child,
+.contract-service-table td:last-child {
+    width: 3%;
+}
+
+.contract-service-table-actions {
+    justify-content: flex-end;
+
+    gap: 8px;
+}
+
+/* =========================================================
+   ARCHIVE VARIANT
+
+   The Archive page reuses ContractServiceTable with
+   variant="archive": Sex/Civil Status/Employment Status
+   collapse into one Contract Type column, and a Date
+   Archived column is added before the action cell.
+
+   COLUMN WIDTHS — one rule per column, in display
+   order. table-layout: fixed honors them exactly;
+   keep the total roughly 100%.
+========================================================= */
+
+.contract-service-table-archive {
+    /* Protect the Restore button column on narrow screens */
+    min-width: 900px;
+}
+
+/* Column 1 — Full Name */
+.contract-service-table-archive th:nth-child(1),
+.contract-service-table-archive td:nth-child(1) {
+    width: 20%;
+}
+
+/* Column 2 — Contract Type */
+.contract-service-table-archive th:nth-child(2),
+.contract-service-table-archive td:nth-child(2) {
+    width: 17%;
+}
+
+/* Column 3 — Date Hired */
+.contract-service-table-archive th:nth-child(3),
+.contract-service-table-archive td:nth-child(3) {
+    width: 17%;
+}
+
+/* Column 4 — Date of Separation */
+.contract-service-table-archive th:nth-child(4),
+.contract-service-table-archive td:nth-child(4) {
+    width: 17%;
+}
+
+/* Column 5 — Date Archived */
+.contract-service-table-archive th:nth-child(5),
+.contract-service-table-archive td:nth-child(5) {
+    width: 17%;
+}
+
+/* Column 6 — Restore button.
+   Needs real width: the labeled button is ~100px and
+   table-layout: fixed will not grow the cell for it. */
+.contract-service-table-archive th:last-child,
+.contract-service-table-archive td:last-child {
+    width: 12%;
+    min-width: 120px;
+
+    white-space: nowrap;
+}
+
+.contract-service-table-archive .contract-service-table-actions {
+    justify-content: flex-end;
+}
+
+.contract-service-table-archive .archive-column-header {
+    white-space: nowrap;
+}
+
+.contract-service-archive-row {
+    cursor: default;
+}
+
+/* =========================================================
+   TRASH VARIANT
+
+   Trash Bin reuses ContractServiceTable with
+   variant="trash": Sex/Civil Status/Employment Status
+   collapse into one Contract Type column (same layout as
+   the archive table), and the action cell keeps room for
+   Restore + Delete forever.
+
+   COLUMN WIDTHS — one rule per column, in display
+   order. table-layout: fixed honors them exactly;
+   total is 100%.
+========================================================= */
+
+.contract-service-table-trash {
+    /* Protect the Restore/Delete buttons on narrow screens */
+    min-width: 900px;
+}
+
+/* Column 1 — Full Name */
+.contract-service-table-trash th:nth-child(1),
+.contract-service-table-trash td:nth-child(1) {
+    width: 20%;
+}
+
+/* Column 2 — Contract Type */
+.contract-service-table-trash th:nth-child(2),
+.contract-service-table-trash td:nth-child(2) {
+    width: 17%;
+}
+
+/* Column 3 — Date Hired */
+.contract-service-table-trash th:nth-child(3),
+.contract-service-table-trash td:nth-child(3) {
+    width: 17%;
+}
+
+/* Column 4 — Date of Separation */
+.contract-service-table-trash th:nth-child(4),
+.contract-service-table-trash td:nth-child(4) {
+    width: 17%;
+}
+
+/* Column 5 — Date Trashed */
+.contract-service-table-trash th:nth-child(5),
+.contract-service-table-trash td:nth-child(5) {
+    width: 17%;
+}
+
+/* Column 6 — Restore + Delete forever buttons */
+.contract-service-table-trash th:last-child,
+.contract-service-table-trash td:last-child {
+    width: 12%;
+    min-width: 150px;
+
+    white-space: nowrap;
+}
+
+/* =========================================================
+   CONTRACT TYPE PILL
+   Job Order / Contract of Service shown in the archive and
+   trash tables, styled like the Active/Expired status
+   pills (same base class, own colors).
+========================================================= */
+
+.contract-service-status.contract-type-job-order {
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+}
+
+.contract-service-status.contract-type-contract-of-service {
+    /* theme-independent: purple contract-type accent; no matching token */
+    background: var(--warning-bg);
+
+    color: var(--warning-color);
+}
+
+
+/* Checkbox column — narrow, centered, no text transform. */
+
+.contract-service-checkbox-col {
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+
+    padding: 12px 8px;
+
+    text-align: center;
+
+    text-transform: none;
+}
+
+.contract-service-checkbox-col input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+
+    accent-color: var(--primary-color);
+
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   SELECTION COLUMN (mirrors Employees page)
+========================================================= */
+
+/* Column width for select column */
+.col-select {
+    width: 60px;
+}
+
+.col-name {
+    width: 20%;
+}
+
+.col-sex,
+.col-position {
+    width: 10%;
+}
+
+.col-type {
+    width: 14%;
+}
+
+.col-date,
+.col-sep {
+    width: 12%;
+}
+
+.col-status {
+    width: 14%;
+}
+
+.col-archived {
+    width: 14%;
+}
+
+.col-action {
+    width: 60px;
+}
+
+/* Header / cell for select column */
+.employee-select-header,
+.employee-select-cell {
+    width: 60px;
+    padding-left: 12px !important;
+    padding-right: 4px !important;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* Custom checkbox (matches Employees page) */
+.employee-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 2px solid var(--border-color);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    vertical-align: middle;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+
+.employee-checkbox-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.checkbox-check-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.employee-checkbox:checked {
+    background: var(--primary-color, #185fa5);
+    border-color: var(--primary-color, #185fa5);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.employee-checkbox:checked .checkbox-check-icon {
+    animation: employee-checkbox-pop 0.2s ease;
+}
+
+.employee-checkbox:hover:not(:disabled):not(:checked) {
+    border-color: var(--primary-color, #185fa5);
+}
+
+.employee-checkbox:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.employee-checkbox:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@keyframes employee-checkbox-pop {
+    0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+    50% { transform: translate(-50%, -50%) scale(1.15); }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* Flex wrapper that keeps the checkbox and its row
+   number side by side, same pattern as the
+   service record table's .service-select-wrap */
+.employee-select-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Row number displayed next to the checkbox */
+.employee-row-number {
+    display: inline-block;
+    min-width: 14px;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+/* Selected row highlighting (matches Employees page) */
+.contract-service-row.employee-row-selected td {
+    background: var(--primary-light, #e6f1fb);
+}
+
+.contract-service-row.employee-row-selected:hover td {
+    background: var(--primary-light, #dbeafe);
+}
+
+/* Archive variant selected row */
+.contract-service-row.contract-service-archive-row.employee-row-selected td {
+    background: var(--primary-light, #e6f1fb);
+}
+
+.contract-service-row.contract-service-archive-row.employee-row-selected:hover td {
+    background: var(--primary-light, #dbeafe);
+}
+
+
+
+/* =========================================================
+   CONTRACT EXPIRATION
+
+   Same treatment the Employee page gives a suspended row —
+   a soft wash plus a solid bar on the row's outer edge — in
+   the warning palette while a contract is approaching its
+   end date and in the danger palette once it has passed.
+   Defined after the selection rules so a warning row keeps
+   its own colour while selected.
+========================================================= */
+
+.contract-service-row.contract-row-expiring td {
+    background: var(--warning-bg);
+}
+
+.contract-service-row.contract-row-expiring:hover td {
+    background: var(--warning-bg);
+}
+
+.contract-service-row.contract-row-expiring td:first-child {
+    border-left: 5px solid var(--warning-color);
+}
+
+.contract-service-row.contract-row-expiring td:last-child {
+    border-right: 0.1px solid var(--warning-color);
+}
+
+.contract-service-row.contract-row-expired td {
+    background: var(--danger-bg);
+}
+
+.contract-service-row.contract-row-expired:hover td {
+    background: var(--danger-bg);
+}
+
+.contract-service-row.contract-row-expired td:first-child {
+    border-left: 5px solid var(--danger-color);
+}
+
+.contract-service-row.contract-row-expired td:last-child {
+    border-right: 0.1px solid var(--danger-color);
+}
+
+/* End of Contract cell — the date carries the expiration warning now that
+   the status badge has its own column removed; it stays readable on a
+   tinted row. */
+.contract-expiration-date {
+    font-size: 13px;
+
+    white-space: nowrap;
+}
+
+.contract-expiration-date.today,
+.contract-expiration-date.soon {
+    color: var(--warning-color);
+
+    font-weight: 700;
+}
+
+.contract-expiration-date.expired {
+    color: var(--danger-color);
+
+    font-weight: 700;
+}
+
+/* Responsive column widths */
+@media (max-width: 768px) {
+    .col-select,
+    .employee-select-header,
+    .employee-select-cell {
+        width: 52px;
+    }
+}
+
+/* Employee table visual parity: keep the contract table's own columns while
+   matching the shared table density, container, and selection layout. */
+.contract-service-table-wrapper {
+    height: auto;
+    margin-bottom: 6px;
+    box-sizing: border-box;
+}
+
+/* The wrapper is the scroll container, so the sticky header sticks to it.
+   A nested scroll box here would capture the header instead. */
+.contract-service-table-scroll {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.contract-service-table {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    table-layout: fixed;
+}
+
+.contract-service-table thead {
+    border-bottom: 2px solid var(--border-color);
+    box-shadow: 0 1px 0 var(--border-color);
+}
+
+.contract-service-table th {
+    padding: 10px 5px;
+    border-bottom: 2px solid var(--border-color);
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.contract-service-table td {
+    padding: 10px 5px;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.contract-service-table tbody tr:hover td {
+    background: var(--hover-bg);
+}
+
+.contract-service-table .employee-select-header,
+.contract-service-table .employee-select-cell {
+    width: 60px;
+    min-width: 60px;
+    max-width: 60px;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.contract-service-table .employee-select-cell {
+    position: relative;
+}
+
+.contract-service-table col.col-select {
+    width: 60px;
+    min-width: 60px;
+    max-width: 60px;
+}
+
+.contract-service-table .employee-select-wrap {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+}
+
+.contract-service-table .employee-select-wrap .employee-checkbox-wrap {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.contract-service-table .employee-select-wrap .employee-row-number {
+    position: absolute;
+    top: 50%;
+    left: calc(50% + 12px);
+    transform: translateY(-50%);
+}
+
+.contract-service-table .contract-service-action-col {
+    width: 70px;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    text-align: center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.contract-service-table-archive .contract-service-action-col {
+    width: 120px;
+    min-width: 120px;
+    padding-right: 0 !important;
+    text-align: right !important;
+}
+
+.contract-service-table-archive col.col-action {
+    width: 120px;
+    min-width: 120px;
+    max-width: 120px;
+}
+
+.contract-service-table-trash .contract-service-action-col {
+    width: 170px;
+    min-width: 170px;
+    padding-right: 0 !important;
+    text-align: right !important;
+}
+
+.contract-service-table-trash col.col-action {
+    width: 170px;
+    min-width: 170px;
+    max-width: 170px;
+}
+
+.contract-service-table-trash .contract-service-delete-button {
+    margin-left: 8px;
+    margin-right: 8px;
+
+    /* Same box as the 30px Restore pill it sits next to: unequal
+       heights leave the icon-only button off-centre on the row. */
+    width: 30px;
+    height: 30px;
+}
+
+/* Belt and braces — centres both boxes on the row line. */
+
+.contract-service-table-trash .contract-service-restore-button,
+.contract-service-table-trash .contract-service-delete-button {
+    vertical-align: middle;
+}
+
+.contract-service-restore-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--primary-color);
+    border-radius: 20px;
+    background: transparent;
+    color: var(--primary-color);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.contract-service-restore-button:hover {
+    background: var(--primary-color);
+    color: var(--on-accent);
+    /* theme-independent: decorative hover glow */
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+}
+
+.contract-service-restore-button:active {
+    transform: scale(0.97);
+}
+
+.contract-service-table .contract-service-action-col > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+/* Active: select | name | sex | civil status | date hired | end of contract |
+   employment status | action
+
+   Percentages total 77%; the fixed select (60px) and action (92px) tracks
+   still leave the table under 100% of its container, so it fits instead of
+   growing a horizontal scrollbar. */
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-name {
+    width: 20%;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-sex {
+    width: 8%;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-position {
+    width: 11%;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-date {
+    width: 12%;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-status {
+    width: 14%;
+}
+
+/* Archive/trash: select | name | type | hired | separation | state date | action */
+.contract-service-table-archive col.col-name,
+.contract-service-table-trash col.col-name {
+    width: 22%;
+}
+
+.contract-service-table-archive col.col-type,
+.contract-service-table-trash col.col-type {
+    width: 17%;
+}
+
+.contract-service-table-archive col.col-date,
+.contract-service-table-trash col.col-date {
+    width: 15%;
+}
+
+.contract-service-table-archive col.col-sep,
+.contract-service-table-trash col.col-sep {
+    width: 15%;
+}
+
+.contract-service-table-archive col.col-archived,
+.contract-service-table-trash col.col-archived {
+    width: 17%;
+}
+
+@media (max-width: 700px) {
+    .contract-service-table-wrapper {
+        border-radius: 10px;
+    }
+
+    .contract-service-table {
+        min-width: 0;
+    }
+
+    .contract-service-table th,
+    .contract-service-table td {
+        padding: 10px 10px;
+    }
+
+    .contract-service-table .employee-select-header,
+    .contract-service-table .employee-select-cell {
+        width: 52px;
+    }
+}
+
+/* Match the Employee table action cell on the active contract list. */
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-action-col {
+    width: 90px;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    text-align: center;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    col.col-action {
+    width: 90px;
+    min-width: 90px;
+    max-width: 90px;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-archive-button,
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-delete-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.85);
+    transition:
+        opacity 0.15s ease,
+        visibility 0.15s ease,
+        transform 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    tbody tr:hover .contract-service-archive-button,
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    tbody tr:hover .contract-service-delete-button {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-archive-button {
+    color: var(--primary-color, #185fa5);
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-archive-button:hover {
+    background: var(--primary-light, #e6f1fb);
+    color: var(--primary-color, #185fa5);
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-delete-button {
+    color: var(--danger-color);
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-delete-button:hover {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-archive-button:active,
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
+    .contract-service-delete-button:active {
+    transform: scale(0.92);
+}
+
+.contract-service-table .employee-select-header,
+.contract-service-table .employee-select-cell {
+    vertical-align: middle;
+}
+
+/* Active list: Sex and Employment Status are centred, like the
+   Plantilla Employees table's Sex and Status columns. */
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) th:nth-child(3),
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) td:nth-child(3),
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) th:nth-child(7),
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) td:nth-child(7) {
+    text-align: center;
+    vertical-align: middle;
+}
+
+
+/* ==========================================
+   INFINITE SCROLL / LOAD MORE
+========================================== */
+
+.contract-service-table-scroll .employees-load-more,
+.contract-service-table-wrapper .employees-load-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 16px 14px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.contract-service-table-scroll .employees-load-more-spinner,
+.contract-service-table-wrapper .employees-load-more-spinner {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border: 2px solid var(--hover-bg);
+    border-top-color: var(--primary-color);
+    border-radius: 50%;
+    animation: loaderSpin 0.8s linear infinite;
+}
+
+.contract-service-table-scroll .employees-load-more-sentinel,
+.contract-service-table-wrapper .employees-load-more-sentinel {
+    display: block;
+    width: 100%;
+    height: 1px;
+}
+
+@keyframes loaderSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* COS/JO table: same display-level uppercase for data cells only; headers,
+   selection, actions, empty states and placeholders are unchanged. */
+.contract-service-table td:not(.employee-select-cell):not(.contract-service-action-col):not(.no-data) {
+    text-transform: uppercase;
+}
+
+.contract-service-table td .not-specified {
+    text-transform: none;
+}

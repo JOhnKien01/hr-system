@@ -1,0 +1,399 @@
+/* =========================================================
+   CONTRACT OF SERVICE / JOB ORDER PAGE
+
+   Layout, spacing and type follow the Plantilla Employees page
+   (styles/pages/Employees.css) — the system's design reference.
+========================================================= */
+
+.contract-service-page-shell {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+
+    padding: 10px 15px;
+    box-sizing: border-box;
+
+    overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
+
+    color: var(--text-primary);
+    font-family: var(--font-family-base);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* =========================================================
+   PAGE HEADER
+========================================================= */
+
+.contract-service-page-header {
+    width: 100%;
+    flex: 0 0 auto;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+
+/* =========================================================
+   TITLE ROW
+========================================================= */
+
+.contract-service-title-row {
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+    min-width: 0;
+}
+
+
+/* =========================================================
+   PAGE TITLE
+========================================================= */
+
+.contract-service-page-title {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: var(--font-size-page-title);
+    font-weight: var(--font-weight-bold);
+
+    line-height: var(--line-height-tight);
+    letter-spacing: 0;
+}
+
+
+/* =========================================================
+   TOTAL NUMBER
+========================================================= */
+
+.contract-service-total-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 50px;
+    height: 30px;
+
+    padding: 0 9px;
+    box-sizing: border-box;
+
+    border-radius: 999px;
+
+    background: var(--primary-light);
+    color: var(--primary-color);
+
+    font-size: 20px;
+    font-weight: 800;
+
+    line-height: 1;
+}
+
+
+/* =========================================================
+   PAGE ACTIONS — export + add
+========================================================= */
+
+.contract-service-page-actions {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 20px;
+}
+
+
+/* =========================================================
+   ADD CONTRACT BUTTON
+========================================================= */
+
+.contract-service-add-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 10px 20px;
+
+    border: 1px solid var(--primary-color);
+    border-radius: 20px;
+
+    background: var(--primary-color);
+    color: var(--on-accent);
+
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-button);
+    font-weight: var(--font-weight-medium);
+
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.contract-service-add-button:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+
+    box-shadow:
+        0 5px 12px rgba(24, 95, 165, 0.25);
+}
+
+.contract-service-add-button:active {
+    transform: scale(0.97);
+}
+
+.contract-service-add-button:focus-visible {
+    outline: none;
+
+    box-shadow:
+        0 0 0 3px var(--focus-ring);
+}
+
+
+/* =========================================================
+   STATISTICS ROW
+========================================================= */
+
+.contract-service-stats-row {
+    flex: 0 0 auto;
+
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 8px;
+
+    margin: 0 0 5px;
+
+    /* Stat chips and the sort dropdown share this row. */
+    text-transform: uppercase;
+}
+
+
+/* =========================================================
+   STAT CHIP
+========================================================= */
+
+.contract-stat-chip {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 6px 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+.contract-stat-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.contract-stat-chip:active {
+    transform: scale(0.97);
+}
+
+.contract-stat-label {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.contract-stat-value {
+    color: var(--text-primary);
+    font-weight: 800;
+}
+
+
+/* =========================================================
+   EMPLOYMENT TYPE COLOURS
+
+   The page's blue (Job Order) and red (Contract of Service) stay on
+   the pill at all times, the way the Plantilla page keeps Male blue
+   and Female pink even when their filter is off. The neutral All
+   pill uses the base chip styling.
+========================================================= */
+
+/* joborder */
+
+.contract-stat-job-order {
+    border-color: var(--primary-color);
+    background: var(--primary-light);
+}
+
+.contract-stat-job-order .contract-stat-value {
+    color: var(--primary-color);
+}
+
+
+/* contractofservice */
+
+.contract-stat-contract-service {
+    border-color: var(--danger-color);
+    background: var(--danger-bg);
+}
+
+.contract-stat-contract-service .contract-stat-value {
+    color: var(--danger-color);
+}
+
+
+/* =========================================================
+   SELECTED FILTER
+
+   Mirrors .stat-chip-active on the Plantilla page: the selected pill
+   gains the same focus ring, and the neutral All pill also takes the
+   primary border so the default filter reads as a real selection.
+========================================================= */
+
+.contract-stat-chip-active {
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.contract-stat-all.contract-stat-chip-active {
+    border-color: var(--primary-color);
+}
+
+
+/* Keep the shared sorting pill on the far right of the stats row. */
+
+.contract-service-stats-row .employees-sort-control {
+    margin-left: auto;
+    margin-right: 0;
+}
+
+
+/* =========================================================
+   MAIN CONTENT AREA
+   Toolbar + table
+========================================================= */
+
+.contract-service-content {
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+
+    width: 100%;
+
+    padding: 5px 0;
+    box-sizing: border-box;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+}
+
+
+
+
+
+/* =========================================================
+   RESPONSIVE — matches the Plantilla Employees page
+========================================================= */
+
+@media (max-width: 900px) {
+    .contract-service-page-header {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .contract-service-content {
+        padding: 18px;
+    }
+}
+
+
+@media (max-width: 768px) {
+    .contract-service-page-shell {
+        height: 100%;
+        max-height: 100%;
+    }
+}
+
+
+@media (max-width: 600px) {
+    .contract-service-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+
+        gap: 12px;
+    }
+
+    .contract-service-page-actions {
+        width: 100%;
+    }
+
+    .contract-service-add-button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .contract-service-content {
+        padding: 14px;
+    }
+
+    .contract-stat-chip {
+        padding: 7px 12px;
+        font-size: 12px;
+    }
+}
+
+
+@media (max-width: 400px) {
+    .contract-service-content {
+        padding: 12px;
+    }
+
+    .contract-service-title-row {
+        gap: 8px;
+    }
+
+    .contract-service-page-title {
+        font-size: var(--font-size-page-title);
+    }
+
+    .contract-service-total-number {
+        min-width: 27px;
+        height: 23px;
+
+        padding: 0 7px;
+
+        font-size: 12px;
+    }
+}

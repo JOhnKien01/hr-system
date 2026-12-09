@@ -1,0 +1,929 @@
+const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
+const { spawn, execFile } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const os = require('node:os');
+const dgram = require('node:dgram');
+const { pathToFileURL } = require('node:url');
+
+// Windows/Electron can render a white cursor (losing its dark outline) over
+// GPU-composited surfaces, making it blend into light UI. Disable Direct
+// Composition so the native cursor outline is preserved.
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-direct-composition');
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+const isDev = !app.isPackaged;
+
+// Client mode: when HRIS_SERVER_URL is set, this Electron instance does NOT
+// spawn a backend. Instead it acts as a thin client that connects to a remote
+// HRIS server (e.g. the admin desktop over a hotspot). Set via env var or a
+// launcher .bat:  set HRIS_SERVER_URL=http://192.168.43.100:5000
+const CLIENT_SERVER_URL = String(process.env.HRIS_SERVER_URL || '').trim().replace(/\/+$/, '');
+const isClientMode = Boolean(CLIENT_SERVER_URL);
+// Resolved server URL in client mode (env var or auto-discovered). Exposed to
+// the renderer via the sync IPC 'hris:getServerUrl'.
+let resolvedServerUrl = CLIENT_SERVER_URL || null;
+
+// UDP auto-discovery so a client Electron app can find the admin server on the
+// hotspot/LAN without a hardcoded IP. Admin broadcasts its URL; clients listen.
+const DISCOVERY_PORT = 41234;
+const DISCOVERY_INTERVAL_MS = 2000;
+const DISCOVERY_TIMEOUT_MS = 8000;
+
+function getLocalIPv4() {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return null;
+}
+
+const MIN_WINDOW_WIDTH = 1024;
+const MIN_WINDOW_HEIGHT = 700;
+const INITIAL_WINDOW_RATIO = 0.85;
+
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 2;
+
+const BACKEND_PORT = Number(process.env.BACKEND_PORT || process.env.PORT || 5000);
+const BACKEND_HOST = '127.0.0.1';
+const BACKEND_HEALTH_PATH = '/api/health';
+const FRONTEND_DEV_URL = 'http://localhost:5173';
+const BACKEND_READY_TIMEOUT_MS = 60000;
+const BACKEND_POLL_MS = 500;
+const FRONTEND_READY_TIMEOUT_MS = 60000;
+const SPLASH_FADE_MS = 220;
+
+let splashWindow = null;
+let mainWindow = null;
+let backendProcess = null;
+let backendStartedByApp = false;
+let startupInProgress = false;
+let appQuitting = false;
+let isShuttingDown = false;
+let startupCancelled = false;
+let lastSplashStatus = null;
+let splashReady = false;
+let backendStopPromise = null;
+let suppressSplashCloseQuit = false;
+let closePromptOpen = false;
+
+function getZoomStatePath() {
+  return path.join(app.getPath('userData'), 'zoom.json');
+}
+
+function loadZoom() {
+  try {
+    const { zoom } = JSON.parse(fs.readFileSync(getZoomStatePath(), 'utf8'));
+    return typeof zoom === 'number' && zoom >= MIN_ZOOM && zoom <= MAX_ZOOM ? zoom : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveZoom(zoom) {
+  try {
+    fs.writeFileSync(getZoomStatePath(), JSON.stringify({ zoom }));
+  } catch {
+    // best-effort
+  }
+}
+
+function getWindowBounds() {
+  const { workAreaSize, scaleFactor } = screen.getPrimaryDisplay();
+  const workAreaWidth = workAreaSize.width / scaleFactor;
+  const workAreaHeight = workAreaSize.height / scaleFactor;
+  const width = Math.min(
+    Math.max(MIN_WINDOW_WIDTH, Math.round(workAreaWidth * INITIAL_WINDOW_RATIO)),
+    Math.max(MIN_WINDOW_WIDTH, workAreaWidth),
+  );
+  const height = Math.min(
+    Math.max(MIN_WINDOW_HEIGHT, Math.round(workAreaHeight * INITIAL_WINDOW_RATIO)),
+    Math.max(MIN_WINDOW_HEIGHT, workAreaHeight),
+  );
+  return { width, height };
+}
+
+function sendSplashStatus(payload) {
+  lastSplashStatus = payload || {};
+  if (isShuttingDown) return;
+  if (!splashWindow || splashWindow.isDestroyed() || !splashReady) return;
+  try {
+    splashWindow.webContents.send('splash:status', lastSplashStatus);
+  } catch {
+    // ignore if renderer is gone
+  }
+}
+
+function shouldAbortStartup() {
+  return isShuttingDown || startupCancelled;
+}
+
+function requestAppShutdown() {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  startupCancelled = true;
+  stopDiscoveryBroadcast();
+  try { app.quit(); } catch {}
+}
+
+function confirmClose(win) {
+  if (isShuttingDown) return true;
+  if (closePromptOpen) return false;
+  closePromptOpen = true;
+  try {
+    const parent = win && !win.isDestroyed() ? win : undefined;
+    const choice = dialog.showMessageBoxSync(parent, {
+      type: 'question',
+      buttons: ['Close', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+      title: 'Close application',
+      message: 'Are you sure you want to close the application?',
+      detail: 'Any in-progress startup will be canceled and the application will exit.',
+    });
+    return choice === 0;
+  } catch {
+    return true;
+  } finally {
+    closePromptOpen = false;
+  }
+}
+
+function resolveAssetPath(...candidates) {
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}
+
+function getSplashAssetUrls() {
+  const appPath = app.getAppPath();
+  const wallpaper = resolveAssetPath(
+    path.join(appPath, 'frontend', 'public', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'dist', 'wallpaper.png'),
+    path.join(__dirname, '..', 'frontend', 'public', 'wallpaper.png'),
+    path.join(__dirname, '..', 'frontend', 'dist', 'wallpaper.png'),
+  );
+  const logo = resolveAssetPath(
+    path.join(appPath, 'frontend', 'public', 'Dotr_logo.png'),
+    path.join(appPath, 'frontend', 'dist', 'Dotr_logo.png'),
+    path.join(appPath, 'frontend', 'src', 'assets', 'Dotr_logo.png'),
+    path.join(__dirname, '..', 'frontend', 'public', 'Dotr_logo.png'),
+    path.join(__dirname, '..', 'frontend', 'dist', 'Dotr_logo.png'),
+    path.join(__dirname, '..', 'frontend', 'src', 'assets', 'Dotr_logo.png'),
+  );
+  return {
+    wallpaper: wallpaper ? pathToFileURL(wallpaper).href : '',
+    logo: logo ? pathToFileURL(logo).href : '',
+  };
+}
+
+function getAppDisplayName() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'));
+    return pkg.description || pkg.productName || pkg.name || 'HR System';
+  } catch {
+    return 'DOTr Human Resource Information System';
+  }
+}
+
+function createSplashWindow() {
+  if (splashWindow && !splashWindow.isDestroyed()) return splashWindow;
+  splashReady = false;
+  splashWindow = new BrowserWindow({
+    width: 720,
+    height: 460,
+    minWidth: 560,
+    minHeight: 360,
+    resizable: true,
+    frame: false,
+    transparent: false,
+    show: false,
+    center: true,
+    backgroundColor: '#0b1220',
+    icon: path.join(__dirname, 'assets', 'app-icon256.ico'),
+    webPreferences: {
+      preload: path.join(__dirname, 'splash', 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  const { wallpaper, logo } = getSplashAssetUrls();
+  const params = new URLSearchParams({
+    name: getAppDisplayName(),
+  });
+  if (wallpaper) params.set('bg', wallpaper);
+  if (logo) params.set('logo', logo);
+
+  splashWindow.once('ready-to-show', () => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    splashWindow.show();
+  });
+  splashWindow.webContents.on('did-finish-load', () => {
+    splashReady = true;
+    if (lastSplashStatus && splashWindow && !splashWindow.isDestroyed()) {
+      try { splashWindow.webContents.send('splash:status', lastSplashStatus); } catch {}
+    }
+  });
+  splashWindow.on('close', (e) => {
+    if (suppressSplashCloseQuit || isShuttingDown) return;
+    if (!confirmClose(splashWindow)) e.preventDefault();
+  });
+
+  splashWindow.on('closed', () => {
+    splashWindow = null;
+    splashReady = false;
+    if (suppressSplashCloseQuit) return;
+    // User confirmed close (including during startup): exit fully and clean up.
+    if (!isShuttingDown) requestAppShutdown();
+  });
+
+  splashWindow.loadFile(path.join(__dirname, 'splash', 'index.html'), { search: params.toString() });
+  return splashWindow;
+}
+
+function closeSplashWindow({ userInitiated = false } = {}) {
+  if (!splashWindow || splashWindow.isDestroyed()) {
+    splashWindow = null;
+    splashReady = false;
+    return;
+  }
+  const win = splashWindow;
+  splashWindow = null;
+  splashReady = false;
+  suppressSplashCloseQuit = !userInitiated && !isShuttingDown;
+  try {
+    win.close();
+  } finally {
+    // Reset after close event processing tick.
+    setTimeout(() => { suppressSplashCloseQuit = false; }, 0);
+  }
+}
+
+function httpGetOk(url, timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    const req = http.get(url, { timeout: timeoutMs }, (res) => {
+      res.resume();
+      done(res.statusCode >= 200 && res.statusCode < 300);
+    });
+    req.on('timeout', () => {
+      req.destroy();
+      done(false);
+    });
+    req.on('error', () => done(false));
+  });
+}
+
+async function isBackendReady() {
+  return httpGetOk(`http://${BACKEND_HOST}:${BACKEND_PORT}${BACKEND_HEALTH_PATH}`);
+}
+
+async function waitForBackendReady(timeoutMs = BACKEND_READY_TIMEOUT_MS, shouldAbort) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+    if (await isBackendReady()) return true;
+    await new Promise((r) => setTimeout(r, BACKEND_POLL_MS));
+  }
+  return isBackendReady();
+}
+
+function getBackendEntryCandidates() {
+  const appPath = app.getAppPath();
+  return [
+    path.join(appPath, 'backend', 'server.js'),
+    path.join(__dirname, '..', 'backend', 'server.js'),
+    path.join(process.resourcesPath || '', 'backend', 'server.js'),
+    path.join(process.resourcesPath || '', 'app', 'backend', 'server.js'),
+  ];
+}
+
+function resolveBackendEntry() {
+  return resolveAssetPath(...getBackendEntryCandidates());
+}
+
+function stopBackendProcess() {
+  if (backendStopPromise) return backendStopPromise;
+  if (!backendProcess || !backendStartedByApp) return Promise.resolve();
+  const proc = backendProcess;
+  const pid = proc.pid;
+  backendProcess = null;
+  backendStartedByApp = false;
+
+  backendStopPromise = new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      backendStopPromise = null;
+      resolve();
+    };
+
+    try {
+      proc.once('exit', finish);
+    } catch {
+      // ignore
+    }
+
+    const tryForceKillTree = () => {
+      if (process.platform === 'win32' && pid) {
+        try {
+          execFile('taskkill', ['/pid', String(pid), '/t', '/f'], { windowsHide: true }, () => finish());
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      try { proc.kill('SIGKILL'); } catch {}
+      finish();
+    };
+
+    try {
+      // Graceful first where possible; on Windows SIGTERM maps to terminate.
+      proc.kill();
+    } catch {
+      tryForceKillTree();
+      return;
+    }
+
+    setTimeout(() => {
+      // If still around, ensure child tree is terminated.
+      tryForceKillTree();
+    }, 3000);
+  });
+
+  return backendStopPromise;
+}
+
+async function ensureBackendStartedOrReady(statusCb) {
+  statusCb({ message: 'Connecting to workspace…' });
+  if (await isBackendReady()) return { ok: true, started: false };
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+
+  // Packaged (installed) builds are attach-only: the backend runs as the
+  // HRIS-Backend Windows service. Never spawn a second backend process here,
+  // or schedulers (reminders, accrual, retirement) would run twice.
+  if (!isDev) {
+    statusCb({ message: 'Waiting for backend service…' });
+    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+    if (ready) return { ok: true, started: false };
+    return { ok: false, reason: 'The DOTr HRIS backend service is not running. Start the HRIS-Backend service and try again.' };
+  }
+
+  if (backendProcess && backendStartedByApp) {
+    statusCb({ message: 'Starting backend server…' });
+    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+    return ready ? { ok: true, started: true } : { ok: false, reason: 'Backend did not become ready in time.' };
+  }
+
+  // Give an externally managed backend (e.g. dev tooling) time to become ready
+  // before spawning another instance.
+  statusCb({ message: 'Starting backend server…' });
+  const readySoon = await waitForBackendReady(8000, shouldAbortStartup);
+  if (readySoon) return { ok: true, started: false };
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+
+  const entry = resolveBackendEntry();
+  if (!entry) {
+    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS - 8000, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+    if (ready) return { ok: true, started: false };
+    return { ok: false, reason: 'Local server could not be started. Backend entry was not found.' };
+  }
+
+  statusCb({ message: 'Starting backend server…' });
+  try {
+    backendProcess = spawn(process.execPath, [entry], {
+      cwd: path.dirname(entry),
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    backendStartedByApp = true;
+  } catch (err) {
+    backendProcess = null;
+    backendStartedByApp = false;
+    return { ok: false, reason: 'Failed to start the local server.' };
+  }
+
+  let exitedEarly = false;
+  let exitCode = null;
+  const onExit = (code) => {
+    exitedEarly = true;
+    exitCode = code;
+    if (backendProcess) {
+      backendProcess = null;
+      backendStartedByApp = false;
+    }
+  };
+  backendProcess.once('exit', onExit);
+
+  statusCb({ message: 'Starting backend server…' });
+  const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, () => exitedEarly || shouldAbortStartup());
+  try { backendProcess && backendProcess.off('exit', onExit); } catch {}
+
+  if (shouldAbortStartup()) {
+    if (backendStartedByApp) await stopBackendProcess();
+    return { ok: false, reason: 'Startup canceled.' };
+  }
+  if (ready) return { ok: true, started: backendStartedByApp };
+  if (exitedEarly) {
+    // Another process may already own the backend port (e.g. started by dev tooling).
+    backendStartedByApp = false;
+    backendProcess = null;
+    const readyAfterExit = await waitForBackendReady(15000, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+    if (readyAfterExit) return { ok: true, started: false };
+    return { ok: false, reason: `Local server stopped unexpectedly${exitCode != null ? ` (code ${exitCode})` : ''}. Check database connectivity and try again.` };
+  }
+  return { ok: false, reason: 'Local server did not respond in time. Check database connectivity and try again.' };
+}
+
+async function waitForFrontendDevServer(timeoutMs = FRONTEND_READY_TIMEOUT_MS) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (shouldAbortStartup()) return false;
+    if (await httpGetOk(FRONTEND_DEV_URL, 2000)) return true;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  if (shouldAbortStartup()) return false;
+  return httpGetOk(FRONTEND_DEV_URL, 2000);
+}
+
+function getFrontendProdPath() {
+  const appPath = app.getAppPath();
+  return resolveAssetPath(
+    path.join(appPath, 'frontend', 'dist', 'index.html'),
+    path.join(__dirname, '..', 'frontend', 'dist', 'index.html'),
+    path.join(process.resourcesPath || '', 'frontend', 'dist', 'index.html'),
+    path.join(process.resourcesPath || '', 'app', 'frontend', 'dist', 'index.html'),
+  );
+}
+
+function createMainWindow() {
+  if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
+  const { width, height } = getWindowBounds();
+  mainWindow = new BrowserWindow({
+    width,
+    height,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
+    center: true,
+    show: false,
+    icon: path.join(__dirname, 'assets', 'app-icon256.ico'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  const savedZoom = loadZoom();
+  const zoomFactor = savedZoom ?? 1;
+  mainWindow.once('ready-to-show', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.setZoomFactor(zoomFactor);
+    mainWindow.maximize();
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      try { shell.openExternal(url); } catch {}
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    try {
+      const target = new URL(url);
+      const current = new URL(mainWindow.webContents.getURL());
+      const sameOrigin = target.origin === current.origin;
+      const allowedDevFrontend = isDev && target.origin === FRONTEND_DEV_URL;
+      const allowedFile = target.protocol === 'file:';
+      if (sameOrigin || allowedDevFrontend || allowedFile) return;
+      event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const current = mainWindow.webContents.getZoomFactor();
+    let factor;
+    if (input.key === '=' || input.key === '+') {
+      factor = Math.min(current * 1.1, MAX_ZOOM);
+    } else if (input.key === '-' || input.key === '_') {
+      factor = Math.max(current / 1.1, MIN_ZOOM);
+    } else if (input.key === '0') {
+      factor = 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    mainWindow.webContents.setZoomFactor(factor);
+    saveZoom(factor);
+  });
+
+  mainWindow.on('close', (e) => {
+    if (isShuttingDown) return;
+    if (!confirmClose(mainWindow)) e.preventDefault();
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    if (!isShuttingDown) requestAppShutdown();
+  });
+  return mainWindow;
+}
+
+async function loadFrontendIntoMain(statusCb) {
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+  const win = createMainWindow();
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+  statusCb({ message: 'Loading user interface…' });
+
+  if (isDev && !isClientMode) {
+    const devReady = await waitForFrontendDevServer();
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+    if (!devReady) {
+      return { ok: false, reason: 'Frontend development server is not available.' };
+    }
+  } else if (isClientMode) {
+    if (!resolvedServerUrl) {
+      return { ok: false, reason: 'No HRIS server URL is available.' };
+    }
+  }
+  // Packaged admin builds load the UI from the backend origin (see below);
+  // no local file path check is needed because Express serves frontend/dist.
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const loadTimeout = setTimeout(() => {
+      finish({ ok: false, reason: 'Application took too long to load.' });
+    }, 60000);
+
+    const cleanup = () => {
+      clearTimeout(loadTimeout);
+      try { ipcMain.removeListener('app:ready', onAppReady); } catch {}
+      try { win.webContents.removeListener('did-finish-load', onDidFinishLoad); } catch {}
+    };
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+
+    let finishLoadSeen = false;
+    let readyWaitTimer = null;
+    const onAppReady = (event) => {
+      if (!finishLoadSeen) return;
+      if (!win || win.isDestroyed()) return;
+      if (event.sender !== win.webContents) return;
+      if (readyWaitTimer) clearTimeout(readyWaitTimer);
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      finish({ ok: true });
+    };
+
+    const onDidFinishLoad = () => {
+      if (settled || finishLoadSeen) return;
+      finishLoadSeen = true;
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      statusCb({ message: 'Preparing workspace…' });
+      // Wait for renderer bootstrap (e.g. initial auth route resolution) so the
+      // splash doesn't close on a blank/intermediate screen. Fallback to avoid hangs.
+      readyWaitTimer = setTimeout(() => {
+        if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+        finish({ ok: true });
+      }, 6000);
+    };
+
+    ipcMain.on('app:ready', onAppReady);
+    win.webContents.once('did-finish-load', onDidFinishLoad);
+    win.webContents.once('did-fail-load', (_e, _code, desc) => {
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      finish({ ok: false, reason: `Failed to load application${desc ? `: ${desc}` : ''}.` });
+    });
+
+    if (isClientMode) {
+      win.loadURL(resolvedServerUrl).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+    } else if (isDev) {
+      win.loadURL(FRONTEND_DEV_URL).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+    } else {
+      // Packaged admin build: UI is served by the backend on the same origin as
+      // the API. Do not use loadFile() (see docs/DEPLOYMENT_GUIDE.md §1).
+      win.loadURL(`http://${BACKEND_HOST}:${BACKEND_PORT}/`).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+    }
+  });
+}
+
+async function transitionToMainWindow() {
+  if (shouldAbortStartup()) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  // Ensure main window is shown only after frontend finished loading.
+  if (!mainWindow.isVisible()) mainWindow.show();
+  try { mainWindow.focus(); } catch {}
+  // Smooth handoff: close splash after main is shown (programmatic, not a user quit).
+  setTimeout(() => closeSplashWindow(), SPLASH_FADE_MS);
+}
+
+// --- Server discovery (admin side): broadcast our URL so clients can find us.
+let discoverySocket = null;
+let discoveryTimer = null;
+function startDiscoveryBroadcast(serverUrl) {
+  stopDiscoveryBroadcast();
+  const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  sock.on('error', () => {});
+  sock.bind(() => {
+    try { sock.setBroadcast(true); } catch {}
+    discoveryTimer = setInterval(() => {
+      const buf = Buffer.from(JSON.stringify({ type: 'hris-server', url: serverUrl }));
+      try { sock.send(buf, 0, buf.length, DISCOVERY_PORT, '255.255.255.255'); } catch {}
+    }, DISCOVERY_INTERVAL_MS);
+  });
+  discoverySocket = sock;
+}
+function stopDiscoveryBroadcast() {
+  if (discoveryTimer) { clearInterval(discoveryTimer); discoveryTimer = null; }
+  if (discoverySocket) { try { discoverySocket.close(); } catch {} discoverySocket = null; }
+}
+
+// --- Client discovery: listen for an admin broadcast and return its URL.
+function discoverServer(timeoutMs) {
+  return new Promise((resolve) => {
+    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    let done = false;
+    const finish = (url) => {
+      if (done) return;
+      done = true;
+      try { sock.close(); } catch {}
+      resolve(url);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    sock.on('error', () => {});
+    sock.on('message', (msg) => {
+      try {
+        const data = JSON.parse(msg.toString());
+        if (data && data.type === 'hris-server' && typeof data.url === 'string' && /^https?:\/\//i.test(data.url)) {
+          clearTimeout(timer);
+          finish(String(data.url).trim().replace(/\/+$/, ''));
+        }
+      } catch {}
+    });
+    sock.bind(DISCOVERY_PORT, () => {
+      try { sock.setBroadcast(true); } catch {}
+    });
+  });
+}
+
+// Sync IPC so the renderer can read the resolved server URL at module load time.
+ipcMain.on('hris:getServerUrl', (event) => {
+  event.returnValue = resolvedServerUrl;
+});
+
+async function runStartupSequence() {
+  if (startupInProgress || isShuttingDown) return;
+  startupInProgress = true;
+  startupCancelled = false;
+  try {
+    createSplashWindow();
+    sendSplashStatus({ message: 'Initializing application…' });
+
+    if (isClientMode) {
+      if (!resolvedServerUrl) {
+        sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
+        const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
+        if (shouldAbortStartup()) return;
+        if (found) {
+          resolvedServerUrl = found;
+          sendSplashStatus({ message: `Found server at ${found}` });
+        } else {
+          sendSplashStatus({ message: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.', error: true });
+          return;
+        }
+      } else {
+        sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
+      }
+    } else {
+      // Admin/server mode: broadcast our URL so clients can auto-discover us.
+      const localIp = getLocalIPv4();
+      if (localIp) {
+        const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
+        startDiscoveryBroadcast(serverUrl);
+      }
+      const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
+      if (shouldAbortStartup()) {
+        if (backendStartedByApp) await stopBackendProcess();
+        return;
+      }
+      if (!backend.ok) {
+        sendSplashStatus({ message: backend.reason || 'Startup failed.', error: true });
+        if (backendStartedByApp) await stopBackendProcess();
+        return;
+      }
+    }
+
+    const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
+    if (shouldAbortStartup()) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return;
+    }
+    if (!frontend.ok) {
+      sendSplashStatus({ message: frontend.reason || 'Startup failed.', error: true });
+      if (backendStartedByApp) await stopBackendProcess();
+      return;
+    }
+
+    await transitionToMainWindow();
+  } finally {
+    startupInProgress = false;
+  }
+}
+
+ipcMain.handle('splash:retry', async () => {
+  if (isShuttingDown || startupInProgress) return { ok: false, busy: true };
+  startupCancelled = false;
+  // Clean up any previous failed startup resources/processes started by app.
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try { mainWindow.destroy(); } catch {}
+    mainWindow = null;
+  }
+  if (backendStartedByApp) await stopBackendProcess();
+  setTimeout(() => { runStartupSequence(); }, 50);
+  return { ok: true };
+});
+
+ipcMain.handle('auth:google-open', async (_event, url) => {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    throw new Error('Invalid Google sign-in URL.');
+  }
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const authWin = new BrowserWindow({
+    width: 560,
+    height: 720,
+    parent,
+    modal: false,
+    show: true,
+    autoHideMenuBar: true,
+    title: 'Sign in with Google',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  authWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      try { shell.openExternal(url); } catch {}
+    }
+    return { action: 'deny' };
+  });
+
+  const configuredRedirectUris = String(process.env.GOOGLE_REDIRECT_URIS || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const mainOrigin = (() => {
+    try { return mainWindow && !mainWindow.isDestroyed() ? new URL(mainWindow.webContents.getURL()).origin : null; } catch { return null; }
+  })();
+  const doneOrigins = new Set();
+  for (const uri of configuredRedirectUris) {
+    try { doneOrigins.add(new URL(uri).origin); } catch {}
+  }
+  // Dev fallback so the Vite dev server flow keeps working out of the box.
+  doneOrigins.add('http://localhost:5173');
+  doneOrigins.add('http://127.0.0.1:5173');
+  if (mainOrigin && /^https?:$/.test(new URL(mainOrigin).protocol || '')) doneOrigins.add(mainOrigin);
+
+  const maybeFinish = (targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      // In packaged builds the frontend may be served from a custom scheme
+      // or a loopback origin that isn't in the dev allow-list; a redirect that
+      // carries a `google=` status is a strong completion signal regardless of
+      // origin, so finish on it too (audit #40).
+      const hasGoogleStatus = parsed.searchParams.has('google');
+      if (!doneOrigins.has(parsed.origin) && !hasGoogleStatus) return;
+      const path = parsed.pathname || '/';
+      if (hasGoogleStatus || path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
+        }
+        setTimeout(() => { if (!authWin.isDestroyed()) authWin.close(); }, 400);
+      }
+    } catch {}
+  };
+
+  authWin.webContents.on('will-redirect', (_e, targetUrl) => maybeFinish(targetUrl));
+  authWin.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
+  authWin.webContents.on('did-finish-load', async () => {
+    if (authWin.isDestroyed()) return;
+    try {
+      const text = await authWin.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
+      let parsed = null;
+      try { parsed = JSON.parse(String(text || '').trim()); } catch {}
+      if (parsed && typeof parsed === 'object' && (parsed.error || parsed.message)) {
+        const msg = String(parsed.error || parsed.message);
+        const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be completed</h3><p>${msg}</p></body></html>`;
+        authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+      }
+    } catch {}
+  });
+  authWin.webContents.on('did-fail-load', (_e, code, desc, validatedURL) => {
+    if (authWin.isDestroyed()) return;
+    const safeDesc = String(desc || 'Failed to load');
+    const safeUrl = String(validatedURL || url || '');
+    const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be opened</h3><p>${safeDesc} (${code})</p><p style="word-break:break-all">${safeUrl}</p></body></html>`;
+    authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+  });
+
+  await authWin.loadURL(url);
+  return { ok: true };
+});
+
+if (gotSingleInstanceLock) {
+  app.on('second-instance', () => {
+    const target = mainWindow && !mainWindow.isDestroyed() ? mainWindow : (splashWindow && !splashWindow.isDestroyed() ? splashWindow : null);
+    if (target) {
+      try {
+        if (target.isMinimized()) target.restore();
+        target.focus();
+      } catch {}
+    } else if (!isShuttingDown) {
+      runStartupSequence();
+    }
+  });
+
+  app.whenReady().then(() => {
+    runStartupSequence();
+
+    app.on('activate', () => {
+      // Desktop-focused app; if user reactivates after full quit, normal launch applies.
+      // Avoid restarting during intentional shutdown.
+      if (isShuttingDown) return;
+      if (BrowserWindow.getAllWindows().length === 0) {
+        runStartupSequence();
+      }
+    });
+  });
+}
+
+app.on('before-quit', () => {
+  if (appQuitting) return;
+  appQuitting = true;
+  isShuttingDown = true;
+  startupCancelled = true;
+  // Best-effort cleanup; stopBackendProcess is idempotent.
+  stopBackendProcess();
+});
+
+app.on('will-quit', () => {
+  isShuttingDown = true;
+  startupCancelled = true;
+  stopBackendProcess();
+});
+
+app.on('window-all-closed', () => {
+  // Fully exit on all platforms for this desktop app behavior (no tray/background).
+  if (!isShuttingDown) requestAppShutdown();
+  else if (process.platform !== 'darwin') {
+    // Ensure quit proceeds if already shutting down.
+    try { app.quit(); } catch {}
+  }
+});
+
+app.on('quit', () => {
+  stopBackendProcess();
+});

@@ -1,0 +1,61 @@
+param(
+    [Parameter(Mandatory = $true)][string]$AppDir,
+    [Parameter(Mandatory = $true)][string]$ConfigDir,
+    [Parameter(Mandatory = $true)][string]$LogsDir,
+    [Parameter(Mandatory = $true)][string]$BackupsDir,
+    [Parameter(Mandatory = $true)][string]$TemplatePath,
+    [string]$MySqlHost = 'localhost',
+    [string]$MySqlPort = '3306',
+    [string]$MySqlName = 'hris',
+    [string]$MySqlUser = 'root',
+    [string]$MySqlPassword = '',
+    [string]$MySqlDumpPath = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Create the ProgramData layout.
+foreach ($d in @($ConfigDir, $LogsDir, $BackupsDir)) {
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+}
+
+$envPath = Join-Path $ConfigDir '.env'
+if (Test-Path $envPath) {
+    Write-Host "Existing .env found; keeping it untouched."
+    exit 0
+}
+
+if (-not (Test-Path $TemplatePath)) {
+    throw "Env template not found: $TemplatePath"
+}
+
+# Generate secrets.
+$sessionSecret = -join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+$backupKeyBytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($backupKeyBytes)
+$rng.Dispose()
+$backupKey = [Convert]::ToBase64String($backupKeyBytes)
+
+if (-not $MySqlDumpPath) {
+    $candidates = @(
+        'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe',
+        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe'
+    )
+    foreach ($c in $candidates) { if (Test-Path $c) { $MySqlDumpPath = $c; break } }
+}
+
+$content = Get-Content $TemplatePath -Raw
+$content = $content.Replace('__SESSION_SECRET__', $sessionSecret)
+$content = $content.Replace('__BACKUP_KEY__', $backupKey)
+$content = $content.Replace('__DB_HOST__', $MySqlHost)
+$content = $content.Replace('__DB_PORT__', $MySqlPort)
+$content = $content.Replace('__DB_NAME__', $MySqlName)
+$content = $content.Replace('__DB_USER__', $MySqlUser)
+$content = $content.Replace('__DB_PASSWORD__', $MySqlPassword)
+$content = $content.Replace('__BACKUP_DIR__', ($BackupsDir -replace '\\', '\\\\'))
+$content = $content.Replace('__LOG_FILE__', (Join-Path $LogsDir 'backend.log' -replace '\\', '\\\\'))
+$content = $content.Replace('__MYSQLDUMP_PATH__', ($MySqlDumpPath -replace '\\', '\\\\'))
+
+Set-Content -Path $envPath -Value $content -Encoding ASCII
+Write-Host "Generated new .env at $envPath"

@@ -1,0 +1,53 @@
+{
+  "name": "hr-system-1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DOTr Human Resource Information System Desktop Application",
+  "main": "desktop/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" \"electron .\"",
+    "desktop": "electron .",
+    "build:frontend": "npm run build --prefix frontend",
+    "package:dir": "npm run build:frontend && electron-builder --dir",
+    "installer:build": "npm run package:dir && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris.iss"
+  },
+  "build": {
+    "appId": "com.dotr.hris",
+    "productName": "DOTr HRIS",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "frontend/dist",
+        "to": "frontend/dist"
+      },
+      {
+        "from": "backend",
+        "to": "backend"
+      },
+      {
+        "from": "backend/node_modules",
+        "to": "backend/node_modules"
+      },
+      {
+        "from": "shared",
+        "to": "shared"
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "desktop/assets/app-icon256.ico"
+    }
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
+    "wait-on": "^8.0.3"
+  }
+}

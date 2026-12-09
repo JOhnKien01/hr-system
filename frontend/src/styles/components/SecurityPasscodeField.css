@@ -1,0 +1,134 @@
+/* SecurityPasscodeField — shared by the permanent-delete confirmation dialogs.
+   Mirrors the Account Settings password field: 44px wrapper, 1.5px border,
+   lock icon, visibility toggle. Focus ring and error state use the
+   destructive red of the Trash Bin. This is a display control only; it does
+   not authenticate the passcode itself. */
+
+/* Spacing belongs to the parent dialog: the label sits 8px above the input
+   and the field contributes no margin of its own, so each modal controls the
+   gap to its footer consistently. */
+.security-passcode-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  margin: 0;
+}
+
+.security-passcode-confirm > label {
+  margin: 0;
+
+  color: var(--text-secondary, #6b7280);
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.security-passcode-confirm-field {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
+
+  border: 1.5px solid var(--input-border);
+  border-radius: 10px;
+
+  background: var(--input-bg);
+  color: var(--text-muted);
+
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.security-passcode-confirm-field:focus-within {
+  border-color: var(--danger-color);
+  background: var(--bg-secondary);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.security-passcode-confirm-field.is-invalid {
+  border-color: var(--danger-color);
+}
+
+.security-passcode-confirm-icon {
+  flex-shrink: 0;
+
+  color: var(--text-muted);
+}
+
+.security-passcode-confirm-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary, #111827);
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-control);
+}
+
+.security-passcode-confirm-field input::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+.security-passcode-confirm-field input:disabled {
+  cursor: not-allowed;
+}
+
+.security-passcode-confirm-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 28px;
+  height: 28px;
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+
+  color: var(--text-muted);
+  cursor: pointer;
+
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.security-passcode-confirm-toggle:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.security-passcode-confirm-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.security-passcode-confirm-error {
+  margin: 0;
+
+  color: var(--danger-color);
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+}

@@ -1,0 +1,415 @@
+/* ==========================================
+   BIRTHDAY CALENDAR (Dashboard)
+========================================== */
+
+.birthday-calendar {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+}
+
+/* TWO-COLUMN SPLIT: calendar (~65%) + upcoming list (~35%) */
+.bday-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+    gap: 32px;
+}
+
+/* LEFT — calendar, centered within its area */
+.bday-left {
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+}
+.bday-cal {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* MONTH NAV */
+.bday-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.bday-nav h4 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.bday-nav button {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0;
+}
+.bday-nav button:hover {
+    background: var(--hover-bg);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+/* GRID */
+.bday-grid,
+.bday-weekdays,
+.bday-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+    padding-inline: 0;
+    box-sizing: border-box;
+}
+
+/* WEEKDAY LABELS */
+.bday-weekday {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    padding-bottom: 8px;
+    text-align: center;
+}
+
+/* DAY CELLS */
+.bday-cell {
+    position: relative;
+    height: auto;
+    min-height: 58px;
+    max-height: 84px;
+    aspect-ratio: 1.5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+    justify-self: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    font-family: var(--font-family);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+.bday-cell-blank {
+    cursor: default;
+    pointer-events: none;
+}
+.bday-cell:not(.bday-cell-blank):hover {
+    background: var(--hover-bg);
+}
+.bday-day-number {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1;
+}
+/* Birthday dates remain highlighted without a cake badge. */
+.bday-cell.has-birthday {
+    background: #b9d4fb;
+}
+.bday-cell.has-birthday:hover {
+    background: #a9c9f8;
+    border-color: var(--primary-color);
+}
+.bday-cell.has-birthday .bday-day-number {
+    color: var(--primary-color);
+    font-weight: 700;
+}
+.bday-cell.is-today {
+    border-color: var(--primary-color);
+}
+.bday-cell.is-selected {
+    background: var(--primary-light);
+    border-color: var(--primary-color);
+    box-shadow: inset 0 0 0 1px var(--primary-color);
+}
+
+/* Today's birthday: a filled blue cell, clearly stronger than the light
+   tint used for every other birthday date. */
+.bday-cell.has-birthday-today,
+.bday-cell.has-birthday-today:hover,
+.bday-cell.has-birthday-today.is-selected {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.bday-cell.has-birthday-today .bday-day-number {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.bday-cell.has-birthday-today.is-selected {
+    box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+/* ---------- BIRTHDAY TODAY ---------- */
+
+/* Sits above the scrollable upcoming list, so today's names are visible
+   without scrolling the right-hand panel. */
+.bday-today {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+
+    background: var(--primary-light);
+    border: 1px solid var(--primary-color);
+    border-radius: 12px;
+}
+
+.bday-today-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.bday-today-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    width: 24px;
+    height: 24px;
+
+    color: var(--primary-color);
+    background: var(--bg-secondary);
+    border-radius: 7px;
+}
+
+.bday-today-title {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.bday-today-badge {
+    flex-shrink: 0;
+    padding: 2px 8px;
+
+    color: #ffffff;
+    background: var(--primary-color);
+    border-radius: 999px;
+
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+}
+
+.bday-today-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    margin-top: 8px;
+    /* Many celebrants stay inside the panel; the first names never scroll. */
+    max-height: 10rem;
+    overflow-y: auto;
+}
+
+.bday-today-person {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.bday-today-person strong {
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bday-today-person span {
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.bday-today-empty {
+    margin: 8px 0 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+
+/* RIGHT — upcoming birthday list panel */
+.bday-side {
+    min-width: 0;
+    min-height: 0;
+    align-self: stretch;
+    /* Bound only the side panel; the calendar keeps its natural height. */
+    max-height: 32rem;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+}
+.bday-side h5 {
+    flex: 0 0 auto;
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+/* Two labelled groups: upcoming first (green accent), already celebrated
+   below (muted accent). Counts sit beside the headings. */
+.bday-side-h5 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 8px;
+    border-left: 3px solid transparent;
+}
+.bday-side-h5--upcoming {
+    color: var(--success-color, #16a34a);
+    border-left-color: var(--success-color, #16a34a);
+}
+.bday-side-h5--passed {
+    color: var(--text-muted);
+    border-left-color: var(--border-color);
+}
+.bday-count {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}
+/* One scroll container holds both groups, so the side panel keeps a single
+   scrollbar whatever the two lists add up to. */
+.bday-side-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+    flex: 1 1 auto;
+}
+.bday-side-scroll ul {
+    flex: 0 0 auto;
+    overflow-y: visible;
+}
+.bday-side-scroll .empty-state {
+    flex: 0 0 auto;
+}
+.bday-side ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 4px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    /* No per-section scrollbar: both lists flow inside .bday-side-scroll,
+       which owns the panel's single scrollbar. */
+    min-height: 0;
+    overflow-y: visible;
+    flex: 0 0 auto;
+}
+.bday-side li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    min-width: 0;
+}
+.bday-li-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.bday-li-info strong {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.bday-li-info span {
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+}
+.bday-empty {
+    min-height: 60px;
+}
+
+/* RESPONSIVE — stack calendar above the list on small screens */
+@media (max-width: 900px) {
+    .bday-main {
+        grid-template-columns: 1fr;
+    }
+    .bday-side {
+        max-height: 15rem;
+    }
+    .bday-side-scroll ul {
+        flex: 0 0 auto;
+        max-height: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .bday-cell {
+        height: 42px;
+        border-radius: 8px;
+    }
+    .bday-day-number {
+        font-size: 13px;
+    }
+    .bday-weekday {
+        font-size: 0.6rem;
+    }
+}

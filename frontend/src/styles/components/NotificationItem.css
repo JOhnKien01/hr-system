@@ -1,0 +1,493 @@
+/* ==========================================
+   NOTIFICATION ITEM (+ shared notification UI)
+   Used by the navbar dropdown and the Notification
+   Center page (/settings/notifications). The shell
+   (dropdown panel / page card) lives elsewhere;
+   everything here is row-level and shared.
+   All colors are theme tokens.
+========================================== */
+
+/* ── Scrollable list ──────────────────────── */
+
+.notification-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.notification-load-error {
+    padding: 12px;
+    margin-bottom: 10px;
+    color: var(--text-primary);
+    background: var(--danger-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notification-load-error button {
+    display: block;
+    margin-top: 8px;
+    padding: 4px 10px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.notification-loading {
+    padding: 18px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+/* ── Row ──────────────────────────────────── */
+
+.notification-item {
+    position: relative;
+    display: flex;
+    text-align: left;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+}
+
+.notification-item:hover {
+    background: var(--hover-bg);
+    border-color: rgba(13, 71, 161, 0.4);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.notification-item:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* A mutation in flight: visually calm, not clickable-styled. */
+.notification-item-pending {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.notification-unread {
+    background: linear-gradient(90deg, rgba(13, 71, 161, 0.08) 0%, var(--bg-secondary) 100%);
+    border: 1px solid rgba(13, 71, 161, 0.5);
+}
+
+.notification-unread-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--notification-accent, var(--primary-color));
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 7px;
+}
+
+/* Dropdown rows are slightly tighter than the page's. */
+.notification-item-compact {
+    padding: 12px;
+    border-radius: 12px;
+}
+
+/* ── Icon badge ───────────────────────────── */
+
+.notification-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--notification-accent, #2563eb) 12%, transparent);
+    color: var(--notification-accent, var(--primary-color));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+    border: 1px solid color-mix(in srgb, var(--notification-accent, #2563eb) 25%, transparent);
+}
+
+/* ── Content ──────────────────────────────── */
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-item-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+
+.notification-item h4 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.notification-name-link {
+    background: transparent;
+    text-align: left;
+    display: inline;
+    color: var(--notification-accent, var(--primary-color));
+    border: none;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: var(--primary-color);
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    border-radius: 3px;
+}
+
+.notification-name-link:hover {
+    text-decoration: underline;
+}
+
+.notification-name-link:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.notification-item p {
+    margin: 0 0 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notification-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.notification-time {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.notification-time-absolute {
+    opacity: 0.85;
+}
+
+/* ── State labels ─────────────────────────── */
+
+.unread-label {
+    color: var(--primary-color);
+    background: var(--hover-bg);
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.archived-label {
+    color: var(--text-secondary);
+    background: var(--bg-tertiary);
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ── Employee quick links ─────────────────── */
+
+.notification-personnel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.notification-personnel-list button {
+    background: transparent;
+    border: none;
+    padding: 2px 0;
+    text-align: left;
+    color: var(--primary-color);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.notification-personnel-list button:hover {
+    text-decoration: underline;
+}
+
+.notification-personnel-more {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+/* ── Three-dot action menu ────────────────── */
+
+.notification-menu {
+    position: relative;
+    flex-shrink: 0;
+    margin-top: 4px;
+}
+
+.notification-menu-button {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 7px;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.notification-menu-button:hover:not(:disabled) {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.notification-menu-button:disabled {
+    cursor: wait;
+}
+
+.notification-menu-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 30;
+
+    min-width: 160px;
+    padding: 6px;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: var(--card-shadow);
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.notification-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: left;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.notification-menu-item:hover:not(:disabled) {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.notification-menu-item:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.notification-menu-item-archive {
+    color: var(--text-secondary);
+}
+
+.notification-menu-item-archive:hover:not(:disabled) {
+    color: var(--warning-color);
+}
+
+/* ── Mark-all / actions row ───────────────── */
+
+.notification-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+    min-height: 44px;
+}
+
+.mark-all-button {
+    border: none;
+    background: transparent;
+    color: var(--primary-color);
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 6px;
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.mark-all-button:hover {
+    background: var(--hover-bg);
+}
+
+.mark-all-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* ── Tabs (center page) ───────────────────── */
+
+.notification-tabs {
+    display: flex;
+    gap: 4px;
+    width: fit-content;
+    padding: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-secondary);
+    flex-shrink: 0;
+}
+
+.notification-tab {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+
+.notification-tab:hover {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.notification-tab-active {
+    background: var(--primary-color);
+    color: var(--on-accent);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+
+.notification-tab-active:hover {
+    background: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.notification-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.notification-tab-active .notification-tab-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: var(--on-accent);
+}
+
+.notification-tab-count-zero {
+    visibility: hidden;
+}
+
+/* ── Empty state ──────────────────────────── */
+
+.no-notifications {
+    padding: 28px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: var(--text-muted);
+    gap: 8px;
+}
+
+.no-notifications svg {
+    display: block;
+    width: 56px;
+    height: 56px;
+    padding: 14px;
+    margin-bottom: 6px;
+    box-sizing: border-box;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    color: var(--text-muted);
+}
+
+.no-notifications h4 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.no-notifications p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    max-width: 340px;
+}
+
+/* ── Responsive ───────────────────────────── */
+
+@media (max-width: 560px) {
+    .notification-menu-list {
+        position: fixed;
+        top: auto;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        min-width: 0;
+    }
+}

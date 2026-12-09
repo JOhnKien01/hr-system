@@ -1,0 +1,337 @@
+/* ==========================================
+   NOT FOUND PAGE
+========================================== */
+
+.not-found-page {
+    width: 100%;
+
+    min-height: calc(100vh - 70px);
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    padding: 20px 24px;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    box-sizing: border-box;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   NOT FOUND CARD
+========================================== */
+
+.not-found-card {
+    width: min(100%, 700px);
+
+    background: var(--bg-secondary);
+
+    border-radius: 24px;
+
+    padding: 55px 45px;
+
+    text-align: center;
+
+    box-shadow:
+        0 10px 35px
+        var(--card-shadow);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    color: var(--text-primary);
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   NOT FOUND ICON
+========================================== */
+
+.not-found-icon {
+    width: 110px;
+
+    height: 110px;
+
+    margin: auto;
+
+    border-radius: 50%;
+
+    background: var(--hover-bg);
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    color: var(--primary-color);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   NOT FOUND BADGE
+========================================== */
+
+.not-found-badge {
+    display: inline-block;
+
+    margin-top: 28px;
+
+    margin-bottom: 18px;
+
+    padding: 8px 18px;
+
+    border-radius: 999px;
+
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    letter-spacing: 1px;
+}
+
+
+/* ==========================================
+   TITLE
+========================================== */
+
+.not-found-title {
+    font-size: var(--font-size-page-title);
+
+    font-weight: 700;
+
+    color: var(--text-primary);
+
+    margin:
+        0 0 15px;
+
+    transition:
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   DESCRIPTION
+========================================== */
+
+.not-found-text {
+    color: var(--text-muted);
+
+    line-height: 1.8;
+
+    font-size: 1rem;
+
+    max-width: 520px;
+
+    margin: auto;
+
+    transition:
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   BUTTON
+========================================== */
+
+.not-found-btn {
+    margin-top: 35px;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 14px 28px;
+
+    border: none;
+
+    border-radius: 14px;
+
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+
+    font-size: 15px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.3s ease,
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+.not-found-btn:hover {
+
+    background: var(--primary-hover);
+
+    transform: translateY(-3px);
+
+    box-shadow:
+        0 10px 20px
+        rgba(
+            37,
+            99,
+            235,
+            0.25
+        );
+}
+
+
+.not-found-btn:active {
+
+    transform:
+        translateY(-1px);
+}
+
+
+/* ==========================================
+   RESPONSIVE - TABLET / MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .not-found-page {
+
+        min-height: calc(100vh - 65px);
+
+        padding: 25px 18px;
+    }
+
+
+    .not-found-card {
+
+        padding: 40px 28px;
+
+        border-radius: 20px;
+    }
+
+
+    .not-found-title {
+
+        font-size: var(--font-size-page-title);
+    }
+
+
+    .not-found-text {
+
+        font-size: 15px;
+
+        line-height: 1.7;
+    }
+
+
+    .not-found-icon {
+
+        width: 90px;
+
+        height: 90px;
+    }
+
+
+    .not-found-btn {
+
+        padding:
+            13px 24px;
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+
+    .not-found-page {
+
+        padding:
+            20px 14px;
+    }
+
+
+    .not-found-card {
+
+        padding:
+            32px 20px;
+
+        border-radius: 18px;
+    }
+
+
+    .not-found-icon {
+
+        width: 78px;
+
+        height: 78px;
+    }
+
+
+    .not-found-badge {
+
+        margin-top: 22px;
+
+        margin-bottom: 14px;
+
+        padding:
+            7px 15px;
+
+        font-size: 12px;
+    }
+
+
+    .not-found-title {
+
+        font-size: var(--font-size-page-title);
+
+        line-height: 1.3;
+    }
+
+
+    .not-found-text {
+
+        font-size: 14px;
+    }
+
+
+    .not-found-btn {
+
+        width: 100%;
+
+        justify-content: center;
+
+        margin-top: 28px;
+    }
+
+}

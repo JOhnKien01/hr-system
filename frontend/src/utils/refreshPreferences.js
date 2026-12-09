@@ -1,0 +1,17 @@
+// Theme preferences live here (persisted on the user preferences JSON via
+// ThemeContext). The automatic refresh scheduler was removed in favor of the
+// WebSocket realtime push, so only the theme is normalized now.
+export const THEMES = ["light", "blue"];
+const DEFAULT_THEME = "light";
+
+export const normalizeTheme = (value) => {
+  const name = String(value ?? "").trim().toLowerCase();
+  return THEMES.includes(name) ? name : DEFAULT_THEME;
+};
+
+export function normalizeRefreshPreferences(prefs) {
+  const saved = prefs && typeof prefs === "object" && !Array.isArray(prefs)
+    ? prefs
+    : {};
+  return { theme: normalizeTheme(saved.theme) };
+}
