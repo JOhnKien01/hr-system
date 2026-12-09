@@ -39,6 +39,12 @@ export default function LeaveRecordsTab({
   const [newRowRequest, setNewRowRequest] = useState(0);
   const [viewRecord, setViewRecord] = useState(null);
   const [historyRecord, setHistoryRecord] = useState(null);
+  const [monetizeType, setMonetizeType] = useState(null);
+  const [monetizeDays, setMonetizeDays] = useState("");
+  const [monetizeDate, setMonetizeDate] = useState(
+    () => new Date().toISOString().slice(0, 10)
+  );
+  const [monetizing, setMonetizing] = useState(false);
   // The table projects balances live while a row is being edited; the cards
   // above it follow the same figures instead of lagging behind the save.
   const [liveBalances, setLiveBalances] = useState(null);
@@ -236,6 +242,11 @@ export default function LeaveRecordsTab({
               slBalance={liveBalances ? liveBalances.sl : summary.sl}
               caption={caption}
               annualOverview={visibleData?.annualOverview}
+              onMonetize={!addRestricted ? (type) => {
+                setMonetizeType(type);
+                setMonetizeDays("");
+                setMonetizeDate(new Date().toISOString().slice(0, 10));
+              } : null}
             />
 
             <LeaveLedgerTable
@@ -289,6 +300,86 @@ export default function LeaveRecordsTab({
           record={historyRecord}
           onClose={() => setHistoryRecord(null)}
         />
+      )}
+
+      {monetizeType && (
+        <div className="confirm-overlay force-light-theme" onMouseDown={() => { if (!monetizing) setMonetizeType(null); }}>
+          <div className="confirm-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="confirm-heading">
+              <h3 className="confirm-title">Monetize {monetizeType === "VL" ? "Vacation" : "Sick"} Leave</h3>
+            </div>
+            <p className="confirm-message">Enter the number of days to monetize. This will reduce the balance.</p>
+            <div className="confirm-form">
+              <label className="leave-inline-label">Days</label>
+              <input
+                type="number"
+                step="0.001"
+                min="0"
+                inputMode="decimal"
+                autoFocus
+                className="leave-inline-input"
+                value={monetizeDays}
+                disabled={monetizing}
+                onChange={(e) => setMonetizeDays(e.target.value)}
+              />
+              <label className="leave-inline-label">Date</label>
+              <input
+                type="date"
+                className="leave-inline-input"
+                value={monetizeDate}
+                disabled={monetizing}
+                onChange={(e) => setMonetizeDate(e.target.value)}
+              />
+            </div>
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="confirm-cancel-btn"
+                onClick={() => { if (!monetizing) setMonetizeType(null); }}
+                disabled={monetizing}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="confirm-primary-btn"
+                disabled={monetizing}
+                onClick={async () => {
+                  const days = Number(monetizeDays);
+                  if (!Number.isFinite(days) || days <= 0) {
+                    showError("Enter a valid number of days.", { key: "leave" });
+                    return;
+                  }
+                  setMonetizing(true);
+                  try {
+                    await createLeaveLedgerEntry(employeeId, {
+                      leaveType: monetizeType,
+                      transactionType: "LEAVE_DEDUCTION",
+                      period: monetizeDate.slice(0, 7),
+                      effectiveDate: monetizeDate,
+                      periodStart: monetizeDate,
+                      periodEnd: monetizeDate,
+                      earned: 0,
+                      absenceWithPay: days,
+                      absenceWithoutPay: null,
+                      particulars: "Monetization",
+                      reason: "Monetization",
+                    });
+                    showSuccess("Monetization recorded.");
+                    setMonetizeType(null);
+                    reload();
+                  } catch (err) {
+                    showError(err?.message || "Failed to record monetization.", { key: "leave" });
+                  } finally {
+                    setMonetizing(false);
+                  }
+                }}
+              >
+                {monetizing ? "Working…" : "Monetize"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

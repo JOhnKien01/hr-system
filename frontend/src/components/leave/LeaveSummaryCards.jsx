@@ -1,4 +1,4 @@
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Coins } from "lucide-react";
 
 const days = (value) => Number(value || 0).toFixed(3);
 
@@ -7,6 +7,7 @@ export default function LeaveSummaryCards({
   slBalance,
   caption = "Current available balance",
   annualOverview = null,
+  onMonetize = null,
 }) {
   // The overview is a tracking table for FL/ML, SPL and Wellness only; VL and SL
   // balances stay in the cards above and in the ledger itself.
@@ -28,6 +29,16 @@ export default function LeaveSummaryCards({
           <div className="leave-summary-card__label">Vacation Leave (VL)</div>
           <div className="leave-summary-card__value">{days(vlBalance)}</div>
           <div className="leave-summary-card__sub">{caption}</div>
+          {onMonetize && (
+            <button
+              type="button"
+              className="leave-monetize-button"
+              onClick={() => onMonetize("VL")}
+            >
+              <Coins size={14} />
+              Monetize
+            </button>
+          )}
         </div>
       </div>
       <div className="leave-summary-card leave-summary-card--sl">
@@ -38,6 +49,16 @@ export default function LeaveSummaryCards({
           <div className="leave-summary-card__label">Sick Leave (SL)</div>
           <div className="leave-summary-card__value">{days(slBalance)}</div>
           <div className="leave-summary-card__sub">{caption}</div>
+          {onMonetize && (
+            <button
+              type="button"
+              className="leave-monetize-button"
+              onClick={() => onMonetize("SL")}
+            >
+              <Coins size={14} />
+              Monetize
+            </button>
+          )}
         </div>
       </div>
     </div>

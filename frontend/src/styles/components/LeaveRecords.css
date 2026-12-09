@@ -142,6 +142,10 @@
 .leave-summary-card__label { font-weight: 600; }
 .leave-summary-card__value { font-size: 24px; font-weight: 700; color: var(--text-primary); }
 .leave-summary-card__sub { font-size: 12px; color: var(--text-muted); }
+.leave-monetize-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary); font-size: 12px; font-weight: 600; cursor: pointer; }
+.leave-monetize-button:hover { background: var(--bg-secondary); }
+.confirm-form { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.leave-inline-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 
 
 /* ==========================================
@@ -249,7 +253,8 @@
   text-align: left;
 }
 
-.leave-ledger.service-table tbody tr.leave-opening-row td.leave-total-label {
+.leave-ledger.service-table tbody tr.leave-opening-row td.leave-total-label,
+.leave-ledger.service-table tbody tr.leave-monetization-row td.leave-total-label {
   font-weight: 700;
   text-transform: uppercase;
   text-align: center;
