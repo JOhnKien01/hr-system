@@ -1,0 +1,368 @@
+# Deployment Guide — Windows server install
+
+> **Terminology (use these words consistently):**
+> - **Packaging** — turning the repo into a runnable app folder (`release/win-unpacked`).
+> - **Deployment** — installing that folder on a Windows machine, as a service, with config.
+> - **Release** — a versioned installer file (`DOTr-HRIS-Setup-<version>.exe`) produced by packaging + compiling.
+> - **Production** / **server PC** — the machine that runs the backend for everyone else; **client** — a machine that only opens the UI.
+>
+> The backlog of decisions and unfinished items lives in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md).
+> This file is the *how it works now* record. Read it before changing anything under
+> `desktop/`, the `build` block in `package.json`, `backend/app.js` static serving, or `installer/`.
+
+## 1. Runtime model
+
+```
+Windows boot
+  └─ MySQL service (existing MySQL*, or MySQL84 created by the setup)
+       └─ HRIS-Backend (Windows service, installed by us — nssm)
+            └─ "DOTr HRIS.exe" resources\backend\server.js   (Electron binary used as Node)
+                 ├─ Express API on http://127.0.0.1:5000/api
+                 ├─ serves the built UI (frontend/dist) on http://127.0.0.1:5000/
+                 └─ schedulers (reminders, retirement, contract end, maintenance, ...)
+
+User opens the desktop shortcut
+  └─ "DOTr HRIS.exe" (Electron window)
+       └─ loads http://127.0.0.1:5000  → same origin as the API
+```
+
+Two consequences that every future change must preserve:
+
+1. **The backend owns the process; the window is only a client.** Closing the UI must not stop
+   the service or its schedulers.
+2. **The window and the API share one origin.** The UI is served by Express, not loaded from
+   `file://`. Loading `frontend/dist/index.html` over `file://` breaks `/api` (it resolves to
+   `file:///api`) and makes requests cross-origin with `Origin: null`, which
+   `backend/utils/origins.js` rejects. Do not reintroduce `loadFile()` for the app window.
+
+Client machines run the same build in **client mode** (`HRIS_SERVER_URL`, or UDP auto-discovery on
+port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) § Client Mode.
+
+## 2. What exists (file map)
+
+| Path | Role |
+| --- | --- |
+| `package.json` → `build` | electron-builder config: `files`, `extraResources`, icon, output `release/` |
+| `package.json` → `package:dir` | build the frontend, then unpacked app folder |
+| `package.json` → `installer:build` | `package:dir` + compile `installer/hris.iss` |
+| `desktop/main.js` | Electron shell: splash, service health check, window, client discovery |
+| `backend/app.js` | serves `frontend/dist` + SPA fallback when the folder exists |
+| `backend/utils/backupService.js` | `BACKUP_DIR` env override (install dir is read-only) |
+| `installer/hris.iss` | Inno Setup script (install/uninstall) |
+| `installer/scripts/setup-database.ps1` | detects MySQL; installs/initializes/creates the DB when none exists |
+| `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once |
+| `installer/scripts/install-service.ps1` | registers/restarts the NSSM service, waits for `/api/health` |
+| `installer/scripts/uninstall-service.ps1` | stops + removes the service before files are deleted |
+| `installer/config/.env.template` | production env template with `__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__` placeholders |
+| `installer/mysql/mysql-8.4.x-winx64.msi` | MySQL Server payload (gitignored ~130 MB); the script refuses to compile without it |
+| `installer/tools/nssm.exe` | service manager (gitignored binary — copy from another checkout if missing) |
+| `installer/output/` | compiled installers (gitignored) |
+| `release/` | electron-builder output (gitignored) |
+
+`shared/tableIII.json` is required at runtime by `backend/utils/tableIII.js`
+(`require('../../shared/tableIII.json')`); it is shipped as an `extraResources` entry. A new
+runtime file outside `backend/` must be added there too, or the packaged backend crashes with
+`Cannot find module`.
+
+## 3. The pipeline, phase by phase (build → install)
+
+Everything below is sequential. `npm run installer:build` runs phases 2–4 in one command; each
+phase is also listed separately so a failure can be isolated and re-run.
+
+| Phase | What | Command | Gate — do not continue unless |
+| --- | --- | --- | --- |
+| 0 | Prerequisites on the build machine | see § 3.0 | Node 20+, Inno Setup 6, `nssm.exe`, MySQL MSI present |
+| 1 | Install dependencies | `npm ci` + `npm ci --prefix backend` + `npm ci --prefix frontend` | no errors; three `node_modules` exist |
+| 2 | Build the UI | `npm run build:frontend` | `frontend/dist/index.html` exists |
+| 3 | Package the app | `npm run package:dir` | `release\win-unpacked\DOTr HRIS.exe` exists |
+| 4 | Compile the installer | `ISCC.exe installer\hris.iss` | `installer\output\DOTr-HRIS-Setup-<version>.exe` exists |
+| 5 | Install on the server PC | run the setup `.exe` (admin) | exit 0, service Running, `/api/health` 200 |
+| 6 | Database provisioning | automatic, inside phase 5 | `.env` has DB settings; DB reachable |
+| 7 | Verify | § 7 checklist | every tick passes |
+| 8 | Upgrade / remove | § 5 | old config kept; service removed on uninstall |
+
+### 3.0 Phase 0 — prerequisites (once per build machine)
+
+- **Node 20+** and npm.
+- **Inno Setup 6** → `C:\Program Files (x86)\Inno Setup 6\ISCC.exe` (the `installer:build`
+  script hardcodes this path).
+- **`installer/tools/nssm.exe`** — gitignored; copy it from another checkout
+  (`installer/tools/` is ignored, so a fresh clone has none).
+- **`installer/mysql/mysql-8.4.x-winx64.msi`** — gitignored (~130 MB). The script **refuses to
+  compile** without it, so a setup that cannot provision a database is never built.
+
+### 3.1 Phase 1 — dependencies
+
+```powershell
+npm ci
+npm ci --prefix backend
+npm ci --prefix frontend
+```
+
+Do not skip `backend`/`frontend`: they are separate `package.json` files, and `package:dir` ships
+`backend/node_modules` as-is.
+
+### 3.2 Phase 2 — build the frontend
+
+```powershell
+npm run build:frontend      # = npm run build --prefix frontend
+```
+
+Output is `frontend/dist`. That folder is what the packaged Express serves — a stale or missing
+build is shipped as-is, so rebuild after any frontend change.
+
+### 3.3 Phase 3 — package the app (~1–3 min)
+
+```powershell
+npm run package:dir         # = build:frontend + electron-builder --dir
+```
+
+Output:
+
+```
+release\win-unpacked\DOTr HRIS.exe        double-clickable app
+release\win-unpacked\resources\...        asar (desktop shell) + extraResources
+```
+
+`extraResources` carries `frontend/dist`, `backend`, `backend/node_modules` and `shared`. If you
+add a runtime file outside those paths, add it here too (§ 2).
+
+**Fails if the installed service is running:** `EBUSY ... rmdir release\win-unpacked`. Stop the
+service first (see § 6), or build on a machine where the app is not installed.
+
+### 3.4 Phase 4 — compile the installer (~2–3 min, mostly compression)
+
+```powershell
+& 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\hris.iss
+```
+
+Output: `installer\output\DOTr-HRIS-Setup-<version>.exe` (≈246 MB with the MySQL payload).
+`<version>` comes from `#define AppVersion` in `installer/hris.iss` — bump it per release,
+together with the root `package.json` version.
+
+Shortcut for phases 2–4:
+
+```powershell
+npm run installer:build
+```
+
+### 3.5 Phase 5 — install on the server PC
+
+Copy the setup `.exe` to the target machine and run it (administrator). Unattended:
+
+```powershell
+.\DOTr-HRIS-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=C:\Temp\hris-install.log
+```
+
+What it does is detailed in § 4. The install is complete only when:
+
+```powershell
+(Get-Service HRIS-Backend).Status                  # Running
+curl.exe -s http://127.0.0.1:5000/api/health       # {"ok":true}
+```
+
+If health never comes up, the installer opens `.env` in Notepad — the usual cause is an empty
+`DB_PASSWORD` (an existing MySQL was detected, so nothing was provisioned).
+
+### 3.6 Phase 6 — database
+
+Automatic during phase 5 and **only on a first install** (an existing `.env` short-circuits it):
+
+- **No `MySQL*` service** → silent MSI, data dir `C:\ProgramData\HRIS\MySQL\Data`, `MySQL84`
+  service from a generated `my.ini`, random root password, `hris` database created, settings
+  written into `.env`.
+- **A `MySQL*` service exists** → untouched. `.env` gets host/port/name/user and an empty
+  `DB_PASSWORD` that the operator must fill in.
+
+The created database is **empty**. Import the schema and reference data before the first login —
+this is the blocking gap (§ 8.1). On the source machine (`hris` is populated):
+
+```powershell
+$dump = 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe'   # or 8.4
+& $dump -u root -p --no-data --routines --triggers hris  > hris-schema.sql
+& $dump -u root -p --no-create-info --complete-insert hris positions plantilla_information > hris-reference-data.sql
+```
+
+On the new server:
+
+```powershell
+$mysql = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
+& $mysql -u root -p hris < hris-schema.sql
+& $mysql -u root -p hris < hris-reference-data.sql
+```
+
+### 3.7 Phase 7 — verify
+
+Use the checklist in § 7. Do not hand a machine over before health, service status and one login
+through `http://127.0.0.1:5000` pass.
+
+### 3.8 Phase 8 — upgrade and remove
+
+Run the new setup over the existing install; `ProgramData\HRIS\config\.env`, logs and backups are
+kept, the service is replaced, MySQL is not re-provisioned. Removal keeps `ProgramData` and the
+database. See § 5.
+
+---
+
+## 4. What the installer does
+
+`installer/hris.iss`:
+
+- **Copies** `release/win-unpacked/*` → `{app}` (`C:\Program Files\DOTr HRIS`), plus
+  `tools\nssm.exe`, `scripts\*.ps1`, `config\.env.template`.
+- **Before** copying files (`ssInstall`): if `{app}\tools\nssm.exe` exists, runs
+  `uninstall-service.ps1` so an upgrade can replace a locked executable.
+- **Deletes** `{app}\resources` and `{app}\locales` first, so files removed between versions do
+  not linger.
+- **After** copying (`ssPostInstall`):
+  1. `init-config.ps1` → `setup-database.ps1`:
+     - **MySQL already present** (any service named `MySQL*`) → it is left completely alone: no
+       second copy, no password change, no database creation (the installer does not know its
+       credentials). `.env` gets an empty `DB_PASSWORD` and the operator fills it in.
+     - **No MySQL** → the bundled MSI is installed silently (`/qn`, binaries only), a data
+       directory is initialized under `C:\ProgramData\HRIS\MySQL\Data`, the `MySQL84` service is
+       created from a generated `my.ini`, a random 24-character root password is set, and the
+       `hris` database is created. The generated password goes into `.env`, so app and database
+       agree from the first start.
+  2. `init-config.ps1` — creates `C:\ProgramData\HRIS\{config,Logs,Backups}` and, **only if
+     `.env` is absent**, writes it from the template with the database settings from step 1, a
+     random 32-byte `SESSION_SECRET` (64 hex chars), a random 32-byte `BACKUP_ENCRYPTION_KEY`
+     (base64), absolute `BACKUP_DIR` / `LOG_FILE`, and the detected `MYSQLDUMP_PATH`.
+     An existing `.env` is **never** overwritten — replacing the session secret would sign every
+     user out, and the database password must survive upgrades. It also means an upgrade never
+     re-provisions MySQL.
+  3. `install-service.ps1` — removes any previous `HRIS-Backend`, installs it against `{app}`,
+     sets `ELECTRON_RUN_AS_NODE=1` + `ENV_FILE=C:\ProgramData\HRIS\config\.env`,
+     `SERVICE_AUTO_START`, `DependOnService <first MySQL* service>` (so a freshly installed
+     `MySQL84` is honoured), log files under `C:\ProgramData\HRIS\Logs`, restart on crash (5 s),
+     then polls `/api/health` for 30 s.
+  4. If health fails, the installer shows a message and opens `.env` in Notepad. The usual cause
+     is an empty `DB_PASSWORD`.
+- **Operator feedback:** the scripts run hidden, so the installer publishes what they decided:
+  - the wizard status line names each step ("Preparing the database (MySQL is installed only if
+    this machine has none)...", "Starting the backend service...");
+  - `C:\ProgramData\HRIS\Logs\install.log` is the full PowerShell transcript;
+  - `C:\ProgramData\HRIS\Logs\install-summary.txt` is one paragraph — MySQL installed, an existing
+    MySQL left alone, or an existing `.env` kept (it names the database being used). Interactive
+    installs show it in a message box; silent installs only write the files.
+  - A non-zero `init-config.ps1` exit code (template missing, MSI failed, data dir init failed)
+    stops the chain with a message pointing at `install.log` instead of silently continuing.
+- **Uninstall** (`usPostUninstall`): runs `uninstall-service.ps1` (stop + `nssm remove`), deletes
+  `{app}`, removes shortcuts, and tells the operator that `C:\ProgramData\HRIS` and the MySQL
+  database were kept.
+
+Installing and uninstalling both require administrator rights (`PrivilegesRequired=admin`).
+
+## 5. Install / upgrade / remove
+
+**Install or upgrade** — run the release `.exe`. For unattended installs:
+
+```powershell
+.\DOTr-HRIS-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=C:\Temp\hris-install.log
+```
+
+Upgrades keep `ProgramData\HRIS\config\.env`, logs and backups. If a release changes the config
+format, the operator edits `.env` by hand — there is no automatic merge.
+
+**Remove** — any of:
+
+- Settings → Apps → Installed apps → DOTr HRIS → Uninstall
+- `& 'C:\Program Files\DOTr HRIS\unins000.exe'` (admin)
+- Re-run the setup file and choose Remove
+
+To remove **everything** afterwards: `Remove-Item 'C:\ProgramData\HRIS' -Recurse -Force` and drop
+the database manually. The uninstaller never touches application data.
+
+## 6. Operating the server
+
+| Task | Command / location |
+| --- | --- |
+| Health check | `Invoke-WebRequest http://127.0.0.1:5000/api/health` → `{"ok":true}` |
+| UI | `http://127.0.0.1:5000` (other machines: `http://<server-ip>:5000`) |
+| Service status | `Get-Service HRIS-Backend` |
+| Database service (only if the setup installed one) | `Get-Service MySQL84`; data in `C:\ProgramData\HRIS\MySQL\Data`; root password in `.env`; log `ProgramData\HRIS\Logs\mysql-error.log` |
+| Start / stop / restart | `& 'C:\Program Files\DOTr HRIS\tools\nssm.exe' start\|stop\|restart HRIS-Backend` (admin) |
+| App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (rotated at 10 MB) |
+| Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`) |
+| Configuration | `C:\ProgramData\HRIS\config\.env` — edit, then **restart the service** |
+| Install log (what the setup did about MySQL) | `C:\ProgramData\HRIS\Logs\install.log` + `install-summary.txt` — written on every install, including silent ones |
+| Backups | `C:\ProgramData\HRIS\Backups` (via `BACKUP_DIR`) |
+| Port | `PORT=` in `.env`; clients learn the URL from the UDP broadcast, but the firewall rule and the installer assume 5000 |
+
+The port is deliberately fixed. If 5000 is taken in production that is a real conflict: the app
+shows "The DOTr HRIS backend service is not running" instead of silently moving to another port,
+because the firewall rule, the service and every client point at 5000.
+
+## 7. Verification (what was actually run — 2026-12-09)
+
+Run on a Windows 11 machine with MySQL 8, using a clone and a throwaway database
+(`hris_deploy_test`), not on a clean VM:
+
+- ✅ `npm run package:dir` → `release/win-unpacked/DOTr HRIS.exe`, login window, bundled backend answers `/api/health`.
+- ✅ Service install: `Running` + `AUTO_START`, `DependOnService MySQL80`, logs written, schedulers started.
+- ✅ UI closed → `/api/health` still 200, service still Running (background runtime requirement).
+- ✅ Packaged app never spawns a second backend: pointed at a dead port, it stays on the splash with an error and starts no child process.
+- ✅ `npm run installer:build` → setup includes the MySQL payload (246 MB).
+- ✅ Silent install to `Program Files`: install exit 0, service Running from the install dir, health 200, Start Menu + Public Desktop shortcuts, `nodemon`/`tests`/`scripts` absent from the package, `shared/tableIII.json` present.
+- ✅ Existing `.env` untouched by an install over it; fresh generation produces a 64-char session secret, 44-char base64 backup key, absolute paths, detected `mysqldump`, and is idempotent on re-run.
+- ✅ Database detection: with `MySQL80` present, `setup-database.ps1` returns the settings and installs nothing (no second copy, no password change); the generated `.env` then carries `DB_HOST/PORT/NAME/USER` and an empty `DB_PASSWORD`.
+- ✅ Compile guard: renaming the MySQL MSI away makes `ISCC` abort with "MySQL payload missing"; the setup grows from 120 MB to 246 MB when the payload is included.
+- ✅ Installer feedback: the wizard status line, the message box and
+  `Logs\install-summary.txt` / `install.log` report each decision; installing over an existing
+  `.env` reports "Existing configuration was kept ... uses database 'hris_deploy_test'".
+- ✅ Silent uninstall: service removed, port freed, `Program Files` gone, shortcuts gone, `ProgramData` kept.
+
+Not verified: a clean Windows VM, the MySQL provisioning branch itself (MSI install → initialize →
+service → password → database), database schema loading, and reboot persistence (the service is
+`AUTO_START` and starts correctly by hand, but no reboot was performed).
+
+## 8. Known gaps (in priority order)
+
+1. **No schema/reference-data bootstrap.** The installer creates an **empty** `hris` database;
+   nothing imports the 42 tables, triggers, routines or the reference rows (`positions`,
+   `plantilla_information`, organizational units, statuses, ...). A fresh machine therefore gets a
+   running backend whose queries fail. This is the blocking item for a real deployment.
+2. **MySQL provisioning is unverified end to end.** Detection and config generation were exercised
+   against an existing MySQL 8.0, and the MSI's behaviour was inspected (binaries only, no
+   property-driven configuration), but the "install 8.4 → initialize → service → password →
+   database" branch has never actually run — it would install a second MySQL on the dev machine.
+   Validate it on the clean VM first.
+3. **Uninstall keeps MySQL.** The uninstaller removes only `HRIS-Backend`; a `MySQL84` service and
+   its data directory under `C:\ProgramData\HRIS\MySQL` stay behind on purpose (data safety). There
+   is no option to remove them.
+4. **No clean-VM run** — the current evidence is same-machine.
+5. **Package version is manual** — bump `#define AppVersion` in `installer/hris.iss` together
+   with `package.json`.
+6. **No update feed** — upgrades are "run the new setup over the old one". Do not implement
+   `git pull` on a production machine.
+
+## 9. Troubleshooting (failures seen while building this)
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `Cannot find module '../../shared/tableIII.json'` | `shared/` not packaged | keep the `extraResources` entry for `shared` |
+| Backend child exits with `Cannot find module 'express'` | `backend/node_modules` not packaged | keep the separate `extraResources` entry for `backend/node_modules` |
+| Blank window / requests to `file:///api` / CORS `Origin: null` | UI loaded with `loadFile()` | load `http://127.0.0.1:<PORT>`; Express serves `frontend/dist` |
+| `SESSION_SECRET is required for password-change OTP hashing` | env file not found | `ENV_FILE` must point at `C:\ProgramData\HRIS\config\.env`; for dev runs it is `backend/.env.local` |
+| `EBUSY ... rmdir release\win-unpacked` while packaging | installed service is running from that folder | stop the service, rebuild, start it again |
+| `ECONNREFUSED` / `ETIMEDOUT` in `backend-err.log`, health never 200 | wrong `DB_PASSWORD`/`DB_NAME` in `.env` | edit `.env`, restart the service |
+| `ISCC` aborts with "MySQL payload missing" | the gitignored MSI is absent from the build machine | copy `mysql-8.4.x-winx64.msi` into `installer\mysql\` |
+| Installer health check fails, `DB_PASSWORD` empty | an existing MySQL was found, so nothing was provisioned | fill `DB_PASSWORD` in `.env`, restart the service |
+| "I saw no MySQL message at all" | two legitimate reasons, both logged: an existing `MySQL*` service means nothing is installed on purpose, and an existing `.env` means the whole config step is skipped | read `ProgramData\HRIS\Logs\install-summary.txt`; it names the branch taken and the database in use |
+| MySQL provisioning fails (`msiexec` non-zero, service will not start) | datadir/port conflict, missing VC++ runtime, or a half-installed MSI | read `ProgramData\HRIS\Logs\mysql-install.log` and `mysql-error.log`; remove the `MySQL84` service before retrying |
+| Two backend instances / duplicated reminders | packaged app spawned its own backend | packaged builds must only attach (already enforced in `desktop/main.js`); never start `node server.js` by hand on the server |
+| Service starts before the database is ready | missing dependency | keep `DependOnService` set to the MySQL service name |
+| `nssm.exe` opens a GUI and hangs a script | `nssm version` / no arguments is not a CLI command | always pass an explicit command (`install`, `set`, `start`, `status`) |
+
+## 10. Rules for future agents
+
+- Read this file and [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) before touching packaging.
+- Never commit `installer/output/`, `release/`, `installer/tools/*.exe`, or any `.env`.
+- Never overwrite an existing `C:\ProgramData\HRIS\config\.env`, and never hardcode secrets in
+  the installer — generate them at install time.
+- Keep the packaged app **attach-only**; a spawned second backend double-runs schedulers
+  (reminders, accrual, retirement).
+- Anything the backend reads at runtime from outside `backend/` must be added to
+  `extraResources`, or the installed app breaks while the dev build works.
+- Packaging scripts are not covered by automated tests. After any change under `desktop/`,
+  `backend/app.js` static serving, or `installer/`, re-run § 7 by hand and update § 7 and § 8.

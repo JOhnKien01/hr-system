@@ -17,6 +17,13 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-09 — Desktop shell: packaged builds are attach-only and load the UI from the backend origin
+
+- **Module:** desktop — `desktop/main.js`; backend — `backend/app.js`; docs — `DEPLOYMENT_GUIDE.md`.
+- **Summary:** Packaged (non-dev) builds no longer spawn or stop a backend process: `ensureBackendStartedOrReady` only waits for/attaches to the already-running HRIS-Backend service and reports an error if it never becomes ready, so schedulers cannot run twice. The main window now loads `http://127.0.0.1:<PORT>/` in production (and the resolved server URL in client mode) instead of `loadFile(frontend/dist/index.html)`, matching the guide's single-origin invariant. `backend/app.js` serves `frontend/dist` with an SPA fallback when the build output exists, so the backend origin actually returns the UI.
+- **Checks:** `node -c` on both files; backend started and `/api/health` returned `{"ok":true}` and `/` returned the built `index.html`; existing backend tests `sessionGuard` and `permissionEnforcement` still pass.
+- **DB/breaking changes:** none.
+
 ### 2026-12-09 — Position forms: salary grade can no longer go negative
 
 - **Module:** frontend — `components/position-history/PositionCreateModal.jsx`, `components/position-history/PositionEditDrawer.jsx`, `tests/positionCreate.test.mjs`; docs — `FRONTEND_GUIDE.md`.

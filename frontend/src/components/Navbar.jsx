@@ -37,24 +37,15 @@ export default function Navbar() {
   } = useAccountDisplay();
 
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
-  const [avatarRetry, setAvatarRetry] = useState(0);
-  const [hasRetried, setHasRetried] = useState(false);
-  const avatarSrc = avatarRetry > 0 && accountPicture
-    ? `${accountPicture}${accountPicture.includes("?") ? "&" : "?"}r=${avatarRetry}`
-    : (accountPicture || "");
+  const avatarSrc = accountPicture || "";
   const avatarShowsInitials = !accountPicture || failedAvatarSrc === accountPicture;
 
   useEffect(() => {
     setFailedAvatarSrc("");
-    setAvatarRetry(0);
-    setHasRetried(false);
   }, [accountPicture]);
 
   useEffect(() => {
-    const retry = () => {
-      setFailedAvatarSrc("");
-      setAvatarRetry((n) => n + 1);
-    };
+    const retry = () => setFailedAvatarSrc("");
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
   }, []);
@@ -329,13 +320,6 @@ export default function Navbar() {
                     onLoad={() => setFailedAvatarSrc("")}
                     onError={() => {
                       setFailedAvatarSrc(accountPicture);
-                      if (!hasRetried) {
-                        setHasRetried(true);
-                        window.setTimeout(() => {
-                          setFailedAvatarSrc("");
-                          setAvatarRetry((n) => n + 1);
-                        }, 2000);
-                      }
                     }}
                   />
                 )}
