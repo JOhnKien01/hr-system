@@ -458,8 +458,24 @@ async function ensureBackendStartedOrReady(statusCb) {
     statusCb({ message: 'Waiting for backend service…' });
     const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
     if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
-    if (ready) return { ok: true, started: false };
-    return { ok: false, reason: 'The DOTr HRIS backend service is not running. Start the HRIS-Backend service and try again.' };
+    if (!ready) {
+      return { ok: false, reason: 'The DOTr HRIS backend service is not running. Start the HRIS-Backend service and try again.' };
+    }
+    statusCb({ message: 'Server responding. Verifying database connection...' });
+    try {
+      const healthRes = await fetch(`http://${BACKEND_HOST}:${BACKEND_PORT}/api/health`);
+      const health = await healthRes.json().catch(() => ({}));
+      const db = health && health.database ? health.database : null;
+      if (!health || health.ok !== true || !db || db.ok !== true) {
+        const dbPort = db ? db.port : 3306;
+        return { ok: false, reason: `Backend is running but cannot reach the database (port ${dbPort}). Check DB_HOST/DB_PORT/DB_PASSWORD/DB_NAME in the installed .env and restart the HRIS-Backend service.` };
+      }
+      statusCb({ message: `Database connected (${db.host}:${db.port}, ${db.name}).` });
+    } catch (err) {
+      return { ok: false, reason: `Backend is running but the database check failed: ${err && err.message ? err.message : 'unknown error'}.` };
+    }
+    statusCb({ message: 'Connecting frontend to backend...' });
+    return { ok: true, started: false };
   }
 
   if (backendProcess && backendStartedByApp) {
