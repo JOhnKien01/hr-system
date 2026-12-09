@@ -41,7 +41,7 @@
     ],
     "win": {
       "target": "dir",
-      "icon": "desktop/assets/app-icon256.ico"
+      "icon": "desktop/assets/app-icon.ico"
     }
   },
   "devDependencies": {

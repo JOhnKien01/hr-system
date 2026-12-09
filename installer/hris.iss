@@ -16,7 +16,7 @@ Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64
-SetupIconFile=..\desktop\assets\app-icon256.ico
+SetupIconFile=..\desktop\assets\app-icon.ico
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
