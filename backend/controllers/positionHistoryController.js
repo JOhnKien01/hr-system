@@ -1092,6 +1092,172 @@ exports.updatePosition = async (req, res) => {
   }
 };
 
+<<<<<<< HEAD
+=======
+// ── CREATE ─────────────────────────────────────────────────────────────────
+//
+// A brand-new plantilla item. The route is ADMIN-ONLY (see
+// routes/positionHistoryRoutes.js). This handler touches only the existing
+// plantilla_information columns the editor already writes, and checks the
+// schema's UNIQUE(position_id, item_number, plantilla_year) plus every foreign
+// key before inserting, so a bad request answers 400/409 instead of surfacing a
+// raw MySQL 500. Employee assignment is NOT part of creation: an empty item is
+// Vacant until a service record puts somebody in it.
+
+async function plantillaItemExists(connection, payload) {
+  const [rows] = await connection.query(
+    `SELECT plantilla_id FROM plantilla_information
+      WHERE position_id = ? AND item_number <=> ? AND plantilla_year <=> ?
+      LIMIT 1`,
+    [payload.position_id, payload.item_number, payload.plantilla_year],
+  );
+  return rows.length > 0;
+}
+
+exports.getPositionCreateOptions = async (req, res) => {
+  try {
+    res.json({ options: await loadPositionOptions() });
+  } catch (err) {
+    log.error('get_position_create_options_failed', { error: formatError(err) });
+    res.status(500).json({ error: 'Could not load the position form options. Please try again.' });
+  }
+};
+
+exports.createPosition = async (req, res) => {
+  const payload = positionEditPayload(req);
+  const missing = ['position_id', 'item_number', 'plantilla_year', 'salary_grade']
+    .filter((column) => payload[column] === null || payload[column] === undefined);
+
+  if (missing.length) {
+    return res.status(400).json({
+      error: 'Position title, plantilla item number, plantilla year and salary grade are required.',
+    });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const badForeignKey = await invalidPositionForeignKey(connection, payload);
+    if (badForeignKey) {
+      await connection.rollback();
+      return res.status(400).json({ error: `Choose a valid ${badForeignKey}.` });
+    }
+    if (await plantillaItemExists(connection, payload)) {
+      await connection.rollback();
+      return res.status(409).json({
+        error: 'A plantilla item with this position, item number, and year already exists.',
+      });
+    }
+
+    const columns = Object.keys(payload);
+    const [inserted] = await connection.query(
+      `INSERT INTO plantilla_information (${columns.map((column) => `\`${column}\``).join(', ')})
+       VALUES (${columns.map(() => '?').join(', ')})`,
+      columns.map((column) => payload[column]),
+    );
+    await connection.commit();
+
+    const [row, [occupants]] = await Promise.all([
+      loadPositionEditRow(inserted.insertId),
+      pool.query(POSITION_OCCUPANT_SQL, [inserted.insertId]),
+    ]);
+    const position = serializePositionForEdit(row, occupants[0]);
+
+    await logSystemEvent({
+      action: 'added position',
+      description: `Created plantilla item ${position.plantillaNumber} (${position.positionTitle}).`,
+      actor: resolveAuditActor(req.user),
+    });
+
+    res.status(201).json({ message: 'Position added successfully.', position });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    log.error('create_position_failed', { error: formatError(err) });
+    res.status(500).json({ error: 'Could not add this position. Please try again.' });
+  } finally {
+    connection.release();
+  }
+};
+
+// ── DELETING A PLANTILLA ITEM ───────────────────────────────────────────────
+//
+// Administrative cleanup for a plantilla item that was entered by mistake. A
+// row that any employee record, service record (even a voided one) or manually
+// entered previous holder still points at is NEVER deleted — those rows are the
+// history — so the request is refused with the reference counts instead. The
+// delete removes only the plantilla_information row.
+
+async function plantillaReferenceCounts(connection, plantillaId) {
+  const [[counts]] = await connection.query(
+    `SELECT
+       (SELECT COUNT(*) FROM official_employment WHERE plantilla_id = ?) AS employment,
+       (SELECT COUNT(*) FROM service_record WHERE plantilla_id = ?) AS service_records,
+       (SELECT COUNT(*) FROM position_history_manual WHERE plantilla_id = ?) AS manual_holders`,
+    [plantillaId, plantillaId, plantillaId],
+  );
+  return {
+    employment: Number(counts.employment) || 0,
+    serviceRecords: Number(counts.service_records) || 0,
+    manualHolders: Number(counts.manual_holders) || 0,
+  };
+}
+
+exports.deletePosition = async (req, res) => {
+  const plantillaId = Number(req.params.plantillaId);
+
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [rows] = await connection.query(
+      `SELECT pl.plantilla_id, pl.item_number, pl.plantilla_year,
+              pos.position_code, pos.position_title
+         FROM plantilla_information pl
+         JOIN positions pos ON pos.position_id = pl.position_id
+        WHERE pl.plantilla_id = ?
+        FOR UPDATE`,
+      [plantillaId],
+    );
+    const position = rows[0];
+    if (!position) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'That plantilla item no longer exists.' });
+    }
+
+    const references = await plantillaReferenceCounts(connection, plantillaId);
+    const total = references.employment + references.serviceRecords + references.manualHolders;
+    if (total > 0) {
+      await connection.rollback();
+      return res.status(409).json({
+        error:
+          'This plantilla item is still referenced by employee records, service records, or previous holders, ' +
+          'so it cannot be deleted. Those records are the history and are never removed.',
+        references,
+      });
+    }
+
+    await connection.query('DELETE FROM plantilla_information WHERE plantilla_id = ?', [plantillaId]);
+    await connection.commit();
+
+    await logSystemEvent({
+      action: 'deleted position',
+      description: `Deleted plantilla item ${formatPlantillaNumber(position)} (${position.position_title}).`,
+      actor: resolveAuditActor(req.user),
+    });
+
+    res.json({ message: 'Position deleted successfully.' });
+  } catch (err) {
+    await connection?.rollback().catch(() => {});
+    log.error('delete_position_failed', { error: formatError(err) });
+    res.status(500).json({ error: 'Could not delete this position. Please try again.' });
+  } finally {
+    connection?.release();
+  }
+};
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 // ── MANUALLY ENTERED PREVIOUS HOLDERS ───────────────────────────────────────
 //
 // These rows are stored separately from personnel/service_record on purpose.

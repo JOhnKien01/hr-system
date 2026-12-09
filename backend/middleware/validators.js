@@ -734,6 +734,31 @@ exports.positionUpdateRules = [
   optionalIntegerRule('organizationalUnitId', 'Organizational unit'),
 ];
 
+<<<<<<< HEAD
+=======
+// Creating a plantilla item: the same schema bounds as the updater, but the
+// four core columns are REQUIRED (the table allows NULL item_number/year, the
+// office does not want half-identified slots) and no plantilla id is known yet.
+exports.positionCreateRules = [
+  body('itemNumber').trim().notEmpty()
+    .withMessage('Plantilla item number is required').bail()
+    .isLength({ max: 30 }).withMessage('Plantilla item number must be 30 characters or fewer'),
+  body('plantillaYear').toInt()
+    .isInt({ min: 1901, max: 2155 }).withMessage('Plantilla year must be between 1901 and 2155'),
+  body('positionId').toInt()
+    .isInt({ min: 1 }).withMessage('Choose a valid position title'),
+  body('salaryGrade').toInt()
+    .isInt({ min: 1, max: 127 }).withMessage('Salary grade must be between 1 and 127'),
+  optionalIntegerRule('ppaAttributionId', 'P/P/A attribution'),
+  optionalIntegerRule('operatingUnitId', 'Operating unit'),
+  optionalIntegerRule('areaId', 'Area code'),
+  optionalIntegerRule('areaTypeId', 'Area type'),
+  optionalIntegerRule('placeAssignmentId', 'Place of assignment'),
+  optionalIntegerRule('positionLevelId', 'Position level'),
+  optionalIntegerRule('organizationalUnitId', 'Organizational unit'),
+];
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 exports.serviceRecordParams = serviceRecordParams;
 exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;

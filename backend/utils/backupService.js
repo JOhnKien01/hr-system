@@ -4,7 +4,14 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 
+<<<<<<< HEAD
 const BACKUP_DIR = path.join(__dirname, '..', 'storage', 'backups');
+=======
+// Allow the install layout (read-only Program Files) to relocate backups via env.
+const BACKUP_DIR = process.env.BACKUP_DIR && String(process.env.BACKUP_DIR).trim()
+  ? path.resolve(String(process.env.BACKUP_DIR).trim())
+  : path.join(__dirname, '..', 'storage', 'backups');
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 
 function ensureBackupDir() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });

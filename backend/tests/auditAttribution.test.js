@@ -87,7 +87,11 @@ const baseStubs = {
   '../config/db': { pool: fakePool },
   '../utils/logger': { createLogger: () => noopLogger, formatError: (err) => err.message },
   '../utils/mailer': { sendVerificationPin: async () => ({ sent: true }), sendResetEmail: async () => ({ sent: true }) },
+<<<<<<< HEAD
   '../utils/sessionStore': { destroyUserSessions: async () => {} },
+=======
+  '../utils/sessionStore': { destroyUserSessions: async () => {}, hasActiveSession: async () => false, setUserCurrentSession: async () => {}, clearUserCurrentSession: async () => {} },
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 };
 
 const authRouter = withStubs(baseStubs, () => require('../middleware/auth'));

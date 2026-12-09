@@ -13,7 +13,10 @@
   "dependencies": {
     "chart.js": "^4.5.1",
     "cors": "^2.8.6",
+<<<<<<< HEAD
     "jspdf": "^4.2.1",
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     "jszip": "^3.10.2",
     "lucide-react": "^1.52.0",
     "pdf-lib": "^1.17.1",

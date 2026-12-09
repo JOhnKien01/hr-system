@@ -42,6 +42,15 @@ export async function connectCloud() {
   return response.json();
 }
 
+<<<<<<< HEAD
+=======
+export async function disconnectCloud() {
+  const response = await fetch(`${BASE}/cloud/disconnect`, { method: "POST", credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not disconnect Google Drive.");
+  return response.json();
+}
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 export async function listCloudBackups() {
   const response = await fetch(`${BASE}/cloud`, { credentials: "include" });
   if (!response.ok) throw await readError(response, "Could not list cloud backups.");

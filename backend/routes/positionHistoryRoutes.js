@@ -8,10 +8,18 @@ const {
   manualHolderIdParams,
   positionManualHolderRules,
   positionUpdateRules,
+<<<<<<< HEAD
 } = require('../middleware/validators');
 const { requireSession } = require('../middleware/auth');
 const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
 const { requirePermission } = require('../middleware/permissions');
+=======
+  positionCreateRules,
+} = require('../middleware/validators');
+const { requireSession } = require('../middleware/auth');
+const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+const { requirePermission, requireAdmin } = require('../middleware/permissions');
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 
 // Position Title History reads plantilla items, holders and service records —
 // personnel data — so the whole router requires a signed-in session, exactly
@@ -47,6 +55,31 @@ router.get(
   positionHistoryController.getPositionForEdit
 );
 
+<<<<<<< HEAD
+=======
+// Create a new plantilla item. ADMIN ONLY by product decision (2026-12-08):
+// every role's default permission set grants plantilla.create, so the role
+// check is explicit here instead of delegated to a per-user override. The
+// session guard comes from router.use above; no request/approval workflow is
+// introduced — the row is written directly, like the editor's update.
+router.post(
+  '/positions',
+  requireAdmin,
+  positionCreateRules,
+  handleValidationErrors,
+  requirePasscodeForDestructiveAction,
+  positionHistoryController.createPosition
+);
+
+// Form options for the create modal (no plantilla row exists yet, so the
+// /positions/:plantillaId/edit endpoint cannot be used for this).
+router.get(
+  '/positions/options',
+  requirePermission('plantilla', 'view'),
+  positionHistoryController.getPositionCreateOptions
+);
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 router.put(
   '/positions/:plantillaId',
   requirePermission('plantilla', 'edit'),
@@ -56,6 +89,21 @@ router.put(
   positionHistoryController.updatePosition
 );
 
+<<<<<<< HEAD
+=======
+// Admin-only cleanup of a plantilla item that nothing references yet. The row
+// is refused while an employee, service record or manual holder points at it,
+// and the passcode is re-verified server-side like every destructive action.
+router.delete(
+  '/positions/:plantillaId',
+  requireAdmin,
+  plantillaIdParams,
+  handleValidationErrors,
+  requirePasscodeForDestructiveAction,
+  positionHistoryController.deletePosition
+);
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 // Manually entered PREVIOUS holders only. These routes can never touch an
 // employee, a service record, or the automatically detected current holder.
 router.post(

@@ -90,25 +90,46 @@ export default function Sidebar({ isOpen, onToggle }) {
   const [hoverId, setHoverId] = useState(null);
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
   const [avatarLoaded, setAvatarLoaded] = useState(false);
+<<<<<<< HEAD
   const [avatarRetry, setAvatarRetry] = useState(0);
   const [hasRetried, setHasRetried] = useState(false);
   const avatarSrc = avatarRetry > 0 && picture
     ? `${picture}${picture.includes("?") ? "&" : "?"}r=${avatarRetry}`
     : picture;
+=======
+  const avatarImgRef = useRef(null);
+  const avatarSrc = picture || "";
+
+  // Cached images never fire `onLoad`, so check completeness after the URL
+  // changes and flip the avatar visible if it already loaded.
+  useEffect(() => {
+    const img = avatarImgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setAvatarLoaded(true);
+    }
+  }, [avatarSrc]);
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 
   // Reset load state whenever the picture URL changes.
   useEffect(() => {
     setAvatarLoaded(false);
+<<<<<<< HEAD
     setAvatarRetry(0);
     setHasRetried(false);
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   }, [picture]);
 
   // Retry once on reconnect.
   useEffect(() => {
+<<<<<<< HEAD
     const retry = () => {
       setAvatarLoaded(false);
       setAvatarRetry((n) => n + 1);
     };
+=======
+    const retry = () => setAvatarLoaded(false);
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
   }, []);
@@ -272,6 +293,10 @@ export default function Sidebar({ isOpen, onToggle }) {
                  <span className="sb-pic__initials" aria-hidden>{initials || "?"}</span>
                  {picture && (
                    <img
+<<<<<<< HEAD
+=======
+                     ref={avatarImgRef}
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                      src={avatarSrc}
                      alt=""
                      aria-hidden
@@ -279,6 +304,7 @@ export default function Sidebar({ isOpen, onToggle }) {
                      onLoad={() => setAvatarLoaded(true)}
                      onError={() => {
                        setAvatarLoaded(false);
+<<<<<<< HEAD
                        if (!hasRetried) {
                          setHasRetried(true);
                          window.setTimeout(() => {
@@ -286,6 +312,8 @@ export default function Sidebar({ isOpen, onToggle }) {
                            setAvatarRetry((n) => n + 1);
                          }, 2000);
                        }
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                      }}
                    />
                  )}

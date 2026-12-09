@@ -6,7 +6,11 @@ const assert = require('node:assert');
 const bcrypt = require('bcryptjs');
 const app = require('../app');
 
+<<<<<<< HEAD
 const PORT = 5099;
+=======
+const PORT = 5100;
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 const BASE = `http://127.0.0.1:${PORT}`;
 const EMAIL = 'session-guard-check@hrsystem.local';
 const PASSWORD = 'GuardCheck123!';

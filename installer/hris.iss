@@ -1,0 +1,51 @@
+#define AppName "DOTr HRIS"
+#define AppVersion "1.0.0"
+#define AppPublisher "Department of Transportation"
+#define AppExeName "DOTr HRIS.exe"
+
+[Setup]
+AppId={{B8F3A2C1-4D5E-6F70-8A9B-0C1D2E3F4A5B}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher={#AppPublisher}
+DefaultDirName={pf}\DOTr HRIS
+DefaultGroupName={#AppName}
+OutputDir=installer\output
+OutputBaseFilename=DOTr-HRIS-Setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+PrivilegesRequired=admin
+ArchitecturesInstallIn64BitMode=x64
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Files]
+Source: "release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "installer\tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "installer\scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "installer\config\.env.template"; DestDir: "{app}\config"; Flags: ignoreversion
+
+[Dirs]
+Name: "{commonappdata}\HRIS\config"
+Name: "{commonappdata}\HRIS\Logs"
+Name: "{commonappdata}\HRIS\Backups"
+
+[Run]
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-service.ps1"" -NssmPath ""{app}\tools\nssm.exe"""; Flags: runhidden waituntilterminated; Check: ServiceExists
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\setup-database.ps1"" -MsiPath ""{app}\..\installer\mysql\mysql-8.4.x-winx64.msi"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -ConfigDir ""{commonappdata}\HRIS\config"""; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\init-config.ps1"" -AppDir ""{app}"" -ConfigDir ""{commonappdata}\HRIS\config"" -LogsDir ""{commonappdata}\HRIS\Logs"" -BackupsDir ""{commonappdata}\HRIS\Backups"" -TemplatePath ""{app}\config\.env.template"""; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-service.ps1"" -AppDir ""{app}"" -NssmPath ""{app}\tools\nssm.exe"" -EnvFile ""{commonappdata}\HRIS\config\.env"" -LogsDir ""{commonappdata}\HRIS\Logs"""; Flags: runhidden waituntilterminated
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-service.ps1"" -NssmPath ""{app}\tools\nssm.exe"""; Flags: runhidden waituntilterminated
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
+Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"
+
+[Code]
+function ServiceExists(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\tools\nssm.exe'));
+end;

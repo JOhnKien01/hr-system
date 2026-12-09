@@ -87,6 +87,7 @@ export default function EmployeeLogin() {
 
   useEffect(() => {
     let active = true;
+<<<<<<< HEAD
     getGoogleAuthStatus()
       .then((res) => {
         if (active) setGoogleEnabled(Boolean(res?.enabled));
@@ -95,6 +96,27 @@ export default function EmployeeLogin() {
         if (active) setGoogleChecked(true);
       });
     return () => { active = false; };
+=======
+    let retry;
+    // A failed check means the API is unreachable (e.g. it is restarting), not
+    // that Google is unconfigured — retry instead of showing a false banner.
+    const check = () => {
+      getGoogleAuthStatus()
+        .then((res) => {
+          if (!active) return;
+          setGoogleEnabled(Boolean(res?.enabled));
+          setGoogleChecked(true);
+        })
+        .catch(() => {
+          if (active) retry = window.setTimeout(check, 2000);
+        });
+    };
+    check();
+    return () => {
+      active = false;
+      window.clearTimeout(retry);
+    };
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   }, []);
 
   useEffect(() => {

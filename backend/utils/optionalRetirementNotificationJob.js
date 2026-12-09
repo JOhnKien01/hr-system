@@ -2,6 +2,10 @@ const { pool } = require('../config/db');
 const { createLogger, formatError } = require('./logger');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const { philippineToday } = require('./contractSeparationJob');
+<<<<<<< HEAD
+=======
+const { sendNotificationEmail } = require('./notificationEmail');
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 const crypto = require('crypto');
 
 const log = createLogger('optional-retirement');
@@ -57,7 +61,11 @@ async function hasOptionalRetirementNotificationToday(db = pool, now = new Date(
   }
 }
 
+<<<<<<< HEAD
 async function processOptionalRetirementNotifications({ db = pool, logger = log, now = new Date() } = {}) {
+=======
+async function processOptionalRetirementNotifications({ db = pool, logger = log, now = new Date(), mailer = null } = {}) {
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   const executionId = `optret_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const today = philippineToday(now);
   const summary = {
@@ -148,7 +156,11 @@ async function processOptionalRetirementNotifications({ db = pool, logger = log,
       const description = eligible.length === 1
         ? `${eligible[0].full_name} is eligible for optional retirement today.`
         : `${names} are eligible for optional retirement today.`;
+<<<<<<< HEAD
       await createNotification({
+=======
+      const notification = await createNotification({
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
         type: NOTIFICATION_TYPES.OPTIONAL_RETIREMENT,
         category: 'automatic_hr',
         title: 'Optional Retirement Eligibility',
@@ -165,6 +177,26 @@ async function processOptionalRetirementNotifications({ db = pool, logger = log,
         db,
       });
       summary.notified = eligible.length;
+<<<<<<< HEAD
+=======
+
+      // A dedup no-op means this digest was already sent today: never mail it
+      // a second time.
+      const email = notification && notification.duplicate
+        ? { sent: false }
+        : await sendNotificationEmail({
+        title: 'Optional Retirement Eligibility',
+        intro: description,
+        items: eligible.map((person) => ({
+          name: person.full_name,
+          detail: person.age ? `age ${person.age}` : '',
+        })),
+        db,
+        mailer,
+        logger,
+      });
+      summary.emailed = email.sent ? 1 : 0;
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     } catch (notifErr) {
       logger.error('create_optional_retirement_notification_failed', { error: formatError(notifErr) });
       summary.failed = 1;
@@ -215,7 +247,11 @@ function sweepIntervalMs() {
   return DEFAULT_SWEEP_INTERVAL_MS;
 }
 
+<<<<<<< HEAD
 function startOptionalRetirementNotificationScheduler({ intervalMs = sweepIntervalMs(), logger = log } = {}) {
+=======
+function startOptionalRetirementNotificationScheduler({ intervalMs = sweepIntervalMs(), logger = log, mailer = null } = {}) {
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   let running = false;
 
   const runNow = async () => {
@@ -226,7 +262,11 @@ function startOptionalRetirementNotificationScheduler({ intervalMs = sweepInterv
 
     running = true;
     try {
+<<<<<<< HEAD
       return await processOptionalRetirementNotifications({ logger });
+=======
+      return await processOptionalRetirementNotifications({ logger, mailer });
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     } catch (err) {
       logger.error('optional_retirement_notification_sweep_failed', { error: formatError(err) });
       return null;

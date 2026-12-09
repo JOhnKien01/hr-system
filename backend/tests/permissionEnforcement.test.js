@@ -77,6 +77,19 @@ const server = app.listen(PORT, async () => {
     test('user login → 200', uLogin.status === 200);
     userCookie = cookieOf(uLoginRes);
 
+<<<<<<< HEAD
+=======
+    // ── backup endpoints are admin-only ───────────────────────────────────
+    const backupDenied = await jfetch('/api/backups', { cookie: userCookie });
+    test('non-admin cannot list backups → 403', backupDenied.status === 403, `got ${backupDenied.status}`);
+    const cloudDenied = await jfetch('/api/backups/cloud/status', { cookie: userCookie });
+    test('non-admin cannot read Drive status → 403', cloudDenied.status === 403, `got ${cloudDenied.status}`);
+    const backupGuest = await jfetch('/api/backups');
+    test('signed-out cannot list backups → 401', backupGuest.status === 401, `got ${backupGuest.status}`);
+    const backupAdmin = await jfetch('/api/backups', { cookie: adminCookie });
+    test('admin can list backups → 200', backupAdmin.status === 200, `got ${backupAdmin.status}`);
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     // ── admin GET permissions ─────────────────────────────────────────────
     const getPerms = await jfetch(`/api/admin/users/${userId}/permissions`, { cookie: adminCookie });
     test('GET permissions → 200', getPerms.status === 200);

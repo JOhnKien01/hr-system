@@ -2,6 +2,10 @@ const { pool } = require('../config/db');
 const { createLogger, formatError } = require('./logger');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const { philippineToday } = require('./contractSeparationJob');
+<<<<<<< HEAD
+=======
+const { sendNotificationEmail } = require('./notificationEmail');
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 const crypto = require('crypto');
 
 const log = createLogger('birthday');
@@ -33,6 +37,7 @@ async function getTodaysBirthdays(db = pool, now = new Date()) {
   return rows;
 }
 
+<<<<<<< HEAD
 async function hasBirthdayNotificationToday(db = pool, now = new Date()) {
   const today = philippineToday(now);
   try {
@@ -61,6 +66,9 @@ async function hasBirthdayNotificationToday(db = pool, now = new Date()) {
 }
 
 async function processBirthdayReminders({ db = pool, logger = log, now = new Date() } = {}) {
+=======
+async function processBirthdayReminders({ db = pool, logger = log, now = new Date(), mailer = null } = {}) {
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   const executionId = `birthday_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const today = philippineToday(now);
   const summary = {
@@ -69,6 +77,12 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
     notified: 0,
     skipped: 0,
     failed: 0,
+<<<<<<< HEAD
+=======
+    // Stays 0 when today's birthdays were already announced by an earlier
+    // sweep (duplicate) — the reason no email is sent.
+    emailed: 0,
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     executionId,
   };
 
@@ -125,6 +139,10 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
     }
 
     let notified = 0;
+<<<<<<< HEAD
+=======
+    const delivered = [];
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     for (const person of birthdays) {
       try {
         const possessivePronoun = person.sex === 'Male'
@@ -132,7 +150,11 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
           : person.sex === 'Female'
             ? 'her'
             : 'their';
+<<<<<<< HEAD
         await createNotification({
+=======
+        const notification = await createNotification({
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
           type: NOTIFICATION_TYPES.BIRTHDAY,
           category: 'reminder',
           title: "Today's Birthday",
@@ -150,6 +172,12 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
           db,
         });
         notified += 1;
+<<<<<<< HEAD
+=======
+        // The dedup key is per person per day and this sweep runs hourly, so a
+        // duplicate (already-announced) birthday must never be emailed again.
+        if (!(notification && notification.duplicate)) delivered.push(person);
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
       } catch (notifErr) {
         logger.error('create_birthday_notification_failed', { error: formatError(notifErr) });
         summary.failed += 1;
@@ -157,6 +185,25 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
     }
     summary.notified = notified;
 
+<<<<<<< HEAD
+=======
+    // One digest per sweep, not one mail per employee: the office gets a single
+    // message listing everybody celebrating today.
+    if (delivered.length > 0) {
+      const email = await sendNotificationEmail({
+        title: "Today's Birthday",
+        intro: delivered.length === 1
+          ? 'One employee is celebrating a birthday today.'
+          : `${delivered.length} employees are celebrating birthdays today.`,
+        items: delivered.map((person) => ({ name: person.full_name })),
+        db,
+        mailer,
+        logger,
+      });
+      summary.emailed = email.sent ? 1 : 0;
+    }
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     try {
       await recordMaintenanceExecution({
         executionId,
@@ -202,7 +249,11 @@ function sweepIntervalMs() {
   return DEFAULT_SWEEP_INTERVAL_MS;
 }
 
+<<<<<<< HEAD
 function startBirthdayReminderScheduler({ intervalMs = sweepIntervalMs(), logger = log } = {}) {
+=======
+function startBirthdayReminderScheduler({ intervalMs = sweepIntervalMs(), logger = log, mailer = null } = {}) {
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   let running = false;
 
   const runNow = async () => {
@@ -213,7 +264,11 @@ function startBirthdayReminderScheduler({ intervalMs = sweepIntervalMs(), logger
 
     running = true;
     try {
+<<<<<<< HEAD
       return await processBirthdayReminders({ logger });
+=======
+      return await processBirthdayReminders({ logger, mailer });
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     } catch (err) {
       logger.error('birthday_reminder_sweep_failed', { error: formatError(err) });
       return null;

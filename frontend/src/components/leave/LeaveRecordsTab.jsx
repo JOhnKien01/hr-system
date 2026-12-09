@@ -39,12 +39,15 @@ export default function LeaveRecordsTab({
   const [newRowRequest, setNewRowRequest] = useState(0);
   const [viewRecord, setViewRecord] = useState(null);
   const [historyRecord, setHistoryRecord] = useState(null);
+<<<<<<< HEAD
   const [monetizeType, setMonetizeType] = useState(null);
   const [monetizeDays, setMonetizeDays] = useState("");
   const [monetizeDate, setMonetizeDate] = useState(
     () => new Date().toISOString().slice(0, 10)
   );
   const [monetizing, setMonetizing] = useState(false);
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   // The table projects balances live while a row is being edited; the cards
   // above it follow the same figures instead of lagging behind the save.
   const [liveBalances, setLiveBalances] = useState(null);
@@ -242,11 +245,14 @@ export default function LeaveRecordsTab({
               slBalance={liveBalances ? liveBalances.sl : summary.sl}
               caption={caption}
               annualOverview={visibleData?.annualOverview}
+<<<<<<< HEAD
               onMonetize={!addRestricted ? (type) => {
                 setMonetizeType(type);
                 setMonetizeDays("");
                 setMonetizeDate(new Date().toISOString().slice(0, 10));
               } : null}
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
             />
 
             <LeaveLedgerTable
@@ -301,6 +307,7 @@ export default function LeaveRecordsTab({
           onClose={() => setHistoryRecord(null)}
         />
       )}
+<<<<<<< HEAD
 
       {monetizeType && (
         <div className="confirm-overlay force-light-theme" onMouseDown={() => { if (!monetizing) setMonetizeType(null); }}>
@@ -381,6 +388,8 @@ export default function LeaveRecordsTab({
           </div>
         </div>
       )}
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     </div>
   );
 }

@@ -59,6 +59,16 @@ test("every sidebar entry has a route and planned pages reuse the coming-soon bo
   assert.match(routes, /path: "system",\s*element: <Navigate to="display" replace \/>/);
 });
 
+<<<<<<< HEAD
+=======
+test("Backup & Restore is admin-only in the nav and in the router", () => {
+  assert.match(page, /const isAdmin = account\?\.role === "admin"/);
+  assert.match(page, /group\.items\.filter\(\(item\) => isAdmin \|\| item\.key !== "backup-recovery"\)/);
+  const start = routes.indexOf('path: "backup-recovery"');
+  assert.match(routes.slice(Math.max(0, start - 300), start), /element: <AdminRoute \/>/);
+});
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 test("selection stays blue and the nav remains scannable on small screens", () => {
   const activeRule = css.slice(
     css.indexOf(".settings-nav-item-active"),

@@ -8,7 +8,11 @@ const bcrypt = require('bcryptjs');
 const app = require('../app');
 const { pool } = require('../config/db');
 
+<<<<<<< HEAD
 const PORT = 5097;
+=======
+const PORT = 5098;
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 const BASE = `http://127.0.0.1:${PORT}`;
 const EMAIL = 'tin-storage-check@hrsystem.local';
 const PASSWORD = 'TinStore123!';

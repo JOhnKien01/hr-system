@@ -1602,6 +1602,7 @@ export default function LeaveLedgerTable({
               <td />
             </tr>
           )}
+<<<<<<< HEAD
                     {displayRecords.map((record) => {
             const isEditing = editingId === record.id;
             const isMonetization = String(record?.particulars || "").trim() === "Monetization";
@@ -1623,6 +1624,26 @@ export default function LeaveLedgerTable({
                     {isEditing ? (
                       <div className="leave-inline-cell">
 
+=======
+          {displayRecords.map((record) => {
+            const isEditing = editingId === record.id;
+
+            return (
+              <tr key={record.id}
+                  className={
+                    isEditing
+                      ? "service-record-editing"
+                      : contextMenu && contextMenu.record === record
+                        ? "leave-context-target"
+                        : undefined
+                  }
+                  onContextMenu={(event) => handleContextMenu(event, record)}
+                >
+                  <td className="leave-period">
+                    {isEditing ? (
+                      <div className="leave-inline-cell">
+                        
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                         {/* The covered period is filed under this month, so the
                             range that drives the credit - and the ledger month -
                             lives here. */}
@@ -1640,7 +1661,11 @@ export default function LeaveLedgerTable({
                           onChange={updateDraftRange}
                         />
                       </div>
+<<<<<<< HEAD
                     ) : isMonetization ? null : (
+=======
+                    ) : (
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                       // One consolidated label with the full month name: the
                       // separate month heading above the range was a duplicate.
                       <div className="leave-period-display">
@@ -1650,9 +1675,15 @@ export default function LeaveLedgerTable({
                       </div>
                     )}
                   </td>
+<<<<<<< HEAD
                                     {isEditing ? (
                     PARTICULARS_FIELDS.map(({ key, label, text }) => (
                       <td key={key} className="leave-num leave-particulars-count">
+=======
+                  {PARTICULARS_FIELDS.map(({ key, label, text }) => (
+                    <td key={key} className="leave-num leave-particulars-count">
+                      {isEditing ? (
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                         <div className="leave-inline-cell">
                           {text ? (
                             <>
@@ -1688,6 +1719,10 @@ export default function LeaveLedgerTable({
                                 aria-label={`${label} name`}
                                 onChange={(event) => updateField(key, event.target.value)}
                               />
+<<<<<<< HEAD
+=======
+                              
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                             </>
                           ) : (
                             <input
@@ -1706,6 +1741,7 @@ export default function LeaveLedgerTable({
                               onChange={(event) => updateField(key, event.target.value)}
                             />
                           )}
+<<<<<<< HEAD
                         </div>
                       </td>
                     ))
@@ -1726,12 +1762,29 @@ export default function LeaveLedgerTable({
                       </td>
                     ))
                   )}
+=======
+                          
+                        </div>
+                      ) : record[key] === null || record[key] === undefined ? (
+                        ""
+                      ) : text ? (
+                        String(record[key])
+                      ) : (
+                        Number(record[key]).toFixed(3).replace(/\.0+$/, "")
+                      )}
+                    </td>
+                  ))}
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 
                   {numberCell(
                     record,
                     "earned",
                     "VL",
+<<<<<<< HEAD
                     isMonetization ? "" : (earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3).replace(/\.0+$/, ""))
+=======
+                    earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3).replace(/\.0+$/, "")
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                   )}
                   {numberCell(
                     record,
@@ -1742,18 +1795,30 @@ export default function LeaveLedgerTable({
                   <td className="leave-num leave-balance leave-balance--vl">
                     {Number(record.vlBalance || 0).toFixed(3).replace(/\.0+$/, "")}
                   </td>
+<<<<<<< HEAD
                                     {remarksCell(
                     record,
                     "absenceWithoutPay",
                     "VL",
                     isMonetization ? "" : (record.vlAbsWithoutPay ?? "")
+=======
+                  {remarksCell(
+                    record,
+                    "absenceWithoutPay",
+                    "VL",
+                    record.vlAbsWithoutPay ?? ""
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                   )}
 
                   {numberCell(
                     record,
                     "earned",
                     "SL",
+<<<<<<< HEAD
                     isMonetization ? "" : (earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3).replace(/\.0+$/, ""))
+=======
+                    earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3).replace(/\.0+$/, "")
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                   )}
                   {numberCell(
                     record,
@@ -1768,7 +1833,11 @@ export default function LeaveLedgerTable({
                     record,
                     "absenceWithoutPay",
                     "SL",
+<<<<<<< HEAD
                     isMonetization ? "" : (record.slAbsWithoutPay ?? "")
+=======
+                    record.slAbsWithoutPay ?? ""
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                   )}
 
                   <td className="leave-date leave-date-action">
@@ -1786,6 +1855,7 @@ export default function LeaveLedgerTable({
                       <>
                         {/* The covered period lives in the Period column, so a
                             single legacy date is only shown when no range is
+<<<<<<< HEAD
                             stored (nothing is lost). Monetization rows show
                             their selected date here instead. */}
                         {isMonetization && (record.effectiveDate || record.periodStart) ? (
@@ -1793,6 +1863,10 @@ export default function LeaveLedgerTable({
                             {formatDisplayDate(record.effectiveDate || record.periodStart)}
                           </span>
                         ) : !record.periodStart && record.effectiveDate ? (
+=======
+                            stored (nothing is lost). */}
+                        {!record.periodStart && record.effectiveDate ? (
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                           <span className="leave-date-action__date">
                             {formatDisplayDate(record.effectiveDate)}
                           </span>

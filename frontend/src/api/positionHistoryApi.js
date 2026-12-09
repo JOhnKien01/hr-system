@@ -117,10 +117,51 @@ export async function getPositionForEdit(plantillaId) {
   return response.json();
 }
 
+<<<<<<< HEAD
 export async function updatePosition(plantillaId, payload) {
   const response = await apiFetch(
     `${API_URL}/positions/${encodeURIComponent(plantillaId)}`,
     writeOptions("PUT", payload),
+=======
+// Options for the create form. A new plantilla item has no id yet, so the
+// /positions/:plantillaId/edit endpoint cannot supply them.
+// GET /positions/options -> { options }
+export async function getPositionCreateOptions() {
+  const response = await apiFetch(`${API_URL}/positions/options`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// Admin-only: creates a new plantilla item. POST /positions -> { message, position }
+// The application lock passcode always travels with the request: the server
+// re-verifies it against the stored hash before writing anything.
+export async function createPosition(payload, passcode) {
+  const response = await apiFetch(
+    `${API_URL}/positions`,
+    writeOptions("POST", { ...payload, passcode }),
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+export async function updatePosition(plantillaId, payload, passcode) {
+  const response = await apiFetch(
+    `${API_URL}/positions/${encodeURIComponent(plantillaId)}`,
+    writeOptions("PUT", { ...payload, passcode }),
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// Admin-only: permanently removes a plantilla item that nothing references yet.
+// DELETE /positions/:plantillaId -> { message } | 409 { error, references }
+export async function deletePosition(plantillaId, passcode) {
+  const response = await apiFetch(
+    `${API_URL}/positions/${encodeURIComponent(plantillaId)}`,
+    writeOptions("DELETE", { passcode }),
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   );
   if (!response.ok) throw await extractError(response);
   return response.json();

@@ -7,7 +7,10 @@ import {
   Eye,
   EyeOff,
   Save,
+<<<<<<< HEAD
   Camera,
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   CheckCircle,
   Pencil,
   X,
@@ -16,7 +19,11 @@ import {
   Shield,
 } from "lucide-react";
 
+<<<<<<< HEAD
 import { updateAccount, unlinkGoogleAccount, removeCustomProfilePicture } from "../api/accountApi";
+=======
+import { updateAccount, unlinkGoogleAccount } from "../api/accountApi";
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 import { startGoogleAuth, getGoogleAuthStatus } from "../api/authApi";
 import { useAccount, displayNameOf, effectiveAvatarUrl, initialsOf } from "../context/account";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -244,6 +251,7 @@ export default function ProfileSetting() {
     }
   };
 
+<<<<<<< HEAD
   const handleRemoveCustomPicture = async () => {
     try {
       await removeCustomProfilePicture();
@@ -254,6 +262,8 @@ export default function ProfileSetting() {
     }
   };
 
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   const displayName = displayNameOf(account);
 
   return (
@@ -284,8 +294,13 @@ export default function ProfileSetting() {
                 src={summaryAvatarSrc}
                 alt="Account profile"
                 className="profile-summary-logo"
+<<<<<<< HEAD
                 style={{ opacity: 0, transition: "opacity 150ms ease" }}
                 onLoad={(e) => { e.currentTarget.style.opacity = "1"; setFailedAvatarSrc(""); }}
+=======
+                style={{ opacity: 1 }}
+                onLoad={() => setFailedAvatarSrc("")}
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                 onError={() => setFailedAvatarSrc(effectivePicture || "")}
               />
             ) : (
@@ -293,6 +308,7 @@ export default function ProfileSetting() {
                 {initialsOf(displayNameOf(account) || account.email || "") || "?"}
               </div>
             )}
+<<<<<<< HEAD
             {account.customPictureUrl ? (
               <button type="button" className="profile-summary-camera" aria-label="Remove custom profile picture" title="Remove custom profile picture" onClick={handleRemoveCustomPicture}>
                 <X size={14} />
@@ -302,6 +318,8 @@ export default function ProfileSetting() {
                 <Camera size={14} />
               </span>
             )}
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
           </div>
 
           <h3 className="profile-summary-name">

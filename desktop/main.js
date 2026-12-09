@@ -384,6 +384,20 @@ async function ensureBackendStartedOrReady(statusCb) {
   if (await isBackendReady()) return { ok: true, started: false };
   if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
 
+<<<<<<< HEAD
+=======
+  // Packaged (installed) builds are attach-only: the backend runs as the
+  // HRIS-Backend Windows service. Never spawn a second backend process here,
+  // or schedulers (reminders, accrual, retirement) would run twice.
+  if (!isDev) {
+    statusCb({ message: 'Waiting for backend service…' });
+    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
+    if (ready) return { ok: true, started: false };
+    return { ok: false, reason: 'The DOTr HRIS backend service is not running. Start the HRIS-Backend service and try again.' };
+  }
+
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   if (backendProcess && backendStartedByApp) {
     statusCb({ message: 'Starting backend server…' });
     const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
@@ -561,18 +575,32 @@ async function loadFrontendIntoMain(statusCb) {
   if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
   statusCb({ message: 'Loading user interface…' });
 
+<<<<<<< HEAD
   if (isDev) {
+=======
+  if (isDev && !isClientMode) {
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     const devReady = await waitForFrontendDevServer();
     if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
     if (!devReady) {
       return { ok: false, reason: 'Frontend development server is not available.' };
     }
+<<<<<<< HEAD
   } else {
     const prodPath = getFrontendProdPath();
     if (!prodPath) {
       return { ok: false, reason: 'Application files could not be found.' };
     }
   }
+=======
+  } else if (isClientMode) {
+    if (!resolvedServerUrl) {
+      return { ok: false, reason: 'No HRIS server URL is available.' };
+    }
+  }
+  // Packaged admin builds load the UI from the backend origin (see below);
+  // no local file path check is needed because Express serves frontend/dist.
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
 
   return new Promise((resolve) => {
     let settled = false;
@@ -624,11 +652,22 @@ async function loadFrontendIntoMain(statusCb) {
       finish({ ok: false, reason: `Failed to load application${desc ? `: ${desc}` : ''}.` });
     });
 
+<<<<<<< HEAD
     if (isDev) {
       win.loadURL(FRONTEND_DEV_URL).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
     } else {
       const prodPath = getFrontendProdPath();
       win.loadFile(prodPath).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+=======
+    if (isClientMode) {
+      win.loadURL(resolvedServerUrl).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+    } else if (isDev) {
+      win.loadURL(FRONTEND_DEV_URL).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+    } else {
+      // Packaged admin build: UI is served by the backend on the same origin as
+      // the API. Do not use loadFile() (see docs/DEPLOYMENT_GUIDE.md §1).
+      win.loadURL(`http://${BACKEND_HOST}:${BACKEND_PORT}/`).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     }
   });
 }

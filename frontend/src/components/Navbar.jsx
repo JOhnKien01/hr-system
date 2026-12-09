@@ -37,15 +37,20 @@ export default function Navbar() {
   } = useAccountDisplay();
 
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
+<<<<<<< HEAD
   const [avatarRetry, setAvatarRetry] = useState(0);
   const [hasRetried, setHasRetried] = useState(false);
   const avatarSrc = avatarRetry > 0 && accountPicture
     ? `${accountPicture}${accountPicture.includes("?") ? "&" : "?"}r=${avatarRetry}`
     : (accountPicture || "");
+=======
+  const avatarSrc = accountPicture || "";
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   const avatarShowsInitials = !accountPicture || failedAvatarSrc === accountPicture;
 
   useEffect(() => {
     setFailedAvatarSrc("");
+<<<<<<< HEAD
     setAvatarRetry(0);
     setHasRetried(false);
   }, [accountPicture]);
@@ -55,6 +60,12 @@ export default function Navbar() {
       setFailedAvatarSrc("");
       setAvatarRetry((n) => n + 1);
     };
+=======
+  }, [accountPicture]);
+
+  useEffect(() => {
+    const retry = () => setFailedAvatarSrc("");
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
   }, []);
@@ -163,7 +174,14 @@ export default function Navbar() {
     // Kill the server session too — the sign-out button must be a real logout,
     // not just clearing a local key.
     try {
+<<<<<<< HEAD
       await logout();
+=======
+      await Promise.race([
+        logout(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     } catch {
       /* backend down — nothing to invalidate remotely; UI signs out regardless */
     }
@@ -326,6 +344,7 @@ export default function Navbar() {
                     onLoad={() => setFailedAvatarSrc("")}
                     onError={() => {
                       setFailedAvatarSrc(accountPicture);
+<<<<<<< HEAD
                       if (!hasRetried) {
                         setHasRetried(true);
                         window.setTimeout(() => {
@@ -333,6 +352,8 @@ export default function Navbar() {
                           setAvatarRetry((n) => n + 1);
                         }, 2000);
                       }
+=======
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                     }}
                   />
                 )}

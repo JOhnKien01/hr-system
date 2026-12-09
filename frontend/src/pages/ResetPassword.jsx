@@ -31,7 +31,11 @@ export default function ResetPassword() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
+<<<<<<< HEAD
       try { window.desktopAPI.appReady(); } catch {}
+=======
+      try { window.desktopAPI.appReady(); } catch { /* desktop bridge unavailable */ }
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     }
   }, []);
 

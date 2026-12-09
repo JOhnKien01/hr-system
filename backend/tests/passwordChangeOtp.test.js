@@ -182,6 +182,12 @@ Module._load = function patchedLoad(request, parent, isMain) {
         revoked.push(options);
         return 2;
       },
+<<<<<<< HEAD
+=======
+      hasActiveSession: async () => false,
+      setUserCurrentSession: async () => {},
+      clearUserCurrentSession: async () => {},
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     };
   }
   if (request === '../utils/auditLogger') {

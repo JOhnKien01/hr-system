@@ -595,11 +595,26 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
     if (signingOut) return;
     setSigningOut(true);
     try {
+<<<<<<< HEAD
       await logout();
     } catch {
       /* backend down — the UI signs out regardless */
     }
     navigate("/");
+=======
+      await Promise.race([
+        logout(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    } catch {
+      /* backend down — the UI signs out regardless */
+    } finally {
+      setSigningOut(false);
+    }
+    // Use a hard navigation: while locked, react-router's useBlocker cancels
+    // in-app navigate(), so a soft navigate would never leave the lock screen.
+    window.location.assign("/");
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
   };
 
   const openRecovery = () => {
@@ -691,6 +706,10 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
 
   const handleSubmit = (event) => {
     event.preventDefault();
+<<<<<<< HEAD
+=======
+    if (signingOut) return;
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     if (!value) {
       setError("Enter your application lock passcode.");
       return;
@@ -699,6 +718,10 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
   };
 
   const handlePinComplete = (code) => {
+<<<<<<< HEAD
+=======
+    if (signingOut) return;
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
     if (passcodeType === "pin") submitCode(code);
   };
 
@@ -750,7 +773,11 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
                     }}
                     onComplete={handlePinComplete}
                     inputRef={inputRef}
+<<<<<<< HEAD
                     disabled={checking || locked}
+=======
+                    disabled={checking || locked || signingOut}
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                     autoFocus
                   />
                 ) : (
@@ -765,14 +792,28 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
                     visible={visible}
                     onToggleVisible={() => setVisible((current) => !current)}
                     autoComplete="current-password"
+<<<<<<< HEAD
                     disabled={checking || locked}
+=======
+                    disabled={checking || locked || signingOut}
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                     inputRef={inputRef}
                     autoFocus
                   />
                 )}
 
+<<<<<<< HEAD
                 <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked}>
                   {checking ? (
+=======
+                <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked || signingOut}>
+                  {signingOut ? (
+                    <>
+                      <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
+                      Signing out...
+                    </>
+                  ) : checking ? (
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
                     <>
                       <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
                       Unlocking...

@@ -37,6 +37,10 @@ function openDb() {
         };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => resolve(null); // storage unavailable
+<<<<<<< HEAD
+=======
+        request.onblocked = () => resolve(null); // version change blocked; never hang
+>>>>>>> 02f9d6124edff08b165908d019bffe037226efcb
       } catch {
         resolve(null);
       }
