@@ -14,9 +14,57 @@ if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-direct-composition');
 }
 
+const PROTOCOL_SCHEME = 'hris';
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
+}
+
+// Pending deep-link (hris://...) received before the main window is ready.
+let pendingProtocolUrl = null;
+const argvProtocolUrl = (process.argv || []).find((a) => typeof a === 'string' && a.startsWith(`${PROTOCOL_SCHEME}://`));
+if (argvProtocolUrl) pendingProtocolUrl = argvProtocolUrl;
+
+// When a second instance is launched (e.g. by clicking an hris:// link while
+// the app is already running), forward the URL to this instance instead of
+// starting a duplicate.
+app.on('second-instance', (_event, argv) => {
+  const url = (argv || []).find((a) => typeof a === 'string' && a.startsWith(`${PROTOCOL_SCHEME}://`));
+  if (url) handleProtocolUrl(url);
+  else if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    try { mainWindow.focus(); } catch {}
+  }
+});
+
+// macOS: protocol URLs arrive via open-url.
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  handleProtocolUrl(url);
+});
+
+function handleProtocolUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith(`${PROTOCOL_SCHEME}://`)) return;
+  try {
+    const u = new URL(rawUrl);
+    const targetPath = `${u.pathname || '/'}${u.search || ''}`;
+    const base = resolvedServerUrl || (isClientMode ? null : (isDev ? FRONTEND_DEV_URL : `http://${BACKEND_HOST}:${BACKEND_PORT}`));
+    if (!base) {
+      pendingProtocolUrl = rawUrl;
+      return;
+    }
+    const full = `${base}${targetPath.startsWith('/') ? targetPath : '/' + targetPath}`;
+    const navigate = () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return false;
+      mainWindow.loadURL(full).catch(() => {});
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      try { mainWindow.focus(); } catch {}
+      return true;
+    };
+    if (navigate()) pendingProtocolUrl = null;
+    else pendingProtocolUrl = rawUrl;
+  } catch {}
 }
 
 const isDev = !app.isPackaged;
@@ -192,6 +240,19 @@ function getSplashAssetUrls() {
     wallpaper: wallpaper ? pathToFileURL(wallpaper).href : '',
     logo: logo ? pathToFileURL(logo).href : '',
   };
+}
+
+function compareVersions(a, b) {
+  const pa = String(a || '').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
 }
 
 function getAppDisplayName() {
@@ -712,6 +773,47 @@ ipcMain.on('hris:getServerUrl', (event) => {
   event.returnValue = resolvedServerUrl;
 });
 
+ipcMain.handle('app:version', () => app.getVersion());
+
+ipcMain.handle('updates:check', async () => {
+  const current = app.getVersion();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch('https://api.github.com/repos/JOhnKien01/hr-system/releases/latest', {
+      headers: { 'User-Agent': 'DOTr-HRIS', 'Accept': 'application/vnd.github+json' },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return { current, latest: null, updateAvailable: false, url: null };
+    const data = await res.json();
+    const latest = String(data.tag_name || '').replace(/^v/, '');
+    const url = data.html_url || 'https://github.com/JOhnKien01/hr-system/releases/latest';
+    const updateAvailable = Boolean(latest) && compareVersions(latest, current) > 0;
+    return {
+      current,
+      latest,
+      updateAvailable,
+      url,
+      name: data.name || '',
+      notes: data.body || '',
+      publishedAt: data.published_at || '',
+    };
+  } catch {
+    return { current, latest: null, updateAvailable: false, url: null };
+  }
+});
+
+ipcMain.handle('shell:open-external', async (_event, url) => {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false };
+  try {
+    await shell.openExternal(url);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+});
+
 async function runStartupSequence() {
   if (startupInProgress || isShuttingDown) return;
   startupInProgress = true;
@@ -766,6 +868,13 @@ async function runStartupSequence() {
     }
 
     await transitionToMainWindow();
+
+    // Handle a deep-link (hris://...) that launched or re-focused the app.
+    if (pendingProtocolUrl) {
+      const url = pendingProtocolUrl;
+      pendingProtocolUrl = null;
+      handleProtocolUrl(url);
+    }
   } finally {
     startupInProgress = false;
   }
@@ -887,6 +996,7 @@ if (gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    try { app.setAsDefaultProtocolClient(PROTOCOL_SCHEME); } catch {}
     runStartupSequence();
 
     app.on('activate', () => {

@@ -17,6 +17,27 @@ export default function EmployeeLogin() {
 
   // Prefilled only with the address handed over by the Register page (router
   // state, in memory). No credentials are ever stored or defaulted here.
+  const RECENT_ACCOUNTS_KEY = "hris_recent_accounts";
+  const RECENT_ACCOUNTS_MAX = 5;
+  function loadRecentAccounts() {
+    try {
+      const raw = localStorage.getItem(RECENT_ACCOUNTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  function persistRecentAccounts(list) {
+    try {
+      localStorage.setItem(RECENT_ACCOUNTS_KEY, JSON.stringify(list));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  const [recentAccounts, setRecentAccounts] = useState(loadRecentAccounts);
+  const [view, setView] = useState(() => (loadRecentAccounts().length > 0 ? "recent" : "email"));
+  const [selectedAccount, setSelectedAccount] = useState(null);
   const [email, setEmail] = useState(location.state?.email?.trim() || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -26,6 +47,7 @@ export default function EmployeeLogin() {
   const [passwordFailure, setPasswordFailure] = useState(null);
   const [passwordShaking, setPasswordShaking] = useState(false);
   const loginInFlight = useRef(false);
+  const passwordInputRef = useRef(null);
   const [pending, setPending] = useState(""); // "email_unverified" banner state
   const [busy, setBusy] = useState(false);
   const [cooldownUntil, setCooldownUntil] = useState(0);
@@ -143,6 +165,13 @@ export default function EmployeeLogin() {
   const backendDown = searchParams.get("backend") === "down";
 
   useEffect(() => {
+    if (recentAccounts.length === 0 && view !== "email") {
+      setView("email");
+      setSelectedAccount(null);
+    }
+  }, [recentAccounts, view]);
+
+  useEffect(() => {
     if (!cooldownUntil || cooldownUntil <= Date.now()) return undefined;
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
@@ -208,6 +237,21 @@ export default function EmployeeLogin() {
         return;
       }
 
+      // Remember this account for the "recently used" picker on the login page.
+      const entry = {
+        email: account.email || address,
+        name: account.name || account.firstName || null,
+        picture: account.picture || account.customPictureUrl || account.googlePictureUrl || null,
+      };
+      setRecentAccounts((prev) => {
+        const filtered = prev.filter(
+          (a) => String(a?.email || "").toLowerCase() !== String(entry.email).toLowerCase()
+        );
+        const next = [entry, ...filtered].slice(0, RECENT_ACCOUNTS_MAX);
+        persistRecentAccounts(next);
+        return next;
+      });
+
       navigate(account.role === "admin" ? "/admin" : "/dashboard");
     } catch (err) {
       if (err.code === "EMAIL_NOT_VERIFIED") {
@@ -262,7 +306,50 @@ export default function EmployeeLogin() {
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === "Enter") handleLogin();
+    if (e.key === "Enter" && view !== "recent") handleLogin();
+  };
+
+  const removeRecentAccount = (emailToRemove) => {
+    setRecentAccounts((prev) => {
+      const next = prev.filter(
+        (a) => String(a?.email || "").toLowerCase() !== String(emailToRemove || "").toLowerCase()
+      );
+      persistRecentAccounts(next);
+      return next;
+    });
+  };
+
+  const selectRecentAccount = (acct) => {
+    setSelectedAccount(acct || null);
+    setEmail(acct?.email || "");
+    setEmailError("");
+    setPassword("");
+    setPasswordFailure(null);
+    setView("password");
+    setTimeout(() => passwordInputRef.current?.focus(), 0);
+  };
+
+  const useAnotherAccount = () => {
+    setSelectedAccount(null);
+    setEmail("");
+    setEmailError("");
+    setPassword("");
+    setPasswordFailure(null);
+    setView("email");
+  };
+
+  const backToRecent = () => {
+    setSelectedAccount(null);
+    setEmail("");
+    setEmailError("");
+    setPassword("");
+    setPasswordFailure(null);
+    setView("recent");
+  };
+
+  const recentInitial = (acct) => {
+    const source = (acct?.name || acct?.email || "?").trim();
+    return source ? source.charAt(0).toUpperCase() : "?";
   };
 
   // Password recovery is tied to the address the user is signing in with:
@@ -372,8 +459,177 @@ export default function EmployeeLogin() {
             </div>
           )}
 
+          {/* Recently used accounts (like Google/Facebook account picker) */}
+          {view === "recent" && (
+            <div style={{ marginBottom: "12px" }}>
+              <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-muted, #5d6b7e)", marginBottom: "6px" }}>
+                Recently used
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                {recentAccounts.map((acct) => (
+                  <div
+                    key={acct.email}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      padding: "8px 10px",
+                      border: "1px solid var(--border-color, #e2e8f0)",
+                      borderRadius: "8px",
+                      background: "var(--bg-secondary, #ffffff)",
+                      cursor: "pointer",
+                    }}
+                    onClick={() => selectRecentAccount(acct)}
+                  >
+                    {acct.picture ? (
+                      <img
+                        src={acct.picture}
+                        alt=""
+                        style={{ width: "32px", height: "32px", borderRadius: "50%", objectFit: "cover" }}
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: "32px",
+                          height: "32px",
+                          borderRadius: "50%",
+                          background: "var(--primary-light, #e8f1fe)",
+                          color: "var(--primary-color, #2563eb)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontWeight: 700,
+                          fontSize: "14px",
+                        }}
+                      >
+                        {recentInitial(acct)}
+                      </div>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      {acct.name && (
+                        <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary, #0f172a)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {acct.name}
+                        </div>
+                      )}
+                      <div style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {acct.email}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeRecentAccount(acct.email);
+                      }}
+                      aria-label={`Remove ${acct.email}`}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        cursor: "pointer",
+                        color: "var(--text-muted, #5d6b7e)",
+                        fontSize: "16px",
+                        lineHeight: 1,
+                        padding: "4px",
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={useAnotherAccount}
+                style={{
+                  marginTop: "8px",
+                  width: "100%",
+                  padding: "10px",
+                  border: "1px dashed var(--border-color, #e2e8f0)",
+                  borderRadius: "8px",
+                  background: "transparent",
+                  cursor: "pointer",
+                  color: "var(--primary-color, #2563eb)",
+                  fontWeight: 600,
+                  fontSize: "14px",
+                }}
+              >
+                Use another account
+              </button>
+            </div>
+          )}
+
+          {/* Selected account (password-only) */}
+          {view === "password" && selectedAccount && (
+            <div style={{ marginBottom: "12px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "10px 12px",
+                  border: "1px solid var(--border-color, #e2e8f0)",
+                  borderRadius: "8px",
+                  background: "var(--bg-tertiary, #eef1f5)",
+                  marginBottom: "10px",
+                }}
+              >
+                {selectedAccount.picture ? (
+                  <img
+                    src={selectedAccount.picture}
+                    alt=""
+                    style={{ width: "36px", height: "36px", borderRadius: "50%", objectFit: "cover" }}
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: "36px",
+                      height: "36px",
+                      borderRadius: "50%",
+                      background: "var(--primary-light, #e8f1fe)",
+                      color: "var(--primary-color, #2563eb)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontWeight: 700,
+                      fontSize: "15px",
+                    }}
+                  >
+                    {recentInitial(selectedAccount)}
+                  </div>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {selectedAccount.name && (
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary, #0f172a)" }}>
+                      {selectedAccount.name}
+                    </div>
+                  )}
+                  <div style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
+                    {selectedAccount.email}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={backToRecent}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    cursor: "pointer",
+                    color: "var(--text-muted, #5d6b7e)",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                  }}
+                >
+                  Not you?
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Email field */}
-          <div className="login-field">
+          {view === "email" && (
+            <div className="login-field">
             <div
               className={`login-input-group floating-input${
                 emailError ? " login-input-invalid" : ""
@@ -399,10 +655,10 @@ export default function EmployeeLogin() {
             </div>
             {fieldError(emailError)}
           </div>
+          )}
 
           {/* Password field */}
-          {/* The field owns a form so Chrome doesn't warn that the password
-              input has no form owner; Enter stays on handleKeyDown. */}
+          {(view === "email" || view === "password") && (
           <form
             className="login-field"
             style={{ marginBottom: "8px" }}
@@ -417,6 +673,7 @@ export default function EmployeeLogin() {
                 <Lock size={16} className="login-input-icon" />
 
                 <input
+                    ref={passwordInputRef}
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => {
@@ -449,9 +706,11 @@ export default function EmployeeLogin() {
             </div>
             {fieldError(passwordFailure?.message)}
           </form>
+          )}
 
 
           {/* Options row */}
+          {(view === "email" || view === "password") && (
           <div className="login-options-row">
             <label className="login-remember" htmlFor="login-remember-me">
               <input
@@ -472,8 +731,10 @@ export default function EmployeeLogin() {
             Forgot Password?
             </div>
           </div>
+          )}
 
           {/* Login button */}
+          {(view === "email" || view === "password") && (
           <button
             type="button"
             className="login-button"
@@ -490,6 +751,7 @@ export default function EmployeeLogin() {
                   : "Sign In"}
             </p>
           </button>
+          )}
 
           <div className="login-divider" aria-hidden="true">
             <span>OR</span>

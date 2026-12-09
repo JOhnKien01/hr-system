@@ -35,6 +35,27 @@ export default function ResetPassword() {
     }
   }, []);
 
+  // Electron handoff: when this page is opened in a normal browser (e.g. from
+  // a password-reset email) but the desktop app is installed, try to hand the
+  // token off to Electron via the hris:// protocol. The page below remains
+  // usable as the fallback if Electron is not available.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.desktopAPI) return; // already running inside Electron
+    if (!token) return;
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    iframe.src = `hris://reset-password?token=${encodeURIComponent(token)}`;
+    document.body.appendChild(iframe);
+    const t = setTimeout(() => {
+      try { document.body.removeChild(iframe); } catch { /* ignore */ }
+    }, 2500);
+    return () => {
+      clearTimeout(t);
+      try { document.body.removeChild(iframe); } catch { /* ignore */ }
+    };
+  }, [token]);
+
   const [email] = useState(emailFromUrl);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
