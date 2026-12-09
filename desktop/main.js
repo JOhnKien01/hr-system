@@ -278,7 +278,7 @@ function createSplashWindow() {
     show: false,
     center: true,
     backgroundColor: '#0b1220',
-    icon: path.join(__dirname, 'assets', 'app-icon.ico'),
+    icon: path.join(__dirname, 'assets', 'app-icon256.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'splash', 'preload.js'),
       contextIsolation: true,
@@ -557,7 +557,7 @@ function createMainWindow() {
     minHeight: MIN_WINDOW_HEIGHT,
     center: true,
     show: false,
-    icon: path.join(__dirname, 'assets', 'app-icon.ico'),
+    icon: path.join(__dirname, 'assets', 'app-icon256.ico'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
