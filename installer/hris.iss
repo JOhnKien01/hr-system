@@ -16,7 +16,7 @@ Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64
-SetupIconFile=..\desktop\assets\app-icon256.ico
+SetupIconFile=..\desktop\assets\app-icon.ico
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -26,6 +26,7 @@ Source: "..\release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recu
 Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "config\.env.template"; DestDir: "{app}\config"; Flags: ignoreversion
+Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignoreversion
 
 [Dirs]
 Name: "{commonappdata}\HRIS\config"
@@ -34,7 +35,7 @@ Name: "{commonappdata}\HRIS\Backups"
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-service.ps1"" -NssmPath ""{app}\tools\nssm.exe"""; Flags: runhidden waituntilterminated; Check: ServiceExists
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\setup-database.ps1"" -MsiPath ""{app}\..\..\installer\mysql\mysql-8.4.13.1-winx64.msi"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -ConfigDir ""{commonappdata}\HRIS\config"""; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\setup-database.ps1"" -MsiPath ""{app}\mysql\mysql-8.4.13.1-winx64.msi"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -ConfigDir ""{commonappdata}\HRIS\config"""; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\init-config.ps1"" -AppDir ""{app}"" -ConfigDir ""{commonappdata}\HRIS\config"" -LogsDir ""{commonappdata}\HRIS\Logs"" -BackupsDir ""{commonappdata}\HRIS\Backups"" -TemplatePath ""{app}\config\.env.template"""; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-service.ps1"" -AppDir ""{app}"" -NssmPath ""{app}\tools\nssm.exe"" -EnvFile ""{commonappdata}\HRIS\config\.env"" -LogsDir ""{commonappdata}\HRIS\Logs"""; Flags: runhidden waituntilterminated
 
