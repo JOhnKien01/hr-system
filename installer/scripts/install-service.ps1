@@ -8,6 +8,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
+
 $serviceName = 'HRIS-Backend'
 $backendExe = Join-Path $AppDir 'DOTr HRIS.exe'
 if (-not (Test-Path $backendExe)) { throw "Backend executable not found: $backendExe" }
@@ -28,6 +30,8 @@ if ($existing) {
 & $NssmPath set $serviceName AppRotateFiles 1 | Out-Null
 & $NssmPath set $serviceName AppRotateBytes 10485760 | Out-Null
 & $NssmPath set $serviceName Start SERVICE_AUTO_START | Out-Null
+& $NssmPath set $serviceName AppRestartDelay 5000 | Out-Null
+& $NssmPath set $serviceName AppThrottle 10000 | Out-Null
 
 # Dependency on first MySQL service if present.
 $mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -38,7 +42,7 @@ if ($mysqlSvc) {
 & $NssmPath start $serviceName | Out-Null
 
 # Wait for health.
-$deadline = (Get-Date).AddSeconds(30)
+$deadline = (Get-Date).AddSeconds(60)
 $healthy = $false
 while ((Get-Date) -lt $deadline) {
     try {

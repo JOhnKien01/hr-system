@@ -19,7 +19,7 @@ const poolConfig = {
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
+  port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
   database: process.env.DB_NAME,
   // The wire speaks the *session* time zone: MySQL renders a TIMESTAMP in the
   // session zone before sending it. Every session is pinned to

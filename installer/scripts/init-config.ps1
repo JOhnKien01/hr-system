@@ -14,6 +14,23 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Pick up MySQL connection details produced by setup-database.ps1 (if any),
+# so the generated .env matches the provisioned database instead of the
+# empty defaults.
+$dbSettingsPath = Join-Path $ConfigDir 'db-settings.json'
+if (Test-Path $dbSettingsPath) {
+    try {
+        $db = Get-Content $dbSettingsPath -Raw | ConvertFrom-Json
+        if ($db.Host)     { $MySqlHost     = $db.Host }
+        if ($db.Port)     { $MySqlPort     = [string]$db.Port }
+        if ($db.Name)     { $MySqlName     = $db.Name }
+        if ($db.User)     { $MySqlUser     = $db.User }
+        if ($null -ne $db.Password) { $MySqlPassword = [string]$db.Password }
+    } catch {
+        Write-Host "Could not parse db-settings.json; using defaults."
+    }
+}
+
 # Create the ProgramData layout.
 foreach ($d in @($ConfigDir, $LogsDir, $BackupsDir)) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }

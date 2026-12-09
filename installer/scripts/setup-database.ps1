@@ -10,16 +10,36 @@ $mysqlServices = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue
 if ($mysqlServices) {
     $svc = $mysqlServices | Select-Object -First 1
     $port = 3306
-    try {
-        # Best-effort port detection from my.ini; fall back to 3306.
-    } catch {}
+
+    # Reuse a password we already know about (from a prior install) instead of
+    # blindly writing '' — otherwise the generated .env can't connect to an
+    # existing MySQL that has a real root password.
+    $password = ''
+    $existingSettings = Join-Path $ConfigDir 'db-settings.json'
+    if (Test-Path $existingSettings) {
+        try {
+            $prev = Get-Content $existingSettings -Raw | ConvertFrom-Json
+            if ($null -ne $prev.Password) { $password = [string]$prev.Password }
+            if ($prev.Port) { $port = [int]$prev.Port }
+        } catch {}
+    }
+    if (-not $password) {
+        $existingEnv = Join-Path $ConfigDir '.env'
+        if (Test-Path $existingEnv) {
+            try {
+                $line = Get-Content $existingEnv | Where-Object { $_ -match '^DB_PASSWORD=' } | Select-Object -First 1
+                if ($line) { $password = $line.Substring('DB_PASSWORD='.Length) }
+            } catch {}
+        }
+    }
+
     $result = @{
         Installed = $false
         Host      = 'localhost'
         Port      = $port
         Name      = 'hris'
         User      = 'root'
-        Password  = ''
+        Password  = $password
         Service   = $svc.Name
     }
     $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')

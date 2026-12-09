@@ -222,9 +222,12 @@ function resolveAssetPath(...candidates) {
 
 function getSplashAssetUrls() {
   const appPath = app.getAppPath();
+  const resPath = process.resourcesPath || '';
   const wallpaper = resolveAssetPath(
     path.join(appPath, 'frontend', 'public', 'wallpaper.png'),
     path.join(appPath, 'frontend', 'dist', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'public', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'dist', 'wallpaper.png'),
     path.join(__dirname, '..', 'frontend', 'public', 'wallpaper.png'),
     path.join(__dirname, '..', 'frontend', 'dist', 'wallpaper.png'),
   );
@@ -232,6 +235,9 @@ function getSplashAssetUrls() {
     path.join(appPath, 'frontend', 'public', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'dist', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'src', 'assets', 'Dotr_logo.png'),
+    path.join(resPath, 'frontend', 'public', 'Dotr_logo.png'),
+    path.join(resPath, 'frontend', 'dist', 'Dotr_logo.png'),
+    path.join(resPath, 'frontend', 'src', 'assets', 'Dotr_logo.png'),
     path.join(__dirname, '..', 'frontend', 'public', 'Dotr_logo.png'),
     path.join(__dirname, '..', 'frontend', 'dist', 'Dotr_logo.png'),
     path.join(__dirname, '..', 'frontend', 'src', 'assets', 'Dotr_logo.png'),
@@ -278,7 +284,7 @@ function createSplashWindow() {
     show: false,
     center: true,
     backgroundColor: '#0b1220',
-    icon: path.join(__dirname, 'assets', 'app-icon256.ico'),
+    icon: path.join(__dirname, 'assets', 'app-icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'splash', 'preload.js'),
       contextIsolation: true,
@@ -452,8 +458,24 @@ async function ensureBackendStartedOrReady(statusCb) {
     statusCb({ message: 'Waiting for backend service…' });
     const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
     if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
-    if (ready) return { ok: true, started: false };
-    return { ok: false, reason: 'The DOTr HRIS backend service is not running. Start the HRIS-Backend service and try again.' };
+    if (!ready) {
+      return { ok: false, reason: 'The DOTr HRIS backend service is not running. Start the HRIS-Backend service and try again.' };
+    }
+    statusCb({ message: 'Server responding. Verifying database connection...' });
+    try {
+      const healthRes = await fetch(`http://${BACKEND_HOST}:${BACKEND_PORT}/api/health`);
+      const health = await healthRes.json().catch(() => ({}));
+      const db = health && health.database ? health.database : null;
+      if (!health || health.ok !== true || !db || db.ok !== true) {
+        const dbPort = db ? db.port : 3306;
+        return { ok: false, reason: `Backend is running but cannot reach the database (port ${dbPort}). Check DB_HOST/DB_PORT/DB_PASSWORD/DB_NAME in the installed .env and restart the HRIS-Backend service.` };
+      }
+      statusCb({ message: `Database connected (${db.host}:${db.port}, ${db.name}).` });
+    } catch (err) {
+      return { ok: false, reason: `Backend is running but the database check failed: ${err && err.message ? err.message : 'unknown error'}.` };
+    }
+    statusCb({ message: 'Connecting frontend to backend...' });
+    return { ok: true, started: false };
   }
 
   if (backendProcess && backendStartedByApp) {
@@ -557,7 +579,7 @@ function createMainWindow() {
     minHeight: MIN_WINDOW_HEIGHT,
     center: true,
     show: false,
-    icon: path.join(__dirname, 'assets', 'app-icon256.ico'),
+    icon: path.join(__dirname, 'assets', 'app-icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

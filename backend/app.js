@@ -50,15 +50,21 @@ app.use(requestLogger);
 // Lightweight readiness probe for local/desktop startup orchestration.
 // Confirms the process is serving and can reach the database.
 app.get('/api/health', async (req, res) => {
+  const dbHost = process.env.DB_HOST || 'localhost';
+  const dbPort = process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306;
+  const dbName = process.env.DB_NAME || 'hris';
+  const database = { ok: false, host: dbHost, port: dbPort, name: dbName };
   try {
     const { pool } = require('./config/db');
     await Promise.race([
       pool.query('SELECT 1 AS ok'),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
     ]);
-    return res.status(200).json({ ok: true });
-  } catch {
-    return res.status(503).json({ ok: false });
+    database.ok = true;
+    return res.status(200).json({ ok: true, database });
+  } catch (err) {
+    database.error = String(err?.message || 'database unreachable');
+    return res.status(503).json({ ok: false, database });
   }
 });
 

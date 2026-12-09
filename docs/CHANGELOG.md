@@ -17,6 +17,13 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-09 — Desktop splash: verify server port, DB port and connection; fix Google sign-in for packaged builds
+
+- **Module:** desktop — `desktop/main.js`; backend — `backend/app.js`, `backend/config/db.js`; frontend — `frontend/src/App.jsx`; installer — `installer/config/.env.template`.
+- **Summary:** Packaged startup now verifies the server port, the database port, and the database connection before showing the UI: `/api/health` returns `{ ok, database: { ok, host, port, name } }`, `db.js` defaults `DB_PORT` to 3306 when unset, and the splash screen reports each step and fails with a clear message if any step fails. A frontend connectivity guard in `App.jsx` pings `/api/health` every 15s and shows a red banner when the backend/database is unreachable. Google sign-in in packaged builds was failing with "Invalid Google redirect URI configuration." because the app is served from `127.0.0.1:5000` while the allow-list only had `localhost:5000`; added the `127.0.0.1` variants to the installed `.env` and the installer template.
+- **Checks:** packaged backend returned health ok with database connected; `/api/auth/google?redirect_uri=http://127.0.0.1:5000/...` now redirects to Google instead of 400; `npm run build:frontend`, `npm run package:dir` and `npm run installer:build` succeeded.
+- **DB/breaking changes:** none.
+
 ### 2026-12-09 — Desktop shell: packaged builds are attach-only and load the UI from the backend origin
 
 - **Module:** desktop — `desktop/main.js`; backend — `backend/app.js`; docs — `DEPLOYMENT_GUIDE.md`.
