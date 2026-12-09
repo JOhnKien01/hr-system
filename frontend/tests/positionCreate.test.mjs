@@ -90,6 +90,18 @@ test("the modal is an accessible dialog with no employee or history writes", () 
   assert.doesNotMatch(modal, /officialEmployment/);
 });
 
+test("the salary grade field rejects negative and non-integer input", () => {
+  const drawer = read("components/position-history/PositionEditDrawer.jsx");
+  for (const source of [modal, drawer]) {
+    assert.match(source, /min="1"/);
+    assert.match(source, /max="127"/);
+    assert.match(
+      source,
+      /\["-", "\+", "e", "E", "\.", ","\]\.includes\(event\.key\)/,
+    );
+  }
+});
+
 test("the page header fits the new action without moving the shared header", () => {
   assert.match(css, /\.plantilla-positions \.ph-header \{/);
   assert.match(css, /justify-content: space-between;/);

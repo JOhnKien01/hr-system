@@ -43,7 +43,7 @@ function toValues(position) {
   };
 }
 
-function EditInput({ label, name, value, error, onChange, type = "text" }) {
+function EditInput({ label, name, value, error, onChange, type = "text", min, max, step }) {
   return (
     <label className="phd-field" htmlFor={`position-edit-${name}`}>
       <span>{label}</span>
@@ -51,8 +51,20 @@ function EditInput({ label, name, value, error, onChange, type = "text" }) {
         id={`position-edit-${name}`}
         className={`phd-input${error ? " is-invalid" : ""}`}
         type={type}
+        min={min}
+        max={max}
+        step={step}
         value={value}
         onChange={(event) => onChange(name, event.target.value)}
+        // type="number" still accepts "-", "+", "e" and "."; reject them so a
+        // salary grade cannot go negative while typing, not only on submit.
+        onKeyDown={
+          type === "number"
+            ? (event) => {
+                if (["-", "+", "e", "E", ".", ","].includes(event.key)) event.preventDefault();
+              }
+            : undefined
+        }
       />
       {error && <span className="phd-field-error">{error}</span>}
     </label>
@@ -198,6 +210,9 @@ export default function PositionEditDrawer({ position, onClose, onSaved }) {
                   label="Salary Grade"
                   name="salaryGrade"
                   type="number"
+                  min="1"
+                  max="127"
+                  step="1"
                   value={values?.salaryGrade ?? ""}
                   error={errors.salaryGrade}
                   onChange={setField}

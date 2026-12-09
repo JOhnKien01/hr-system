@@ -17,6 +17,13 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-09 — Position forms: salary grade can no longer go negative
+
+- **Module:** frontend — `components/position-history/PositionCreateModal.jsx`, `components/position-history/PositionEditDrawer.jsx`, `tests/positionCreate.test.mjs`; docs — `FRONTEND_GUIDE.md`.
+- **Summary:** Both position forms (Add Position and the plantilla editor) used `type="number"` for Salary Grade, which still accepted `-`, `+`, `e` and `.` and let the spinner step below 1. The field now carries `min=1 max=127 step=1` and rejects those keys in `onKeyDown`; the existing `validatePositionEdit` and server `positionCreateRules`/`positionUpdateRules` bounds are unchanged. Position Title intentionally stays a catalog dropdown: `plantilla_information.position_id` is a foreign key to the `positions` table, and no runtime lookup-write API exists.
+- **Checks:** frontend `node --test tests/positionCreate.test.mjs tests/positionEdit.test.mjs` 12/12.
+- **DB/breaking changes:** none.
+
 ### 2026-12-08 — Delete positions, and the Application Lock on every position write
 
 - **Module:** backend — `controllers/positionHistoryController.js` (`deletePosition`, `plantillaReferenceCounts`), `routes/positionHistoryRoutes.js` (`DELETE /positions/:plantillaId`, passcode guard on `POST /positions`), `tests/positionCreate.test.js`, `tests/positionEdit.test.js` (the "no DELETE" assertion is now scoped to the updater); frontend — `pages/PlantillaPositions.jsx` (admin-only Actions column, delete confirmation), `components/position-history/PositionCreateModal.jsx` and `PositionEditDrawer.jsx` (passcode dialog before saving), `api/positionHistoryApi.js`, `styles/pages/PlantillaPositions.css`, `tests/positionCreate.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`, `TASK_TRACKER.md`.
