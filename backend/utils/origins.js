@@ -11,7 +11,7 @@ const extraOrigins = String(process.env.CORS_ORIGINS || '')
 const PRIVATE_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
 
 function isAllowedOrigin(origin) {
-  if (!origin) return true; // non-browser clients send no Origin
+  if (!origin) return false; // reject missing/falsy origins (guide §1); non-browser clients must send an Origin or use same-origin
   if (extraOrigins.length > 0) {
     // Explicit allow-list mode: only the configured origins are accepted,
     // so a deployment that sets CORS_ORIGINS is not also open to every

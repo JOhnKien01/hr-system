@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 
 // Resolve the env file relative to this file, not the shell's cwd, so the
 // server starts the same way from the repo root or from backend/.
@@ -117,6 +118,24 @@ app.use('/api', notificationRoutes);
 app.use('/api', positionHistoryRoutes);
 // Admin-only encrypted local backups
 app.use('/api/backups', backupRoutes);
+
+// Serve the built frontend (frontend/dist) so the desktop window and LAN clients
+// load the UI from the same origin as the API (see docs/DEPLOYMENT_GUIDE.md §1).
+// Only activated when the build output exists, so dev (Vite) keeps working.
+const frontendDistDir = path.join(__dirname, '..', 'frontend', 'dist');
+if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
+  app.use(express.static(frontendDistDir));
+  // SPA fallback: client-side routes return index.html. API routes are already
+  // mounted above, so /api/* never reaches this handler. Express 5 no longer
+  // accepts the '*' path pattern, so use a trailing middleware instead.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET') return next();
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(frontendDistDir, 'index.html'), (err) => {
+      if (err) next(err);
+    });
+  });
+}
 
 // Final safety net: records any exception that escaped without a response.
 app.use(errorHandler);

@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   Save,
-  Camera,
   CheckCircle,
   Pencil,
   X,
@@ -16,7 +15,7 @@ import {
   Shield,
 } from "lucide-react";
 
-import { updateAccount, unlinkGoogleAccount, removeCustomProfilePicture } from "../api/accountApi";
+import { updateAccount, unlinkGoogleAccount } from "../api/accountApi";
 import { startGoogleAuth, getGoogleAuthStatus } from "../api/authApi";
 import { useAccount, displayNameOf, effectiveAvatarUrl, initialsOf } from "../context/account";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -244,16 +243,6 @@ export default function ProfileSetting() {
     }
   };
 
-  const handleRemoveCustomPicture = async () => {
-    try {
-      await removeCustomProfilePicture();
-      await reload();
-      setGoogleMessage({ type: "success", text: "Custom profile picture removed." });
-    } catch (err) {
-      setGoogleMessage({ type: "error", text: err.message || "Could not remove custom profile picture." });
-    }
-  };
-
   const displayName = displayNameOf(account);
 
   return (
@@ -284,23 +273,14 @@ export default function ProfileSetting() {
                 src={summaryAvatarSrc}
                 alt="Account profile"
                 className="profile-summary-logo"
-                style={{ opacity: 0, transition: "opacity 150ms ease" }}
-                onLoad={(e) => { e.currentTarget.style.opacity = "1"; setFailedAvatarSrc(""); }}
+                style={{ opacity: 1 }}
+                onLoad={() => setFailedAvatarSrc("")}
                 onError={() => setFailedAvatarSrc(effectivePicture || "")}
               />
             ) : (
               <div className="profile-summary-logo profile-summary-initials" aria-label="Account profile">
                 {initialsOf(displayNameOf(account) || account.email || "") || "?"}
               </div>
-            )}
-            {account.customPictureUrl ? (
-              <button type="button" className="profile-summary-camera" aria-label="Remove custom profile picture" title="Remove custom profile picture" onClick={handleRemoveCustomPicture}>
-                <X size={14} />
-              </button>
-            ) : (
-              <span className="profile-summary-camera profile-summary-camera--static" aria-hidden="true">
-                <Camera size={14} />
-              </span>
             )}
           </div>
 

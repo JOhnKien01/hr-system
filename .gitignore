@@ -15,3 +15,6 @@ node_modules/
 installer/mysql/
 installer/output/
 installer/tools/*.exe
+
+# Packaged app output (electron-builder)
+release/
