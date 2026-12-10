@@ -128,8 +128,20 @@ app.use('/api/backups', backupRoutes);
 // Serve the built frontend (frontend/dist) so the desktop window and LAN clients
 // load the UI from the same origin as the API (see docs/DEPLOYMENT_GUIDE.md §1).
 // Only activated when the build output exists, so dev (Vite) keeps working.
-const frontendDistDir = path.join(__dirname, '..', 'frontend', 'dist');
-if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
+// Resolve the built frontend directory defensively. In dev it sits next to
+// backend/; in a packaged install it lives under process.resourcesPath.
+// Trying several candidate locations keeps the UI serving even if the
+// packaged layout differs slightly (see desktop/main.js resolveAssetPath).
+const frontendDistCandidates = [
+  path.join(__dirname, '..', 'frontend', 'dist'),
+  path.join(process.resourcesPath || '', 'frontend', 'dist'),
+  path.join(process.resourcesPath || '', 'app', 'frontend', 'dist'),
+];
+const frontendDistDir = frontendDistCandidates.find((dir) =>
+  fs.existsSync(path.join(dir, 'index.html'))
+);
+if (frontendDistDir) {
+  console.log(`Serving frontend from ${frontendDistDir}`);
   app.use(express.static(frontendDistDir));
   // SPA fallback: client-side routes return index.html. API routes are already
   // mounted above, so /api/* never reaches this handler. Express 5 no longer
