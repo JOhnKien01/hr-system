@@ -1,3 +1,7 @@
+#if !FileExists("tools\nssm.exe")
+  #error "installer/tools/nssm.exe is missing. Copy it from another checkout (see docs/DEPLOYMENT_GUIDE.md section 3.0) before compiling."
+#endif
+
 #define AppName "DOTr HRIS"
 #define AppVersion "1.1.2"
 #define AppPublisher "Department of Transportation"

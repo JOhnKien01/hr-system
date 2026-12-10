@@ -9,7 +9,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
+Start-Transcript -Path (Join-Path $LogsDir 'install-service.log') -Append | Out-Null
 if (-not (Test-Path $EnvFile)) { throw "Env file not found: $EnvFile" }
+if (-not (Test-Path $NssmPath)) { throw "NSSM not found: $NssmPath" }
 
 $serviceName = 'HRIS-Backend'
 $backendExe = Join-Path $AppDir 'DOTr HRIS.exe'
@@ -24,6 +26,7 @@ if ($existing) {
 }
 
 & $NssmPath install $serviceName $backendExe "resources\backend\server.js" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "nssm install failed (exit $LASTEXITCODE)." }
 & $NssmPath set $serviceName AppDirectory $AppDir | Out-Null
 & $NssmPath set $serviceName AppEnvironmentExtra "ELECTRON_RUN_AS_NODE=1" "ENV_FILE=$EnvFile" | Out-Null
 & $NssmPath set $serviceName AppStdout (Join-Path $LogsDir 'backend-out.log') | Out-Null
@@ -41,6 +44,7 @@ if ($mysqlSvc) {
 }
 
 & $NssmPath start $serviceName | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "nssm start failed (exit $LASTEXITCODE)." }
 
 # Wait for the service to report RUNNING.
 $svcReady = $false
@@ -73,4 +77,5 @@ if (-not $healthy) {
     if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
     throw "Backend health check failed within 60s. $tail"
 }
+Stop-Transcript | Out-Null
 Write-Host "HRIS-Backend service installed and healthy."
