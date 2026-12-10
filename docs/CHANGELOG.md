@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-10 — Installer: bootstrap schema + harden service lifecycle
+- **Module:** installer — `installer/hris.iss`, `installer/scripts/setup-database.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/uninstall-service.ps1`, `installer/mysql/schema.sql`, `installer/mysql/seed.sql`.
+- **Summary:** Root cause of `HRIS-Backend` never reaching `Running` on new installs: the installer created an empty `hris` database, so `auto-migrate` aborted startup on the first migration referencing the not-yet-existing `personnel` table (`process.exit(1)`), killing the service. Now `setup-database.ps1` imports `schema.sql` (full structure) and `seed.sql` (reference data + `schema_migrations` baseline) into a fresh `hris` DB, so the backend boots and auto-migrate baselines instead of running all migrations. `install-service.ps1` waits for MySQL to be `Running` before depending on it, captures `nssm` output, and waits up to 90s for health. `uninstall-service.ps1` removes the service robustly with an `sc.exe` fallback when `nssm.exe` is already gone. `schema.sql`/`seed.sql` are tracked in git.
+- **Checks:** PowerShell syntax parse OK for all three scripts; schema/seed imported successfully into a test DB and packaged backend booted (auto-migrate baselined, `/api/health` reachable); `npm run installer:build` succeeded; installer asset re-uploaded to GitHub Release v1.1.2.
+- **DB/breaking changes:** New installs now ship a pre-built schema + reference data instead of an empty database.
+
 ## 2026-12-10 — Installer: NSSM availability guard + service install diagnostics
 - **Module:** installer — `installer/hris.iss`, `installer/scripts/install-service.ps1`.
 - **Summary:** Added a compile-time guard so the installer build fails fast (with a clear message) when `installer/tools/nssm.exe` is missing, instead of silently producing an installer that cannot register the backend service. `install-service.ps1` now verifies NSSM exists before doing anything, records its transcript to `Logs\install-service.log`, checks the exit codes of `nssm install`/`nssm start`, and stops the transcript on success, so a failed service registration is diagnosable instead of leaving the backend absent from Task Manager.
