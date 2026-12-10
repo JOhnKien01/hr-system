@@ -11,6 +11,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { formatDisplayDate } from "./date.js";
 import { fetchTemplateBuffer } from "./templateXLSX.js";
 import { maidenNameForExport } from "./employeeExport.js";
+import { getExportDefaults } from "./exportDefaults.js";
 
 export const SERVICE_RECORD_TEMPLATE_NAME = "SERVICE RECORD-template.pdf";
 
@@ -92,9 +93,16 @@ const currentDateInputValue = () => {
   return `${today.getFullYear()}-${month}-${day}`;
 };
 
+// The signatory defaults come from Settings → Auto Fill, so the HR officer
+// only types over them when a document needs someone else. Getters keep every
+// caller (and the export) reading the latest saved values.
 export const SERVICE_RECORD_DEFAULTS = {
-  signatoryName: "AIRA TERRESSA V. BATAC",
-  signatoryPosition: "OIC Chief, Human Resource Management Section",
+  get signatoryName() {
+    return getExportDefaults().serviceRecordSignatoryName;
+  },
+  get signatoryPosition() {
+    return getExportDefaults().serviceRecordSignatoryPosition;
+  },
 };
 
 // The details the HR officer can edit before the form is written. They

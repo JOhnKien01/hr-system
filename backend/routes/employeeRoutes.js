@@ -4,6 +4,7 @@ const router = express.Router();
 const employeeController = require('../controllers/employeeController');
 const leaveController = require('../controllers/leaveController');
 const retirementSettingsController = require('../controllers/retirementSettingsController');
+const exportSettingsController = require('../controllers/exportSettingsController');
 const organizationalUnitController = require('../controllers/organizationalUnitController');
 const handleValidationErrors = require('../middleware/validate');
 const {
@@ -233,6 +234,9 @@ router.post('/employees/:id/leave-accrual', requirePermission('leave', 'create')
 
 router.get('/settings/retirement', requireSession, requirePermission('settings', 'retirementView'), handleValidationErrors, retirementSettingsController.getRetirementSettings);
 router.put('/settings/retirement', requireSession, requirePermission('settings', 'retirementEdit'), handleValidationErrors, retirementSettingsController.updateRetirementSettings);
+
+router.get('/settings/export-defaults', requireSession, requirePermission('settings', 'exportDefaultsView'), exportSettingsController.getExportSettings);
+router.put('/settings/export-defaults', requireSession, requirePermission('settings', 'exportDefaultsEdit'), exportSettingsController.updateExportSettings);
 
 // Suspension records (personnel_suspension) — mounted after /:id service-record
 // routes but they match /:id/suspensions so ordering against GET /employees/:id

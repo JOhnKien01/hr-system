@@ -11,6 +11,7 @@ import {
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
 import { savePDFBlob } from "./exportFile.js";
 import { showError } from "./toast.js";
+import { getExportDefaults } from "./exportDefaults.js";
 
 // Leave Record export, built by filling the official templates in
 // public/templates/. The template decides the letterhead, the table, the
@@ -223,9 +224,15 @@ const currentDateInputValue = () => {
   return `${today.getFullYear()}-${month}-${day}`;
 };
 
+// Same Settings → Auto Fill pair as the Service Record form; editable in the
+// export sidebar before the file is written.
 export const LEAVE_RECORD_DEFAULT_SIGNATORY = {
-  name: "AIRA TERRESSA V. BATAC",
-  position: "OIC Chief, Human Resource Management Section",
+  get name() {
+    return getExportDefaults().serviceRecordSignatoryName;
+  },
+  get position() {
+    return getExportDefaults().serviceRecordSignatoryPosition;
+  },
 };
 
 // The header and certification values the HR officer can edit in the export

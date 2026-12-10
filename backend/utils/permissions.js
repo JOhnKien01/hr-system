@@ -69,9 +69,10 @@ const MODULES = {
   settings: {
     label: 'Settings',
     description: 'Manage retirement settings, leave entitlements, and leave accruals.',
-    actions: ['retirementView', 'retirementEdit', 'leaveEntitlementsView', 'leaveEntitlementsEdit', 'leaveAccrualsGenerate'],
+    actions: ['retirementView', 'retirementEdit', 'leaveEntitlementsView', 'leaveEntitlementsEdit', 'leaveAccrualsGenerate', 'exportDefaultsView', 'exportDefaultsEdit'],
     pages: [
       { label: 'Retirement', actions: ['retirementView', 'retirementEdit'] },
+      { label: 'Export Auto Fill', actions: ['exportDefaultsView', 'exportDefaultsEdit'] },
       { label: 'Leave Entitlements', actions: ['leaveEntitlementsView', 'leaveEntitlementsEdit'] },
       { label: 'Leave Accruals', actions: ['leaveAccrualsGenerate'] },
     ],

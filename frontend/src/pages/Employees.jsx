@@ -61,6 +61,7 @@ import {
   createServiceRecordDetails,
   SERVICE_RECORD_DETAIL_FIELDS,
 } from "../utils/serviceRecordForm";
+import { loadExportDefaults } from "../utils/exportDefaultsLoader";
 import {
   exportFullEmployeeDataXLSX,
   fullEmployeeDataXlsxPreview,
@@ -1080,7 +1081,7 @@ export default function EmployeesPage() {
   // written — they start from the employee's own values.
   const [serviceRecordDetails, setServiceRecordDetails] = useState(null);
 
-  const openExportPreview = (categoryId) => {
+  const openExportPreview = async (categoryId) => {
     if (scopeEmployees.length === 0) {
       showError("No employee data is available to export.", { key: "export" });
       return;
@@ -1093,6 +1094,8 @@ export default function EmployeesPage() {
     setExportEmployeeIds(scopeEmployees.map((employee) => employee.employee_id));
 
     if (categoryId === "service") {
+      // Auto-filled signatories come from Settings → Auto Fill.
+      await loadExportDefaults();
       setServiceRecordDetails(createServiceRecordDetails(scopeEmployees[0]));
     }
 
