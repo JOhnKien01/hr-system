@@ -11,5 +11,12 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   getVersion: () => ipcRenderer.invoke('app:version'),
   openGoogleAuth: (url) => ipcRenderer.invoke('auth:google-open', url),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  downloadUpdate: (url, name) => ipcRenderer.invoke('updates:download', url, name),
+  installUpdate: (filePath) => ipcRenderer.invoke('updates:install', filePath),
+  onUpdateProgress: (callback) => {
+    const handler = (_event, payload) => { try { callback(payload); } catch {} };
+    ipcRenderer.on('updates:progress', handler);
+    return () => ipcRenderer.removeListener('updates:progress', handler);
+  },
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
 });
