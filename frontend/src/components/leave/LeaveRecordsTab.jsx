@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import usePermission from "../../hooks/usePermission";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   createLeaveLedgerEntry,
   deleteLeaveLedgerEntry,
@@ -13,6 +13,8 @@ import LeaveYearSection from "./LeaveYearSection";
 import LeaveRecordDetails from "./LeaveRecordDetails";
 import LeaveChangeHistory from "./LeaveChangeHistory";
 import SelectDropdown from "../ui/SelectDropdown";
+import AutoGrowTextarea from "../ui/AutoGrowTextarea";
+import DatePicker from "../ui/DatePicker";
 import LoadStateMessage from "../ui/LoadStateMessage";
 import PageLoader from "../ui/PageLoader";
 import { showError, showSuccess } from "../../utils/toast";
@@ -42,6 +44,14 @@ export default function LeaveRecordsTab({
   // The table projects balances live while a row is being edited; the cards
   // above it follow the same figures instead of lagging behind the save.
   const [liveBalances, setLiveBalances] = useState(null);
+  const [monetizeType, setMonetizeType] = useState(null);
+  const [monetizeDays, setMonetizeDays] = useState("");
+  const [monetizeDate, setMonetizeDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [monetizeReason, setMonetizeReason] = useState("");
+  const [monetizeError, setMonetizeError] = useState("");
+  const [monetizeSaving, setMonetizeSaving] = useState(false);
   const requestId = useRef(0);
 
   const loadLedger = useCallback(async (id, year) => {
@@ -181,6 +191,92 @@ export default function LeaveRecordsTab({
     if (action === "history") setHistoryRecord(record);
   };
 
+  const monetizeBalance = monetizeType === "VL"
+    ? (liveBalances ? liveBalances.vl : summary.vl)
+    : monetizeType === "SL"
+      ? (liveBalances ? liveBalances.sl : summary.sl)
+      : 0;
+
+  const openMonetize = (type) => {
+    if (addRestricted) return;
+    if (!visibleData) {
+      showError("The leave ledger is still loading. Please try again.");
+      return;
+    }
+    const bal = type === "VL"
+      ? (liveBalances ? liveBalances.vl : summary.vl)
+      : (liveBalances ? liveBalances.sl : summary.sl);
+    if (Number(bal || 0) <= 3) {
+      showError("Monetization requires a balance of 3 days.", { key: "leave" });
+      return;
+    }
+    setMonetizeType(type);
+    setMonetizeDays("");
+    setMonetizeDate(new Date().toISOString().slice(0, 10));
+    setMonetizeReason("");
+    setMonetizeError("");
+  };
+
+  const closeMonetize = () => {
+    if (monetizeSaving) return;
+    setMonetizeType(null);
+    setMonetizeDays("");
+    setMonetizeReason("");
+    setMonetizeError("");
+  };
+
+  const submitMonetize = async () => {
+    if (monetizeSaving || !monetizeType) return;
+    const days = Number(monetizeDays);
+    if (!Number.isFinite(days) || days <= 0) {
+      setMonetizeError("Enter a valid number of days to monetize.");
+      return;
+    }
+    if (days > 10 && monetizeReason.trim().length < 5) {
+      setMonetizeError("A reason of at least 5 characters is required when monetizing more than 10 days.");
+      return;
+    }
+    if (Number(monetizeBalance || 0) <= 3) {
+      setMonetizeError("Monetization requires a balance above 3 days.");
+      return;
+    }
+    if (Number(monetizeBalance || 0) - days <= 3) {
+      setMonetizeError("Monetization must leave a balance of 3 days.");
+      return;
+    }
+    if (days > Number(monetizeBalance || 0)) {
+      setMonetizeError("Days to monetize cannot exceed the available balance.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(monetizeDate)) {
+      setMonetizeError("Enter a valid monetization date.");
+      return;
+    }
+    setMonetizeSaving(true);
+    setMonetizeError("");
+    try {
+      const payload = {
+        leaveType: monetizeType,
+        transactionType: "LEAVE_DEDUCTION",
+        period: monetizeDate.slice(0, 7),
+        particulars: "Monetization",
+        earned: 0,
+        absenceWithPay: days,
+        absenceWithoutPay: monetizeReason.trim() || null,
+        effectiveDate: monetizeDate,
+        dateTaken: monetizeDate,
+      };
+      await createLeaveLedgerEntry(employeeId, payload);
+      showSuccess("Leave credits monetized.");
+      closeMonetize();
+      reload();
+    } catch (err) {
+      setMonetizeError(err?.message || "Failed to monetize leave credits.");
+    } finally {
+      setMonetizeSaving(false);
+    }
+  };
+
   const openAdd = () => {
     if (addRestricted) return;
     if (!visibleData) {
@@ -236,6 +332,7 @@ export default function LeaveRecordsTab({
               slBalance={liveBalances ? liveBalances.sl : summary.sl}
               caption={caption}
               annualOverview={visibleData?.annualOverview}
+              onMonetize={addRestricted ? null : openMonetize}
             />
 
             <LeaveLedgerTable
@@ -289,6 +386,89 @@ export default function LeaveRecordsTab({
           record={historyRecord}
           onClose={() => setHistoryRecord(null)}
         />
+      )}
+
+      {monetizeType && (
+        <div className="leave-modal-overlay" onClick={closeMonetize}>
+          <div className="leave-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="leave-modal__header">
+              <h3>
+                Monetize {monetizeType === "VL" ? "Vacation Leave" : "Sick Leave"} Credits
+              </h3>
+              <button
+                type="button"
+                className="leave-modal__close"
+                onClick={closeMonetize}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="leave-modal__body">
+              <div className="leave-review-grid">
+                <div>
+                  <strong>Available balance:</strong> {Number(monetizeBalance || 0).toFixed(3)} days
+                </div>
+              </div>
+              <div className="leave-monetize-field">
+                <label htmlFor="monetize-days">Total days to monetize</label>
+                <input
+                  id="monetize-days"
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  inputMode="decimal"
+                  value={monetizeDays}
+                  disabled={monetizeSaving}
+                  onChange={(e) => setMonetizeDays(e.target.value)}
+                />
+              </div>
+              <div className="leave-monetize-field">
+                <label htmlFor="monetize-date">Date monetized</label>
+                <DatePicker
+                  id="monetize-date"
+                  name="monetize-date"
+                  value={monetizeDate}
+                  forceBelow
+                  onChange={(e) => setMonetizeDate(e.target.value)}
+                />
+              </div>
+              {Number(monetizeDays || 0) > 10 && (
+                <div className="leave-monetize-field">
+                  <label htmlFor="monetize-reason">Reason (required for more than 10 days)</label>
+                  <AutoGrowTextarea
+                    id="monetize-reason"
+                    value={monetizeReason}
+                    disabled={monetizeSaving}
+                    onChange={(e) => setMonetizeReason(e.target.value)}
+                    placeholder="Enter reason"
+                  />
+                </div>
+              )}
+              {monetizeError && (
+                <div className="leave-monetize-error">{monetizeError}</div>
+              )}
+            </div>
+            <div className="leave-modal__footer confirm-actions">
+              <button
+                type="button"
+                className="confirm-cancel-btn"
+                onClick={closeMonetize}
+                disabled={monetizeSaving}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="confirm-ok-btn"
+                onClick={submitMonetize}
+                disabled={monetizeSaving}
+              >
+                {monetizeSaving ? "Saving..." : "Monetize"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

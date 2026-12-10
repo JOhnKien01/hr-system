@@ -158,7 +158,7 @@ const ledgerSelect = `
     JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
    WHERE ela.personnel_id = ?
      AND l.voided_at IS NULL
-   ORDER BY l.period, COALESCE(l.date_taken, l.period), l.leave_ledger_id`;
+   ORDER BY CASE WHEN l.particulars = 'Monetization' THEN 1 ELSE 0 END, l.period, COALESCE(l.date_taken, l.period), l.leave_ledger_id`;
 
 async function loadLedgerRows(db, personnelId) {
   const [rows] = await db.query(ledgerSelect, [personnelId]);
@@ -882,6 +882,27 @@ exports.createLeaveLedgerEntry = async (req, res) => {
       // are read from this account under the same lock, and a deduction larger
       // than them is rejected before anything is written.
       const available = await balanceForAccount(connection, leaveAccountId);
+      // Monetization is only allowed while the balance stays above 3 days, and
+      // a monetization of more than 10 days needs a written reason.
+      if (String(entry.particulars || '').trim() === 'Monetization') {
+        const monetizedDays = Number(entry.absenceWithPay || 0);
+        if (available <= 3) {
+          throw fail(400, 'Monetization requires a balance above 3 days.');
+        }
+        if (available - monetizedDays <= 3) {
+          throw fail(400, 'Monetization must leave a balance above 3 days.');
+        }
+        if (
+          monetizedDays > 10 &&
+          (!entry.absenceWithoutPay ||
+            String(entry.absenceWithoutPay).trim().length < 5)
+        ) {
+          throw fail(
+            400,
+            'A reason of at least 5 characters is required when monetizing more than 10 days.'
+          );
+        }
+      }
       assertBalanceAllows(entry.leaveType, available, entry.earned, entry.absenceWithPay);
 
       // Table III applies to Vacation Leave only, and only while the employee

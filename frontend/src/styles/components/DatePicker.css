@@ -147,20 +147,20 @@
 .date-picker-icon {
   position: absolute;
 
-  right: 1px;
+  right: 4px;
   top: 50%;
 
   transform: translateY(-50%);
 
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
   border: none;
-  border-radius: 9px;
+  border-radius: 7px;
 
   background: transparent;
   color: var(--text-secondary);
@@ -182,7 +182,7 @@
 .date-picker-clear {
   position: absolute;
 
-  right: 39px;
+  right: 34px;
   top: 50%;
 
   transform: translateY(-50%);
@@ -220,6 +220,8 @@
   position: fixed;
 
   z-index: 100000;
+
+  margin-top: 14px;
 
   width: 260px;
 

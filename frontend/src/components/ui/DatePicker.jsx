@@ -731,12 +731,12 @@ useEffect(() => {
             const anchorRect = anchor.getBoundingClientRect();
             const popupRect = popup.getBoundingClientRect();
             const viewportPadding = 12;
-            const gap = 8;
+            const gap = 0;
             const spaceBelow = window.innerHeight - anchorRect.bottom - gap;
             const spaceAbove = anchorRect.top - gap;
             const fitsBelow = spaceBelow >= popupRect.height;
             const canOpenAbove = forceBelow
-                ? !fitsBelow && spaceAbove >= popupRect.height
+                ? false
                 : (spaceAbove >= popupRect.height || spaceAbove > spaceBelow);
             const top = canOpenAbove
                 ? Math.max(viewportPadding, anchorRect.top - popupRect.height - gap)

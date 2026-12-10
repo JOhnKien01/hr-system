@@ -7,6 +7,7 @@ export default function LeaveSummaryCards({
   slBalance,
   caption = "Current available balance",
   annualOverview = null,
+  onMonetize = null,
 }) {
   // The overview is a tracking table for FL/ML, SPL and Wellness only; VL and SL
   // balances stay in the cards above and in the ledger itself.
@@ -29,6 +30,21 @@ export default function LeaveSummaryCards({
           <div className="leave-summary-card__value">{days(vlBalance)}</div>
           <div className="leave-summary-card__sub">{caption}</div>
         </div>
+        {onMonetize ? (
+          <button
+            type="button"
+            className="leave-summary-card__monetize"
+            onClick={() => onMonetize("VL")}
+            disabled={Number(vlBalance || 0) <= 3}
+            title={
+              Number(vlBalance || 0) <= 3
+                ? "Monetization requires a balance above 3 days."
+                : "Monetize Vacation Leave credits"
+            }
+          >
+            Monetize
+          </button>
+        ) : null}
       </div>
       <div className="leave-summary-card leave-summary-card--sl">
         <div className="leave-summary-card__icon">
@@ -39,11 +55,47 @@ export default function LeaveSummaryCards({
           <div className="leave-summary-card__value">{days(slBalance)}</div>
           <div className="leave-summary-card__sub">{caption}</div>
         </div>
+        {onMonetize ? (
+          <button
+            type="button"
+            className="leave-summary-card__monetize"
+            onClick={() => onMonetize("SL")}
+            disabled={Number(slBalance || 0) <= 3}
+            title={
+              Number(slBalance || 0) <= 3
+                ? "Monetization requires a balance above 3 days."
+                : "Monetize Sick Leave credits"
+            }
+          >
+            Monetize
+          </button>
+        ) : null}
       </div>
     </div>
   );
 
-  if (!annualOverview) return cards;
+  const legendCard = (
+    <section className="leave-annual-card leave-legend-card" aria-label="Legend">
+      <div className="leave-annual-header">
+        <h4>LEGEND</h4>
+      </div>
+      <div className="leave-ledger-legend">
+        <span><strong>FL/ML -</strong> Family Leave / Maternity Leave</span>
+        <span><strong>SL -</strong> Sick Leave</span>
+        <span><strong>VL -</strong> Vacation Leave</span>
+        <span><strong>SPL -</strong> Special Privilege Leave</span>
+        <span><strong>WL -</strong> Wellness Leave</span>
+        <span><strong>UT -</strong> Undertime</span>
+      </div>
+    </section>
+  );
+
+  if (!annualOverview) return (
+    <>
+      {cards}
+      {legendCard}
+    </>
+  );
 
   return (
     <div className="leave-summary-layout">
@@ -91,6 +143,8 @@ export default function LeaveSummaryCards({
           <p className="leave-annual-note">No annual leave categories configured.</p>
         )}
       </section>
+
+      {legendCard}
     </div>
   );
 }

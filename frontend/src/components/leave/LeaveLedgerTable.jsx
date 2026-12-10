@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Check, Ellipsis, Eye, History, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Ellipsis, History, Pencil, Trash2, X } from "lucide-react";
 import { formatDisplayDate, formatMonthName } from "../../utils/date";
 import { dateInputValue } from "../../utils/dateInput";
 import {
@@ -727,8 +727,16 @@ export default function LeaveLedgerTable({
         : ledgerStartBalances(records),
     [openingBalance, records]
   );
+  // Monetization rows are ledger entries too, but they are shown at the very end
+  // of the table (after the December row) regardless of their reporting period.
+  const monetizationLast = (list) =>
+    [...(Array.isArray(list) ? list : [])].sort(
+      (a, b) =>
+        (a?.particulars === "Monetization" ? 1 : 0) -
+        (b?.particulars === "Monetization" ? 1 : 0)
+    );
   const displayRecords = useMemo(() => {
-    if (!draft || editingId === null) return projectLedger(records, startBalances);
+    if (!draft || editingId === null) return projectLedger(monetizationLast(records), startBalances);
     const prefix = editLineType === "SL" ? "sl" : "vl";
     const merged = records.map((record) =>
       record.id !== editingId
@@ -743,7 +751,7 @@ export default function LeaveLedgerTable({
             ),
           }
     );
-    return projectLedger(merged, startBalances);
+    return projectLedger(monetizationLast(merged), startBalances);
   }, [records, startBalances, draft, editingId, editLineType]);
   const lastBalance = displayRecords.length
     ? displayRecords[displayRecords.length - 1]
@@ -879,6 +887,7 @@ export default function LeaveLedgerTable({
   const startEdit = (record) => {
     if (readOnly || isRowSuspensionRestricted(record)) return;
     if (!canEditLeaveLedger) return;
+    if (record?.particulars === "Monetization") return;
     if (newDraft) {
       showError("Save or cancel the new row first.", { key: "leave" });
       return;
@@ -1640,15 +1649,22 @@ export default function LeaveLedgerTable({
                     ) : (
                       // One consolidated label with the full month name: the
                       // separate month heading above the range was a duplicate.
+                      // Monetization rows carry their title in the Period cell
+                      // instead of a reporting month.
                       <div className="leave-period-display">
-                        {record.periodStart && record.periodEnd
-                          ? fullRangeLabel(record.periodStart, record.periodEnd)
-                          : formatMonthName(record.effectiveDate || record.period)}
+                        {record.particulars === "Monetization"
+                          ? ""
+                          : record.periodStart && record.periodEnd
+                            ? fullRangeLabel(record.periodStart, record.periodEnd)
+                            : formatMonthName(record.effectiveDate || record.period)}
                       </div>
                     )}
                   </td>
-                  {PARTICULARS_FIELDS.map(({ key, label, text }) => (
-                    <td key={key} className="leave-num leave-particulars-count">
+                  {!isEditing && record.particulars === "Monetization" ? (
+                    <td colSpan={7} className="leave-num leave-particulars-count" style={{ fontWeight: 700 }}>MONETIZATION</td>
+                  ) : (
+                    PARTICULARS_FIELDS.map(({ key, label, text }) => (
+                      <td key={key} className="leave-num leave-particulars-count">
                       {isEditing ? (
                         <div className="leave-inline-cell">
                           {text ? (
@@ -1714,7 +1730,8 @@ export default function LeaveLedgerTable({
                         Number(record[key]).toFixed(3).replace(/\.0+$/, "")
                       )}
                     </td>
-                  ))}
+                    ))
+                  )}
 
                   {numberCell(
                     record,
@@ -1905,10 +1922,6 @@ export default function LeaveLedgerTable({
           style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >
-          <button type="button" onClick={() => { onRowAction("view", contextMenu.record); setContextMenu(null); }}>
-            <span className="context-menu-icon"><Eye size={15} /></span>
-            <span>View Record</span>
-          </button>
           {/* A monthly accrual covers BOTH leave types in one entry, so it has
               no single line to edit - post an adjustment instead. */}
           <button
@@ -1916,6 +1929,7 @@ export default function LeaveLedgerTable({
             disabled={
               (readOnly || isRowSuspensionRestricted(contextMenu.record)) ||
               contextMenu.record.transactionType === "ACCRUAL" ||
+              contextMenu.record.particulars === "Monetization" ||
               Boolean(editingId) ||
               Boolean(newDraft)
             }
@@ -1926,9 +1940,11 @@ export default function LeaveLedgerTable({
                 ? "Save or cancel the new row first"
                 : editingId
                   ? "Save or cancel the current edit first"
-                  : contextMenu.record.transactionType === "ACCRUAL"
-                    ? "Monthly accruals cannot be edited. Post an adjustment instead."
-                    : undefined
+                  : contextMenu.record.particulars === "Monetization"
+                    ? "Monetization entries cannot be edited."
+                    : contextMenu.record.transactionType === "ACCRUAL"
+                      ? "Monthly accruals cannot be edited. Post an adjustment instead."
+                      : undefined
             }
             onClick={() => startEdit(contextMenu.record)}
           >
