@@ -26,6 +26,10 @@ export default function SettingsAbout() {
   const [checkError, setCheckError] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadedPath, setDownloadedPath] = useState(null);
+  const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
     if (!updateModalOpen) return undefined;
@@ -54,6 +58,9 @@ export default function SettingsAbout() {
     setChecking(true);
     setCheckError("");
     setUpdateResult(null);
+    setDownloadedPath(null);
+    setDownloadError("");
+    setDownloadProgress(0);
     try {
       const res = await api.checkForUpdates();
       setUpdateResult(res || null);
@@ -68,13 +75,45 @@ export default function SettingsAbout() {
 
   const handleDownload = async () => {
     const api = window.desktopAPI;
-    const url = updateResult?.url;
-    if (!url) return;
+    setDownloadError("");
+    setDownloadedPath(null);
+    if (!api || typeof api.downloadUpdate !== "function" || !updateResult?.downloadUrl) {
+      const url = updateResult?.url;
+      if (!url) return;
+      try {
+        if (api && typeof api.openExternal === "function") await api.openExternal(url);
+        else window.open(url, "_blank", "noopener");
+      } catch {
+        window.open(url, "_blank", "noopener");
+      }
+      return;
+    }
+    setDownloading(true);
+    setDownloadProgress(0);
+    const unsub = typeof api.onUpdateProgress === "function"
+      ? api.onUpdateProgress((p) => {
+          if (p && p.total) setDownloadProgress(Math.round((p.received / p.total) * 100));
+        })
+      : null;
     try {
-      if (api && typeof api.openExternal === "function") await api.openExternal(url);
-      else window.open(url, "_blank", "noopener");
-    } catch {
-      window.open(url, "_blank", "noopener");
+      const res = await api.downloadUpdate(updateResult.downloadUrl, updateResult.assetName);
+      if (res && res.ok) setDownloadedPath(res.path);
+      else setDownloadError((res && res.error) || "Download failed.");
+    } catch (e) {
+      setDownloadError(e?.message || "Download failed.");
+    } finally {
+      setDownloading(false);
+      if (typeof unsub === "function") unsub();
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    const api = window.desktopAPI;
+    if (!downloadedPath || !api || typeof api.installUpdate !== "function") return;
+    try {
+      await api.installUpdate(downloadedPath);
+    } catch (e) {
+      setDownloadError(e?.message || "Install failed.");
     }
   };
 
@@ -258,22 +297,47 @@ export default function SettingsAbout() {
               <div
                 style={{
                   display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
+                  flexDirection: "column",
                   gap: "8px",
                   padding: "14px 20px",
                   borderTop: "1px solid var(--border-color, #e2e8f0)",
                   background: "var(--bg-tertiary, #eef1f5)",
                 }}
               >
-                {updateResult.updateAvailable && updateResult.url && (
-                  <button type="button" className="settings-save-btn" onClick={handleDownload}>
-                    Download update
-                  </button>
+                {downloading && (
+                  <div style={{ width: "100%" }}>
+                    <div style={{ height: "6px", background: "var(--border-color, #e2e8f0)", borderRadius: "999px", overflow: "hidden" }}>
+                      <div style={{ height: "100%", width: `${downloadProgress}%`, background: "var(--primary-color, #2563eb)", transition: "width 0.2s ease" }} />
+                    </div>
+                    <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>Downloading… {downloadProgress}%</span>
+                  </div>
                 )}
-                <button type="button" className="settings-save-btn" onClick={() => setUpdateModalOpen(false)} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
-                  Close
-                </button>
+                {downloadError && (
+                  <p style={{ fontSize: "13px", color: "#b91c1c", margin: 0 }}>{downloadError}</p>
+                )}
+                {downloadedPath && (
+                  <p style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)", margin: 0 }}>Downloaded to {downloadedPath}</p>
+                )}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
+                  {updateResult.updateAvailable && !downloadedPath && (
+                    <button type="button" className="settings-save-btn" onClick={handleDownload} disabled={downloading}>
+                      {downloading ? "Downloading…" : "Download update"}
+                    </button>
+                  )}
+                  {downloadedPath && (
+                    <button type="button" className="settings-save-btn" onClick={handleInstallUpdate}>
+                      Install now
+                    </button>
+                  )}
+                  {updateResult.url && (
+                    <button type="button" className="settings-save-btn" onClick={async () => { const api = window.desktopAPI; if (api?.openExternal) await api.openExternal(updateResult.url); else window.open(updateResult.url, "_blank", "noopener"); }} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
+                      Open release page
+                    </button>
+                  )}
+                  <button type="button" className="settings-save-btn" onClick={() => setUpdateModalOpen(false)} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
+                    Later
+                  </button>
+                </div>
               </div>
             </div>
           </div>
