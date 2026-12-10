@@ -108,6 +108,9 @@ const BACKEND_HEALTH_PATH = '/api/health';
 const FRONTEND_DEV_URL = 'http://localhost:5173';
 const BACKEND_READY_TIMEOUT_MS = 60000;
 const BACKEND_POLL_MS = 500;
+const BACKEND_SERVICE_WAIT_MS = 30000;
+const STARTUP_MAX_ATTEMPTS = 3;
+const STARTUP_RETRY_DELAY_MS = 2000;
 const FRONTEND_READY_TIMEOUT_MS = 60000;
 const SPLASH_FADE_MS = 220;
 
@@ -386,6 +389,18 @@ function isHrisBackendServiceRunning() {
   });
 }
 
+async function waitForHrisBackendServiceRunning(timeoutMs = BACKEND_SERVICE_WAIT_MS, shouldAbort, statusCb) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+    if (await isHrisBackendServiceRunning()) return true;
+    if (statusCb) statusCb({ message: 'Waiting for the HRIS-Backend service to start…' });
+    await new Promise((r) => setTimeout(r, BACKEND_POLL_MS));
+  }
+  if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+  return isHrisBackendServiceRunning();
+}
+
 async function waitForBackendReady(timeoutMs = BACKEND_READY_TIMEOUT_MS, shouldAbort) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -477,7 +492,9 @@ async function ensureBackendStartedOrReady(statusCb) {
   // or schedulers (reminders, accrual, retirement) would run twice.
   if (!isDev) {
     statusCb({ message: 'Checking backend service…' });
-    if (!(await isHrisBackendServiceRunning())) {
+    const serviceRunning = await waitForHrisBackendServiceRunning(BACKEND_SERVICE_WAIT_MS, shouldAbortStartup, statusCb);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
+    if (!serviceRunning) {
       return { ok: false, reason: 'The DOTr HRIS backend service (HRIS-Backend) is not running. Start it from Services (or reinstall) and try again.' };
     }
     statusCb({ message: 'Waiting for backend service…' });
@@ -917,6 +934,52 @@ ipcMain.handle('updates:install', async (_event, filePath) => {
   }
 });
 
+async function runStartupAttempt() {
+  // Returns { ok, reason, canceled }.
+  if (isClientMode) {
+    if (!resolvedServerUrl) {
+      sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
+      const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
+      if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
+      if (found) {
+        resolvedServerUrl = found;
+        sendSplashStatus({ message: `Found server at ${found}` });
+      } else {
+        return { ok: false, reason: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.' };
+      }
+    } else {
+      sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
+    }
+  } else {
+    // Admin/server mode: broadcast our URL so clients can auto-discover us.
+    const localIp = getLocalIPv4();
+    if (localIp) {
+      const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
+      startDiscoveryBroadcast(serverUrl);
+    }
+    const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
+    if (shouldAbortStartup()) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return { ok: false, reason: 'Startup canceled.', canceled: true };
+    }
+    if (!backend.ok) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return { ok: false, reason: backend.reason || 'Startup failed.' };
+    }
+  }
+
+  const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
+  if (shouldAbortStartup()) {
+    if (backendStartedByApp) await stopBackendProcess();
+    return { ok: false, reason: 'Startup canceled.', canceled: true };
+  }
+  if (!frontend.ok) {
+    if (backendStartedByApp) await stopBackendProcess();
+    return { ok: false, reason: frontend.reason || 'Startup failed.' };
+  }
+  return { ok: true };
+}
+
 async function runStartupSequence() {
   if (startupInProgress || isShuttingDown) return;
   startupInProgress = true;
@@ -925,59 +988,40 @@ async function runStartupSequence() {
     createSplashWindow();
     sendSplashStatus({ message: 'Initializing application…' });
 
-    if (isClientMode) {
-      if (!resolvedServerUrl) {
-        sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
-        const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
-        if (shouldAbortStartup()) return;
-        if (found) {
-          resolvedServerUrl = found;
-          sendSplashStatus({ message: `Found server at ${found}` });
-        } else {
-          sendSplashStatus({ message: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.', error: true });
-          return;
+    let lastReason = '';
+    for (let attempt = 1; attempt <= STARTUP_MAX_ATTEMPTS; attempt++) {
+      if (shouldAbortStartup()) return;
+      if (attempt > 1) {
+        // Clean up any partial state from the previous attempt before retrying.
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          try { mainWindow.destroy(); } catch {}
+          mainWindow = null;
         }
-      } else {
-        sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
-      }
-    } else {
-      // Admin/server mode: broadcast our URL so clients can auto-discover us.
-      const localIp = getLocalIPv4();
-      if (localIp) {
-        const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
-        startDiscoveryBroadcast(serverUrl);
-      }
-      const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
-      if (shouldAbortStartup()) {
         if (backendStartedByApp) await stopBackendProcess();
+        sendSplashStatus({ message: `Retrying startup (attempt ${attempt} of ${STARTUP_MAX_ATTEMPTS})…` });
+        await new Promise((r) => setTimeout(r, STARTUP_RETRY_DELAY_MS));
+        if (shouldAbortStartup()) return;
+        sendSplashStatus({ message: 'Initializing application…' });
+      }
+
+      const result = await runStartupAttempt();
+      if (result.canceled) return;
+      if (result.ok) {
+        await transitionToMainWindow();
+        if (pendingProtocolUrl) {
+          const url = pendingProtocolUrl;
+          pendingProtocolUrl = null;
+          handleProtocolUrl(url);
+        }
         return;
       }
-      if (!backend.ok) {
-        sendSplashStatus({ message: backend.reason || 'Startup failed.', error: true });
-        if (backendStartedByApp) await stopBackendProcess();
-        return;
-      }
+      lastReason = result.reason || lastReason;
+      // Auto-retry: do not surface the manual Retry button until all attempts fail.
     }
 
-    const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
-    if (shouldAbortStartup()) {
-      if (backendStartedByApp) await stopBackendProcess();
-      return;
-    }
-    if (!frontend.ok) {
-      sendSplashStatus({ message: frontend.reason || 'Startup failed.', error: true });
-      if (backendStartedByApp) await stopBackendProcess();
-      return;
-    }
-
-    await transitionToMainWindow();
-
-    // Handle a deep-link (hris://...) that launched or re-focused the app.
-    if (pendingProtocolUrl) {
-      const url = pendingProtocolUrl;
-      pendingProtocolUrl = null;
-      handleProtocolUrl(url);
-    }
+    // All automatic attempts failed: surface the error (and the manual Retry button).
+    sendSplashStatus({ message: lastReason || 'Startup failed.', error: true });
+    if (backendStartedByApp) await stopBackendProcess();
   } finally {
     startupInProgress = false;
   }

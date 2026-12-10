@@ -2,6 +2,35 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-10 — Backup: restore from local and cloud backups implemented
+- **Module:** backend — `utils/backupService.js`, `routes/backupRoutes.js`; frontend — `api/backupApi.js`, `pages/BackupRecoveryPage.jsx`.
+- **Summary:** Closed B-014. Added `restoreLocalBackup(id)` and `restoreCloudBackup(fileId)`: verify checksum (local), decrypt (AES-256-GCM), gunzip, validate the SQL, create an automatic safety backup, then replay the dump into the database via the `mysql` client (binary derived from `MYSQLDUMP_PATH`). Endpoints `POST /api/backups/:id/restore` and `POST /api/backups/cloud/:fileId/restore` (admin-only). Frontend restore buttons enabled with a destructive confirmation dialog, safety-backup toast, and restore-log entries. Verified end-to-end against `hris_test`.
+- **DB/breaking changes:** Restore replaces the target database contents with the snapshot; a safety backup is created first. Restore is irreversible beyond that.
+
+## 2026-12-10 — Installer: upgrades over an existing install no longer hang
+- **Module:** installer — `installer/hris.iss`, `installer/scripts/uninstall-service.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/setup-database.ps1`.
+- **Summary:** Root cause of the upgrade hang: setup copied files while the `HRIS-Backend` service was running (NSSM restarts the executable immediately) and Inno's Restart Manager closed the window with `WM_CLOSE`, which the app answered with a blocking confirmation dialog. `CloseApplications=no` disables that loop; `PrepareToInstall` now runs `uninstall-service.ps1` **before** file copy, which stops/removes the service, waits until it is gone, then force-stops the desktop window, and aborts with a clear message if the service survives (instead of retrying forever). `install-service.ps1` verifies the old service is really removed before re-registering. `setup-database.ps1` no longer deletes an existing MySQL data directory when the service is missing — it refuses and explains, protecting the live `hris` database. `[InstallDelete]` replaces `resources`/`locales` so stale files from older releases do not linger. Recompiled `installer/output/DOTr-HRIS-Setup-1.1.2.exe` (same app payload).
+- **Checks:** PowerShell parser clean for all three scripts; `uninstall-service.ps1` returns 0 with no service present; Inno Setup compile succeeded. Not re-run: an actual upgrade over a machine with `HRIS-Backend` installed.
+- **DB/breaking changes:** none. Upgrading force-closes the app, so unsaved form input is lost — save before running setup.
+
+## 2026-12-10 — Desktop: splash startup auto-retry and service readiness wait
+- **Module:** desktop — `desktop/main.js`.
+- **Summary:** Packaged startup no longer fails on the first `sc query HRIS-Backend` result while the service is still `START_PENDING`; `waitForHrisBackendServiceRunning()` polls for up to 30s. `runStartupSequence()` now retries the whole startup up to 3 times automatically before surfacing an error (and the manual Retry button), keeping the splash screen in the loading state instead of dropping straight to retry. Rebuilt `release/win-unpacked` and `installer/output/DOTr-HRIS-Setup-1.1.2.exe`.
+- **Checks:** `node -c desktop/main.js` clean; `npm run package:dir` and Inno Setup compile succeeded.
+- **DB/breaking changes:** none.
+
+## 2026-12-10 — Installer: post-install launch and optional desktop shortcut
+- **Module:** installer — `installer/hris.iss`.
+- **Summary:** Added a standard post-install wizard page offering a "Launch DOTr HRIS" checkbox (checked by default) and made the desktop shortcut an optional task ("Create desktop icon"), matching typical installer UX. Removed the obsolete Quick Launch shortcut task. Recompiled `installer/output/DOTr-HRIS-Setup-1.1.2.exe`.
+- **Checks:** Inno Setup compile succeeded (DOTr-HRIS-Setup-1.1.2.exe).
+- **DB/breaking changes:** none.
+
+## 2026-12-10 — Installer: bootstrap schema + harden service lifecycle
+- **Module:** installer — `installer/hris.iss`, `installer/scripts/setup-database.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/uninstall-service.ps1`, `installer/mysql/schema.sql`, `installer/mysql/seed.sql`.
+- **Summary:** Root cause of `HRIS-Backend` never reaching `Running` on new installs: the installer created an empty `hris` database, so `auto-migrate` aborted startup on the first migration referencing the not-yet-existing `personnel` table (`process.exit(1)`), killing the service. Now `setup-database.ps1` imports `schema.sql` (full structure) and `seed.sql` (reference data + `schema_migrations` baseline) into a fresh `hris` DB, so the backend boots and auto-migrate baselines instead of running all migrations. `install-service.ps1` waits for MySQL to be `Running` before depending on it, captures `nssm` output, and waits up to 90s for health. `uninstall-service.ps1` removes the service robustly with an `sc.exe` fallback when `nssm.exe` is already gone. `schema.sql`/`seed.sql` are tracked in git.
+- **Checks:** PowerShell syntax parse OK for all three scripts; schema/seed imported successfully into a test DB and packaged backend booted (auto-migrate baselined, `/api/health` reachable); `npm run installer:build` succeeded; installer asset re-uploaded to GitHub Release v1.1.2.
+- **DB/breaking changes:** New installs now ship a pre-built schema + reference data instead of an empty database.
+
 ## 2026-12-10 — Installer: NSSM availability guard + service install diagnostics
 - **Module:** installer — `installer/hris.iss`, `installer/scripts/install-service.ps1`.
 - **Summary:** Added a compile-time guard so the installer build fails fast (with a clear message) when `installer/tools/nssm.exe` is missing, instead of silently producing an installer that cannot register the backend service. `install-service.ps1` now verifies NSSM exists before doing anything, records its transcript to `Logs\install-service.log`, checks the exit codes of `nssm install`/`nssm start`, and stops the transcript on success, so a failed service registration is diagnosable instead of leaving the backend absent from Task Manager.

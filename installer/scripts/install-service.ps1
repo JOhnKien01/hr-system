@@ -16,39 +16,82 @@ if (-not (Test-Path $NssmPath)) { throw "NSSM not found: $NssmPath" }
 $serviceName = 'HRIS-Backend'
 $backendExe = Join-Path $AppDir 'DOTr HRIS.exe'
 if (-not (Test-Path $backendExe)) { throw "Backend executable not found: $backendExe" }
+$backendScript = Join-Path $AppDir 'resources\backend\server.js'
+if (-not (Test-Path $backendScript)) { throw "Backend server.js not found: $backendScript" }
+
+Write-Host "Installing $serviceName from $backendExe with arg $backendScript"
+
+# Make sure MySQL is actually up before we (optionally) depend on it. A
+# stopped dependency service prevents the dependent service from starting.
+$mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
+if (-not $mysqlSvc) {
+    # Give a recently-started MySQL service a moment to report Running.
+    $waitDeadline = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $waitDeadline) {
+        $mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
+        if ($mysqlSvc) { break }
+        Start-Sleep -Seconds 2
+    }
+}
+if ($mysqlSvc) {
+    Write-Host "MySQL service found and running: $($mysqlSvc.Name)"
+} else {
+    Write-Host "No running MySQL service found; proceeding without service dependency."
+}
 
 # Remove any previous service first.
 $existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 if ($existing) {
+    Write-Host "Removing existing $serviceName service..."
     & $NssmPath stop $serviceName 2>&1 | Out-Null
-    & $NssmPath remove $serviceName confirm 2>&1 | Out-Null
     Start-Sleep -Seconds 2
+    & $NssmPath remove $serviceName confirm 2>&1 | Out-Null
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $deadline -and (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Seconds 1
+    }
+    if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+        throw "Existing $serviceName service could not be removed. Restart Windows and run setup again."
+    }
 }
 
-& $NssmPath install $serviceName $backendExe "resources\backend\server.js" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "nssm install failed (exit $LASTEXITCODE)." }
-& $NssmPath set $serviceName AppDirectory $AppDir | Out-Null
-& $NssmPath set $serviceName AppEnvironmentExtra "ELECTRON_RUN_AS_NODE=1" "ENV_FILE=$EnvFile" | Out-Null
-& $NssmPath set $serviceName AppStdout (Join-Path $LogsDir 'backend-out.log') | Out-Null
-& $NssmPath set $serviceName AppStderr (Join-Path $LogsDir 'backend-err.log') | Out-Null
-& $NssmPath set $serviceName AppRotateFiles 1 | Out-Null
-& $NssmPath set $serviceName AppRotateBytes 10485760 | Out-Null
-& $NssmPath set $serviceName Start SERVICE_AUTO_START | Out-Null
-& $NssmPath set $serviceName AppRestartDelay 5000 | Out-Null
-& $NssmPath set $serviceName AppThrottle 10000 | Out-Null
+# Stop the desktop window (same executable as the service) so it cannot hold
+# the app files while setup replaces them.
+Get-Process -Name 'DOTr HRIS' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-# Dependency on first MySQL service if present.
-$mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Select-Object -First 1
+# Install the service.
+$installOut = & $NssmPath install $serviceName $backendExe "resources\backend\server.js" 2>&1
+Write-Host "nssm install: $installOut"
+if ($LASTEXITCODE -ne 0) { throw "nssm install failed (exit $LASTEXITCODE): $installOut" }
+
+& $NssmPath set $serviceName AppDirectory $AppDir 2>&1 | Out-Null
+& $NssmPath set $serviceName AppEnvironmentExtra "ELECTRON_RUN_AS_NODE=1" "ENV_FILE=$EnvFile" 2>&1 | Out-Null
+& $NssmPath set $serviceName AppStdout (Join-Path $LogsDir 'backend-out.log') 2>&1 | Out-Null
+& $NssmPath set $serviceName AppStderr (Join-Path $LogsDir 'backend-err.log') 2>&1 | Out-Null
+& $NssmPath set $serviceName AppRotateFiles 1 2>&1 | Out-Null
+& $NssmPath set $serviceName AppRotateBytes 10485760 2>&1 | Out-Null
+& $NssmPath set $serviceName Start SERVICE_AUTO_START 2>&1 | Out-Null
+& $NssmPath set $serviceName AppRestartDelay 5000 2>&1 | Out-Null
+& $NssmPath set $serviceName AppThrottle 10000 2>&1 | Out-Null
+& $NssmPath set $serviceName AppExit Default Restart 2>&1 | Out-Null
+
 if ($mysqlSvc) {
-    & $NssmPath set $serviceName DependOnService $mysqlSvc.Name | Out-Null
+    & $NssmPath set $serviceName DependOnService $mysqlSvc.Name 2>&1 | Out-Null
 }
 
-& $NssmPath start $serviceName | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "nssm start failed (exit $LASTEXITCODE)." }
+# Start the service.
+$startOut = & $NssmPath start $serviceName 2>&1
+Write-Host "nssm start: $startOut"
+if ($LASTEXITCODE -ne 0) {
+    $tail = ''
+    $errLog = Join-Path $LogsDir 'backend-err.log'
+    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
+    throw "nssm start failed (exit $LASTEXITCODE): $startOut`n$tail"
+}
 
 # Wait for the service to report RUNNING.
 $svcReady = $false
-$svcDeadline = (Get-Date).AddSeconds(30)
+$svcDeadline = (Get-Date).AddSeconds(45)
 while ((Get-Date) -lt $svcDeadline) {
     $s = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($s -and $s.Status -eq 'Running') { $svcReady = $true; break }
@@ -57,12 +100,13 @@ while ((Get-Date) -lt $svcDeadline) {
 if (-not $svcReady) {
     $tail = ''
     $errLog = Join-Path $LogsDir 'backend-err.log'
-    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
-    throw "HRIS-Backend service did not reach Running state. $tail"
+    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 30) -join "`n" }
+    $svcStatus = (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
+    throw "HRIS-Backend service did not reach Running state (status: $($svcStatus.Status)). $tail"
 }
 
 # Wait for health.
-$deadline = (Get-Date).AddSeconds(60)
+$deadline = (Get-Date).AddSeconds(90)
 $healthy = $false
 while ((Get-Date) -lt $deadline) {
     try {
@@ -74,8 +118,9 @@ while ((Get-Date) -lt $deadline) {
 if (-not $healthy) {
     $tail = ''
     $errLog = Join-Path $LogsDir 'backend-err.log'
-    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
-    throw "Backend health check failed within 60s. $tail"
+    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 30) -join "`n" }
+    throw "Backend health check failed within 90s. $tail"
 }
+
 Stop-Transcript | Out-Null
 Write-Host "HRIS-Backend service installed and healthy."

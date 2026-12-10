@@ -13,6 +13,10 @@ node_modules/
 
 # Installer assets and generated output (large binaries / build artifacts)
 installer/mysql/
+!installer/mysql/
+installer/mysql/*.msi
+!installer/mysql/schema.sql
+!installer/mysql/seed.sql
 installer/output/
 installer/tools/*.exe
 !installer/tools/nssm.exe
