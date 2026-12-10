@@ -132,6 +132,7 @@ test("every profile tab offers the formats it actually exports", () => {
     "all",
     "personal",
     "history",
+    "leave",
     "suspension",
   ]);
   assert.deepEqual(
@@ -140,6 +141,7 @@ test("every profile tab offers the formats it actually exports", () => {
       "Complete Employee Record",
       "Personal Information",
       "Service Records",
+      "Leave Records",
       "Suspension Records",
     ],
   );
@@ -163,6 +165,7 @@ test("every profile tab offers the formats it actually exports", () => {
   assert.deepEqual(PROFILE_EXPORT_OPTIONS.all.formats, ["pdf", "xlsx"]);
   assert.ok(PROFILE_EXPORT_OPTIONS.personal.formats.includes("xlsx"));
   assert.ok(PROFILE_EXPORT_OPTIONS.history.formats.includes("xlsx"));
+  assert.ok(PROFILE_EXPORT_OPTIONS.leave.formats.includes("xlsx"));
 
   // CSV is not one of the profile's export formats.
   for (const options of Object.values(PROFILE_EXPORT_OPTIONS)) {
