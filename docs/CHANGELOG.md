@@ -4,7 +4,7 @@
 
 ## 2026-12-10 — Packaged Google sign-in: accept backend port + avoid dev backend attach
 - **Module:** desktop — `desktop/main.js`; backend — `backend/utils/googleOAuth.js`.
-- **Summary:** Fixed Google sign-in in installed builds: `getDerivedRedirectUris()` now derives redirect URIs for both `APP_FRONTEND_PORT` and `PORT`, so stale installed `.env` files that still set `APP_FRONTEND_PORT=5173` still allow the packaged app's `localhost:5000` redirect. Packaged Electron no longer attaches to a stray dev backend occupying port 5000; it verifies the `HRIS-Backend` Windows service is running and errors out instead of silently depending on the VS Code/dev process. Rebuilt `installer/output/DOTr-HRIS-Setup-1.1.0.exe`.
+- **Summary:** Fixed Google sign-in in installed builds: `getDerivedRedirectUris()` now derives redirect URIs for both `APP_FRONTEND_PORT` and `PORT`, so stale installed `.env` files that still set `APP_FRONTEND_PORT=5173` still allow the packaged app's `localhost:5000` redirect. Packaged Electron no longer attaches to a stray dev backend occupying port 5000; it verifies the `HRIS-Backend` Windows service is running and errors out instead of silently depending on the VS Code/dev process. Rebuilt `installer/output/DOTr-HRIS-Setup-1.1.1.exe` (version bumped to 1.1.1 so the in-app updater can detect it).
 - **Checks:** `node --check` clean; manual allow-list check accepts both 5173 and 5000 redirect URIs; installer build succeeded.
 - **DB/breaking changes:** none.
 
