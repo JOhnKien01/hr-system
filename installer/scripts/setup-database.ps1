@@ -135,8 +135,15 @@ $mysqld = Join-Path $mysqlBin 'mysqld.exe'
 $mysqlExe = Join-Path $mysqlBin 'mysql.exe'
 $mysqlAdmin = Join-Path $mysqlBin 'mysqladmin.exe'
 
-if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
-Get-ChildItem -Path $DataDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+if (Test-Path $DataDir) {
+    # Never wipe an existing datadir: it may hold the live HRIS database after
+    # the MySQL service was unregistered or renamed.
+    if (Get-ChildItem -Path $DataDir -Force -ErrorAction SilentlyContinue | Select-Object -First 1) {
+        throw "Refusing to overwrite the existing MySQL data directory '$DataDir' because no MySQL service is registered. Start or re-register the MySQL service instead of reinstalling."
+    }
+} else {
+    New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
+}
 
 & $mysqld --initialize-insecure --datadir="$DataDir" 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) {

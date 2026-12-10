@@ -46,8 +46,18 @@ if ($existing) {
     & $NssmPath stop $serviceName 2>&1 | Out-Null
     Start-Sleep -Seconds 2
     & $NssmPath remove $serviceName confirm 2>&1 | Out-Null
-    Start-Sleep -Seconds 3
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $deadline -and (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Seconds 1
+    }
+    if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+        throw "Existing $serviceName service could not be removed. Restart Windows and run setup again."
+    }
 }
+
+# Stop the desktop window (same executable as the service) so it cannot hold
+# the app files while setup replaces them.
+Get-Process -Name 'DOTr HRIS' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 # Install the service.
 $installOut = & $NssmPath install $serviceName $backendExe "resources\backend\server.js" 2>&1

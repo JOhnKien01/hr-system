@@ -210,11 +210,15 @@ database. See § 5.
 
 - **Copies** `release/win-unpacked/*` → `{app}` (`C:\Program Files\DOTr HRIS`), plus
   `tools\nssm.exe`, `scripts\*.ps1`, `config\.env.template`.
-- **Before** copying files (`ssInstall`): if `{app}\tools\nssm.exe` exists, runs
-  `uninstall-service.ps1` so an upgrade can replace a locked executable.
-- **Deletes** `{app}\resources` and `{app}\locales` first, so files removed between versions do
-  not linger.
-- **After** copying (`ssPostInstall`):
+- **Before** copying files (`PrepareToInstall`): if a previous install or `HRIS-Backend` service
+  exists, runs `uninstall-service.ps1`. The script stops and removes the service (NSSM would
+  otherwise restart the executable and keep it locked), waits until the service is gone, then
+  force-stops the desktop window — its close handler shows a confirmation dialog that would block
+  setup. If the service survives, setup aborts with an actionable message instead of retrying.
+  `CloseApplications=no` keeps Inno's Restart Manager out of this, since it only sends `WM_CLOSE`.
+- **Deletes** `{app}\resources` and `{app}\locales` first (`[InstallDelete]`), so files removed
+  between versions do not linger.
+- **After** copying (`[Run]`, post-install):
   1. `init-config.ps1` → `setup-database.ps1`:
      - **MySQL already present** (any service named `MySQL*`) → it is left completely alone: no
        second copy, no password change, no database creation (the installer does not know its
@@ -231,25 +235,22 @@ database. See § 5.
      An existing `.env` is **never** overwritten — replacing the session secret would sign every
      user out, and the database password must survive upgrades. It also means an upgrade never
      re-provisions MySQL.
-  3. `install-service.ps1` — removes any previous `HRIS-Backend`, installs it against `{app}`,
-     sets `ELECTRON_RUN_AS_NODE=1` + `ENV_FILE=C:\ProgramData\HRIS\config\.env`,
-     `SERVICE_AUTO_START`, `DependOnService <first MySQL* service>` (so a freshly installed
+  3. `install-service.ps1` — verifies any previous `HRIS-Backend` is really gone, installs it
+     against `{app}`, sets `ELECTRON_RUN_AS_NODE=1` + `ENV_FILE=C:\ProgramData\HRIS\config\.env`,
+     `SERVICE_AUTO_START`, `DependOnService <a running MySQL* service>` (so a freshly installed
      `MySQL84` is honoured), log files under `C:\ProgramData\HRIS\Logs`, restart on crash (5 s),
-     then polls `/api/health` for 30 s.
-  4. If health fails, the installer shows a message and opens `.env` in Notepad. The usual cause
-     is an empty `DB_PASSWORD`.
-- **Operator feedback:** the scripts run hidden, so the installer publishes what they decided:
-  - the wizard status line names each step ("Preparing the database (MySQL is installed only if
-    this machine has none)...", "Starting the backend service...");
-  - `C:\ProgramData\HRIS\Logs\install.log` is the full PowerShell transcript;
-  - `C:\ProgramData\HRIS\Logs\install-summary.txt` is one paragraph — MySQL installed, an existing
-    MySQL left alone, or an existing `.env` kept (it names the database being used). Interactive
-    installs show it in a message box; silent installs only write the files.
-  - A non-zero `init-config.ps1` exit code (template missing, MSI failed, data dir init failed)
-    stops the chain with a message pointing at `install.log` instead of silently continuing.
-- **Uninstall** (`usPostUninstall`): runs `uninstall-service.ps1` (stop + `nssm remove`), deletes
-  `{app}`, removes shortcuts, and tells the operator that `C:\ProgramData\HRIS` and the MySQL
-  database were kept.
+     then waits up to 45 s for `Running` and up to 90 s for `/api/health`.
+  4. If the service or health check fails, the script throws and exits non-zero. Inno's `[Run]`
+     does not roll back on a non-zero exit, so setup can still reach Finish: check
+     `Get-Service HRIS-Backend`, `Logs\install-service.log` and `Logs\backend-err.log` before
+     launching the app. The usual cause is an empty `DB_PASSWORD`.
+- **Operator feedback:** the scripts run hidden. The wizard status line names each step
+  ("Preparing the database...", "Starting the backend service..."); `Logs\install-service.log` is
+  the service-install transcript, `Logs\backend-out.log` / `backend-err.log` are the service
+  output, and `config\mysql-install.log` is the MySQL MSI log. There is no install-summary file.
+- **Uninstall** (`[UninstallRun]`, before file removal): runs `uninstall-service.ps1` (stop +
+  `nssm remove`, wait, force-close the app), then deletes `{app}` and removes shortcuts.
+  `C:\ProgramData\HRIS` and the MySQL database are kept, silently.
 
 Installing and uninstalling both require administrator rights (`PrivilegesRequired=admin`).
 
@@ -261,8 +262,9 @@ Installing and uninstalling both require administrator rights (`PrivilegesRequir
 .\DOTr-HRIS-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=C:\Temp\hris-install.log
 ```
 
-Upgrades keep `ProgramData\HRIS\config\.env`, logs and backups. If a release changes the config
-format, the operator edits `.env` by hand — there is no automatic merge.
+Upgrades keep `ProgramData\HRIS\config\.env`, logs and backups. The running app is force-closed
+during an upgrade, so save any in-progress form before running setup. If a release changes the
+config format, the operator edits `.env` by hand — there is no automatic merge.
 
 **Remove** — any of:
 
@@ -311,10 +313,17 @@ Run on a Windows 11 machine with MySQL 8, using a clone and a throwaway database
   `Logs\install-summary.txt` / `install.log` report each decision; installing over an existing
   `.env` reports "Existing configuration was kept ... uses database 'hris_deploy_test'".
 - ✅ Silent uninstall: service removed, port freed, `Program Files` gone, shortcuts gone, `ProgramData` kept.
+- ✅ (2026-12-10) Upgrade hang fix: PowerShell parser clean for all three scripts;
+  `uninstall-service.ps1` exits 0 when no service is present; `installer:build`/ISCC compile
+  succeeded, producing `DOTr-HRIS-Setup-1.1.2.exe` with the new `PrepareToInstall` logic.
+- ✅ (2026-12-10) `setup-database.ps1` refuses to wipe a non-empty MySQL data directory when no
+  `MySQL*` service is registered.
 
 Not verified: a clean Windows VM, the MySQL provisioning branch itself (MSI install → initialize →
-service → password → database), database schema loading, and reboot persistence (the service is
-`AUTO_START` and starts correctly by hand, but no reboot was performed).
+service → password → database), database schema loading, reboot persistence (the service is
+`AUTO_START` and starts correctly by hand, but no reboot was performed), and a real upgrade over a
+machine with `HRIS-Backend` installed (the hang scenario was fixed from the failure analysis and
+compile, not re-run).
 
 ## 8. Known gaps (in priority order)
 
@@ -353,6 +362,9 @@ service → password → database), database schema loading, and reboot persiste
 | Two backend instances / duplicated reminders | packaged app spawned its own backend | packaged builds must only attach (already enforced in `desktop/main.js`); never start `node server.js` by hand on the server |
 | Service starts before the database is ready | missing dependency | keep `DependOnService` set to the MySQL service name |
 | `nssm.exe` opens a GUI and hangs a script | `nssm version` / no arguments is not a CLI command | always pass an explicit command (`install`, `set`, `start`, `status`) |
+| Setup hangs or shows a repeating "file in use" prompt when run over an existing install | files are copied while `HRIS-Backend` runs (NSSM restarts the locked executable) and Inno's `WM_CLOSE` hits the app's close-confirm dialog | fixed: `PrepareToInstall` stops/removes the service and force-closes the window, and `CloseApplications=no`; do not move service teardown back into `[Run]` |
+| Setup says the previous backend service could not be stopped | service stuck in `STOP_PENDING` or held by a stuck NSSM child | restart Windows, then run setup again |
+| Setup says it refuses to overwrite the existing MySQL data directory | no `MySQL*` service is registered but `C:\ProgramData\HRIS\MySQL\Data` exists | start or re-register the MySQL service; deleting that folder destroys the `hris` database |
 
 ## 10. Rules for future agents
 

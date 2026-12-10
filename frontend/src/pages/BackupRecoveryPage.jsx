@@ -13,7 +13,7 @@ import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
-import { listBackups, createBackup, deleteBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup } from "../api/backupApi";
+import { listBackups, createBackup, deleteBackup, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, restoreCloudBackup } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
 
 function formatRelativeTime(timestamp) {
@@ -58,6 +58,7 @@ export default function BackupRecoveryPage() {
   const [cloudBackups, setCloudBackups] = useState([]);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [contextMenu, setContextMenu] = useState(null);
   const contextMenuRef = useRef(null);
@@ -287,6 +288,77 @@ export default function BackupRecoveryPage() {
     }
   };
 
+  const handleRestoreLocal = (backup) =>
+    setConfirmState({
+      title: "Restore from this backup?",
+      subject: backup.id,
+      message:
+        "This will replace the current database with the selected snapshot. A safety backup of the current state will be created first. This cannot be undone.",
+      confirmLabel: "Restore",
+      danger: true,
+      onConfirm: async () => {
+        if (restoring) return;
+        setRestoring(true);
+        try {
+          const result = await restoreLocalBackup(backup.id);
+          setRestoreLogs((prev) => [
+            {
+              id: `RS-${Date.now()}`,
+              backupId: backup.id,
+              timestamp: Date.now(),
+              type: "Local",
+            },
+            ...prev,
+          ]);
+          setConfirmState(null);
+          showSuccess(
+            `Restored from ${backup.id}. Safety backup ${result?.safetyBackup?.id || ""} created.`.trim()
+          );
+          await loadBackups();
+        } catch (err) {
+          showError(err.message || "Restore failed.");
+        } finally {
+          setRestoring(false);
+        }
+      },
+    });
+
+  const handleRestoreCloud = (file) =>
+    setConfirmState({
+      title: "Restore from this cloud backup?",
+      subject: file.label || file.id,
+      message:
+        "This will download and apply the selected snapshot, replacing the current database. A safety backup of the current state will be created first. This cannot be undone.",
+      confirmLabel: "Restore",
+      danger: true,
+      onConfirm: async () => {
+        if (restoring) return;
+        setRestoring(true);
+        try {
+          const result = await restoreCloudBackup(file.id);
+          setRestoreLogs((prev) => [
+            {
+              id: `RS-${Date.now()}`,
+              backupId: file.label || file.id,
+              timestamp: Date.now(),
+              type: "Cloud",
+            },
+            ...prev,
+          ]);
+          setConfirmState(null);
+          showSuccess(
+            `Restored from cloud backup. Safety backup ${result?.safetyBackup?.id || ""} created.`.trim()
+          );
+          setActiveTab("local");
+          await loadBackups();
+        } catch (err) {
+          showError(err.message || "Restore failed.");
+        } finally {
+          setRestoring(false);
+        }
+      },
+    });
+
   const requestDelete = (backup) =>
     setConfirmState({
       title: "Delete backup?",
@@ -462,9 +534,10 @@ export default function BackupRecoveryPage() {
                         <button
                           type="button"
                           className="backup-action-btn restore"
-                          title="Restore not implemented yet"
+                          title={`Restore ${backup.id}`}
                           aria-label={`Restore ${backup.id}`}
-                          disabled
+                          disabled={restoring}
+                          onClick={() => handleRestoreLocal(backup)}
                         >
                           <ArchiveRestore size={15} />
                         </button>
@@ -575,9 +648,10 @@ export default function BackupRecoveryPage() {
                         <button
                           type="button"
                           className="backup-action-btn restore"
-                          title="Restore from cloud (not implemented yet)"
+                          title={`Restore ${backup.label || backup.id} from cloud`}
                           aria-label={`Restore ${backup.id}`}
-                          disabled
+                          disabled={restoring}
+                          onClick={() => handleRestoreCloud(backup)}
                         >
                           <ArchiveRestore size={15} />
                         </button>
@@ -611,8 +685,8 @@ export default function BackupRecoveryPage() {
             <div className="backup-restore-empty">
               <EmptyState
                 icon={History}
-                title="No restore operations recorded."
-                description="Restore is not implemented yet."
+                                        title="No restore operations recorded."
+                        description="Restore a backup to record an operation here."
                 compact
               />
             </div>

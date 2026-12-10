@@ -60,6 +60,15 @@ router.delete('/:id', async (req, res, next) => {
   }
 });
 
+router.post('/:id/restore', async (req, res, next) => {
+  try {
+    const result = await backupService.restoreLocalBackup(req.params.id);
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Restore failed.' });
+  }
+});
+
 // ── Google Drive cloud backups ──────────────────────────────────────────────
 router.get('/cloud/status', async (_req, res) => {
   return res.json({
@@ -133,6 +142,15 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Cloud delete failed.' });
+  }
+});
+
+router.post('/cloud/:fileId/restore', async (req, res, next) => {
+  try {
+    const result = await backupService.restoreCloudBackup(req.params.fileId);
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Restore failed.' });
   }
 });
 
