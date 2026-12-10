@@ -60,6 +60,25 @@ router.delete('/:id', async (req, res, next) => {
   }
 });
 
+router.post('/bulk-delete', async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ error: 'No backup ids provided.' });
+    const results = [];
+    for (const id of ids) {
+      try {
+        backupService.deleteBackup(id);
+        results.push({ id, ok: true });
+      } catch (err) {
+        results.push({ id, ok: false, error: err.message || 'Delete failed.' });
+      }
+    }
+    return res.json({ ok: true, results });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Bulk delete failed.' });
+  }
+});
+
 router.post('/:id/restore', async (req, res, next) => {
   try {
     const result = await backupService.restoreLocalBackup(req.params.id);

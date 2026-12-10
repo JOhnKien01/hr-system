@@ -14,7 +14,7 @@ import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
-import { listBackups, createBackup, deleteBackup, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, retrieveCloudBackup } from "../api/backupApi";
+import { listBackups, createBackup, deleteBackup, deleteBackups, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, retrieveCloudBackup } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
 
 function formatRelativeTime(timestamp) {
@@ -290,6 +290,29 @@ export default function BackupRecoveryPage() {
     }
   };
 
+  const handleDeleteSelected = () => {
+    if (!selectedIds.size) return;
+    const ids = [...selectedIds];
+    setConfirmState({
+      title: "Delete selected backups?",
+      subject: `${ids.length} backup(s)`,
+      message: "These snapshots will be permanently removed. This cannot be undone.",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await deleteBackups(ids);
+          setBackups((prev) => prev.filter((b) => !selectedIds.has(b.id)));
+          setSelectedIds(new Set());
+          setConfirmState(null);
+          showDelete(`${ids.length} backup(s) deleted.`, { key: "backup-bulk-delete" });
+        } catch (err) {
+          showError(err.message || "Could not delete backups.");
+        }
+      },
+    });
+  };
+
   const handleRestoreLocal = (backup) =>
     setConfirmState({
       title: "Restore from this backup?",
@@ -446,6 +469,17 @@ export default function BackupRecoveryPage() {
                 >
                   <Upload size={16} />
                   {uploading ? "Uploading…" : `Upload selected (${selectedIds.size})`}
+                </button>
+              )}
+              {selectedIds.size > 0 && (
+                <button
+                  type="button"
+                  className="settings-save-btn"
+                  onClick={handleDeleteSelected}
+                  style={{ background: "var(--danger, #c0392b)" }}
+                >
+                  <Trash2 size={16} />
+                  {`Delete selected (${selectedIds.size})`}
                 </button>
               )}
               <button

@@ -30,6 +30,17 @@ export async function deleteBackup(id) {
   return true;
 }
 
+export async function deleteBackups(ids) {
+  const response = await fetch(`${BASE}/bulk-delete`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await readError(response, "Could not delete backups.");
+  return response.json();
+}
+
 export async function restoreLocalBackup(id) {
   const response = await fetch(`${BASE}/${encodeURIComponent(id)}/restore`, {
     method: "POST",
