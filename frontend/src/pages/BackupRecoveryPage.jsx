@@ -8,12 +8,13 @@ import {
   History,
   Upload,
   Check,
+  Download,
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
-import { listBackups, createBackup, deleteBackup, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, restoreCloudBackup } from "../api/backupApi";
+import { listBackups, createBackup, deleteBackup, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, retrieveCloudBackup } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
 
 function formatRelativeTime(timestamp) {
@@ -59,6 +60,7 @@ export default function BackupRecoveryPage() {
   const [cloudLoading, setCloudLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [retrieving, setRetrieving] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [contextMenu, setContextMenu] = useState(null);
   const contextMenuRef = useRef(null);
@@ -323,38 +325,27 @@ export default function BackupRecoveryPage() {
       },
     });
 
-  const handleRestoreCloud = (file) =>
+  const handleRetrieveCloud = (file) =>
     setConfirmState({
-      title: "Restore from this cloud backup?",
+      title: "Retrieve this cloud backup to local?",
       subject: file.label || file.id,
       message:
-        "This will download and apply the selected snapshot, replacing the current database. A safety backup of the current state will be created first. This cannot be undone.",
-      confirmLabel: "Restore",
-      danger: true,
+        "This will download the selected snapshot from Google Drive and save it as a local backup. It will not change the current database. You can then restore it from the Local backups tab.",
+      confirmLabel: "Retrieve",
+      danger: false,
       onConfirm: async () => {
-        if (restoring) return;
-        setRestoring(true);
+        if (retrieving) return;
+        setRetrieving(true);
         try {
-          const result = await restoreCloudBackup(file.id);
-          setRestoreLogs((prev) => [
-            {
-              id: `RS-${Date.now()}`,
-              backupId: file.label || file.id,
-              timestamp: Date.now(),
-              type: "Cloud",
-            },
-            ...prev,
-          ]);
+          const retrieved = await retrieveCloudBackup(file.id);
           setConfirmState(null);
-          showSuccess(
-            `Restored from cloud backup. Safety backup ${result?.safetyBackup?.id || ""} created.`.trim()
-          );
+          showSuccess(`Retrieved cloud backup as local backup ${retrieved?.id || ""}.`.trim());
           setActiveTab("local");
           await loadBackups();
         } catch (err) {
-          showError(err.message || "Restore failed.");
+          showError(err.message || "Retrieve failed.");
         } finally {
-          setRestoring(false);
+          setRetrieving(false);
         }
       },
     });
@@ -647,13 +638,13 @@ export default function BackupRecoveryPage() {
                       <div className="backup-actions">
                         <button
                           type="button"
-                          className="backup-action-btn restore"
-                          title={`Restore ${backup.label || backup.id} from cloud`}
-                          aria-label={`Restore ${backup.id}`}
-                          disabled={restoring}
-                          onClick={() => handleRestoreCloud(backup)}
+                          className="backup-action-btn"
+                          title={`Retrieve ${backup.label || backup.id} from cloud to local`}
+                          aria-label={`Retrieve ${backup.id}`}
+                          disabled={retrieving}
+                          onClick={() => handleRetrieveCloud(backup)}
                         >
-                          <ArchiveRestore size={15} />
+                          <Download size={15} />
                         </button>
                         <button
                           type="button"

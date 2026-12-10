@@ -145,12 +145,12 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
   }
 });
 
-router.post('/cloud/:fileId/restore', async (req, res, next) => {
+router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
   try {
-    const result = await backupService.restoreCloudBackup(req.params.fileId);
-    return res.json({ ok: true, ...result });
+    const backup = await backupService.retrieveCloudBackup(req.params.fileId);
+    return res.status(201).json({ backup });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Restore failed.' });
+    return res.status(500).json({ error: err.message || 'Retrieve failed.' });
   }
 });
 

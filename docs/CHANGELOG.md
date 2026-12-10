@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-10 — Backup: cloud restore replaced with retrieve-to-local flow
++- **Module:** backend — `utils/backupService.js`, `routes/backupRoutes.js`; frontend — `api/backupApi.js`, `pages/BackupRecoveryPage.jsx`.
++- **Summary:** Direct restore from cloud is no longer allowed. Cloud backups must first be retrieved (downloaded + validated + saved as a local backup) via `retrieveCloudBackup(fileId)` / `POST /api/backups/cloud/:fileId/retrieve`; replay then happens through the existing local restore path. Removed `restoreCloudBackup` and the `POST /cloud/:fileId/restore` endpoint. Cloud tab now offers a "Retrieve" action instead of "Restore"; retrieved snapshots appear in Local backups for restore.
++- **DB/breaking changes:** none.
+
 ## 2026-12-10 — Backup: restore from local and cloud backups implemented
 - **Module:** backend — `utils/backupService.js`, `routes/backupRoutes.js`; frontend — `api/backupApi.js`, `pages/BackupRecoveryPage.jsx`.
 - **Summary:** Closed B-014. Added `restoreLocalBackup(id)` and `restoreCloudBackup(fileId)`: verify checksum (local), decrypt (AES-256-GCM), gunzip, validate the SQL, create an automatic safety backup, then replay the dump into the database via the `mysql` client (binary derived from `MYSQLDUMP_PATH`). Endpoints `POST /api/backups/:id/restore` and `POST /api/backups/cloud/:fileId/restore` (admin-only). Frontend restore buttons enabled with a destructive confirmation dialog, safety-backup toast, and restore-log entries. Verified end-to-end against `hris_test`.

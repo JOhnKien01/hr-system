@@ -84,11 +84,12 @@ export async function deleteCloudBackup(fileId) {
   return true;
 }
 
-export async function restoreCloudBackup(fileId) {
-  const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/restore`, {
+export async function retrieveCloudBackup(fileId) {
+  const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/retrieve`, {
     method: "POST",
     credentials: "include",
   });
-  if (!response.ok) throw await readError(response, "Restore failed.");
-  return response.json();
+  if (!response.ok) throw await readError(response, "Retrieve failed.");
+  const data = await response.json();
+  return data.backup;
 }
