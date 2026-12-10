@@ -61,6 +61,7 @@ export default function BackupRecoveryPage() {
   const [uploading, setUploading] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [retrieving, setRetrieving] = useState(false);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [selectedCloudIds, setSelectedCloudIds] = useState(() => new Set());
   const [contextMenu, setContextMenu] = useState(null);
@@ -151,21 +152,32 @@ export default function BackupRecoveryPage() {
 
   useEffect(() => {
     if (!contextMenu) return undefined;
-    const close = () => setContextMenu(null);
-    const onKey = (e) => { if (e.key === "Escape") close(); };
-    document.addEventListener("mousedown", close);
+    const close = (e) => {
+      if (contextMenuRef.current && contextMenuRef.current.contains(e?.target)) return;
+      setContextMenu(null);
+    };
+    const onKey = (e) => { if (e.key === "Escape") setContextMenu(null); };
+    // Defer attaching so the opening right-click event cannot immediately
+    // close the menu.
+    const timer = setTimeout(() => {
+      document.addEventListener("mousedown", close);
+      document.addEventListener("touchstart", close);
+    }, 0);
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", close, true);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", close, true);
     };
   }, [contextMenu]);
 
-  const handleContextMenu = (event, backup) => {
+  const handleContextMenu = (event, backup, kind = "local") => {
     event.preventDefault();
-    setContextMenu({ backup, x: event.clientX, y: event.clientY });
+    event.stopPropagation();
+    setContextMenu({ backup, kind, x: event.clientX, y: event.clientY });
   };
 
   const handleRefresh = async () => {
@@ -230,6 +242,7 @@ export default function BackupRecoveryPage() {
       confirmLabel: "Delete",
       danger: true,
       onConfirm: async () => {
+        setConfirmBusy(true);
         try {
           await deleteCloudBackup(file.id);
           setCloudBackups((prev) => prev.filter((b) => b.id !== file.id));
@@ -237,6 +250,8 @@ export default function BackupRecoveryPage() {
           showDelete(`Cloud backup ${file.id} deleted.`, { key: "cloud-delete" });
         } catch (err) {
           showError(err.message || "Could not delete cloud backup.");
+        } finally {
+          setConfirmBusy(false);
         }
       },
     });
@@ -317,6 +332,7 @@ export default function BackupRecoveryPage() {
       confirmLabel: "Delete",
       danger: true,
       onConfirm: async () => {
+        setConfirmBusy(true);
         try {
           await deleteBackups(ids);
           setBackups((prev) => prev.filter((b) => !selectedIds.has(b.id)));
@@ -325,6 +341,8 @@ export default function BackupRecoveryPage() {
           showDelete(`${ids.length} backup(s) deleted.`, { key: "backup-bulk-delete" });
         } catch (err) {
           showError(err.message || "Could not delete backups.");
+        } finally {
+          setConfirmBusy(false);
         }
       },
     });
@@ -340,6 +358,7 @@ export default function BackupRecoveryPage() {
       confirmLabel: "Delete",
       danger: true,
       onConfirm: async () => {
+        setConfirmBusy(true);
         try {
           await deleteCloudBackups(ids);
           setCloudBackups((prev) => prev.filter((b) => !selectedCloudIds.has(b.id)));
@@ -348,6 +367,8 @@ export default function BackupRecoveryPage() {
           showDelete(`${ids.length} cloud backup(s) deleted.`, { key: "cloud-bulk-delete" });
         } catch (err) {
           showError(err.message || "Could not delete cloud backups.");
+        } finally {
+          setConfirmBusy(false);
         }
       },
     });
@@ -365,6 +386,7 @@ export default function BackupRecoveryPage() {
       onConfirm: async () => {
         if (retrieving) return;
         setRetrieving(true);
+        setConfirmBusy(true);
         try {
           const res = await retrieveCloudBackups(ids);
           const okCount = (res?.results || []).filter((r) => r.ok).length;
@@ -377,6 +399,7 @@ export default function BackupRecoveryPage() {
           showError(err.message || "Retrieve failed.");
         } finally {
           setRetrieving(false);
+          setConfirmBusy(false);
         }
       },
     });
@@ -393,6 +416,7 @@ export default function BackupRecoveryPage() {
       onConfirm: async () => {
         if (restoring) return;
         setRestoring(true);
+        setConfirmBusy(true);
         try {
           const result = await restoreLocalBackup(backup.id);
           setRestoreLogs((prev) => [
@@ -413,6 +437,7 @@ export default function BackupRecoveryPage() {
           showError(err.message || "Restore failed.");
         } finally {
           setRestoring(false);
+          setConfirmBusy(false);
         }
       },
     });
@@ -428,6 +453,7 @@ export default function BackupRecoveryPage() {
       onConfirm: async () => {
         if (retrieving) return;
         setRetrieving(true);
+        setConfirmBusy(true);
         try {
           const retrieved = await retrieveCloudBackup(file.id);
           setConfirmState(null);
@@ -438,6 +464,7 @@ export default function BackupRecoveryPage() {
           showError(err.message || "Retrieve failed.");
         } finally {
           setRetrieving(false);
+          setConfirmBusy(false);
         }
       },
     });
@@ -451,6 +478,7 @@ export default function BackupRecoveryPage() {
       confirmLabel: "Delete",
       danger: true,
       onConfirm: async () => {
+        setConfirmBusy(true);
         try {
           await deleteBackup(backup.id);
           setBackups((prev) => prev.filter((b) => b.id !== backup.id));
@@ -458,6 +486,8 @@ export default function BackupRecoveryPage() {
           showDelete(`Backup ${backup.id} deleted.`, { key: "backup-delete" });
         } catch (err) {
           showError(err.message || "Could not delete backup.");
+        } finally {
+          setConfirmBusy(false);
         }
       },
     });
@@ -529,28 +559,6 @@ export default function BackupRecoveryPage() {
               <p>Saved snapshots of system data.</p>
             </div>
             <div className="backup-actions">
-              {cloudStatus.connected && selectedIds.size > 0 && (
-                <button
-                  type="button"
-                  className="settings-save-btn"
-                  onClick={handleUploadSelected}
-                  disabled={uploading}
-                >
-                  <Upload size={16} />
-                  {uploading ? "Uploading…" : `Upload selected (${selectedIds.size})`}
-                </button>
-              )}
-              {selectedIds.size > 0 && (
-                <button
-                  type="button"
-                  className="settings-save-btn"
-                  onClick={handleDeleteSelected}
-                  style={{ background: "var(--danger, #c0392b)" }}
-                >
-                  <Trash2 size={16} />
-                  {`Delete selected (${selectedIds.size})`}
-                </button>
-              )}
               <button
                 type="button"
                 className="backup-icon-btn"
@@ -603,7 +611,7 @@ export default function BackupRecoveryPage() {
                   </tr>
                 )}
                 {backups.map((backup) => (
-                  <tr key={backup.id} onContextMenu={(e) => handleContextMenu(e, backup)}>
+                  <tr key={backup.id} onContextMenu={(e) => handleContextMenu(e, backup, "local")}>
                     <td>
                       <input
                         type="checkbox"
@@ -682,28 +690,7 @@ export default function BackupRecoveryPage() {
                   Disconnect Google Drive
                 </button>
               )}
-              {cloudStatus.connected && selectedCloudIds.size > 0 && (
-                <button
-                  type="button"
-                  className="settings-save-btn"
-                  onClick={handleRetrieveSelectedCloud}
-                  disabled={retrieving}
-                >
-                  <Download size={16} />
-                  {retrieving ? "Retrieving…" : `Retrieve selected (${selectedCloudIds.size})`}
-                </button>
-              )}
-              {cloudStatus.connected && selectedCloudIds.size > 0 && (
-                <button
-                  type="button"
-                  className="settings-save-btn"
-                  onClick={handleDeleteSelectedCloud}
-                  style={{ background: "var(--danger, #c0392b)" }}
-                >
-                  <Trash2 size={16} />
-                  {`Delete selected (${selectedCloudIds.size})`}
-                </button>
-              )}
+
             </div>
           </header>
           <div className="backup-table-wrapper">
@@ -756,7 +743,7 @@ export default function BackupRecoveryPage() {
                   </tr>
                 )}
                 {cloudBackups.map((backup) => (
-                  <tr key={backup.id}>
+                  <tr key={backup.id} onContextMenu={(e) => handleContextMenu(e, backup, "cloud")}>
                     <td>
                       <input
                         type="checkbox"
@@ -863,40 +850,141 @@ export default function BackupRecoveryPage() {
           className="backup-context-menu"
           style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y, zIndex: 1000 }}
           onContextMenu={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            onClick={() => {
-              toggleSelected(contextMenu.backup.id);
-              setContextMenu(null);
-            }}
-          >
-            <Check size={14} />
-            <span>{selectedIds.has(contextMenu.backup.id) ? "Deselect" : "Select"}</span>
-          </button>
-          {cloudStatus.connected && (
+          {contextMenu.kind === "local" && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleSelected(contextMenu.backup.id);
+                  setContextMenu(null);
+                }}
+              >
+                <Check size={14} />
+                <span>{selectedIds.has(contextMenu.backup.id) ? "Deselect" : "Select"}</span>
+              </button>
+              {cloudStatus.connected && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleUploadBackup(contextMenu.backup.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <Upload size={14} />
+                  <span>Upload to cloud</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  requestDelete(contextMenu.backup);
+                  setContextMenu(null);
+                }}
+              >
+                <Trash2 size={14} />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
+          {contextMenu.kind === "cloud" && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleSelectedCloud(contextMenu.backup.id);
+                  setContextMenu(null);
+                }}
+              >
+                <Check size={14} />
+                <span>{selectedCloudIds.has(contextMenu.backup.id) ? "Deselect" : "Select"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleRetrieveCloud(contextMenu.backup);
+                  setContextMenu(null);
+                }}
+              >
+                <Download size={14} />
+                <span>Retrieve to local</span>
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  requestDeleteCloud(contextMenu.backup);
+                  setContextMenu(null);
+                }}
+              >
+                <Trash2 size={14} />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {(activeTab === "local" ? selectedIds.size : selectedCloudIds.size) > 0 && (
+        <div className="backup-floating-bar" role="toolbar" aria-label="Bulk actions">
+          <span className="backup-floating-count">
+            {activeTab === "local" ? selectedIds.size : selectedCloudIds.size} selected
+          </span>
+          <div className="backup-floating-actions">
+            {activeTab === "local" && cloudStatus.connected && (
+              <button
+                type="button"
+                className="backup-floating-btn"
+                onClick={handleUploadSelected}
+                disabled={uploading}
+              >
+                <Upload size={16} />
+                {uploading ? "Uploading…" : "Upload"}
+              </button>
+            )}
+            {activeTab === "local" && (
+              <button
+                type="button"
+                className="backup-floating-btn danger"
+                onClick={handleDeleteSelected}
+              >
+                <Trash2 size={16} />
+                Delete
+              </button>
+            )}
+            {activeTab === "cloud" && (
+              <button
+                type="button"
+                className="backup-floating-btn"
+                onClick={handleRetrieveSelectedCloud}
+                disabled={retrieving}
+              >
+                <Download size={16} />
+                {retrieving ? "Retrieving…" : "Retrieve"}
+              </button>
+            )}
+            {activeTab === "cloud" && (
+              <button
+                type="button"
+                className="backup-floating-btn danger"
+                onClick={handleDeleteSelectedCloud}
+              >
+                <Trash2 size={16} />
+                Delete
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                handleUploadBackup(contextMenu.backup.id);
-                setContextMenu(null);
-              }}
+              className="backup-floating-btn ghost"
+              onClick={() =>
+                activeTab === "local" ? setSelectedIds(new Set()) : setSelectedCloudIds(new Set())
+              }
             >
-              <Upload size={14} />
-              <span>Upload to cloud</span>
+              Clear
             </button>
-          )}
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              requestDelete(contextMenu.backup);
-              setContextMenu(null);
-            }}
-          >
-            <Trash2 size={14} />
-            <span>Delete</span>
-          </button>
+          </div>
         </div>
       )}
 
@@ -907,6 +995,7 @@ export default function BackupRecoveryPage() {
         message={confirmState?.message}
         confirmLabel={confirmState?.confirmLabel}
         danger={confirmState?.danger}
+        busy={confirmBusy}
         onConfirm={confirmState?.onConfirm}
         onCancel={() => setConfirmState(null)}
       />
