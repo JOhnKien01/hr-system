@@ -16,12 +16,36 @@ function getGoogleConfig() {
   };
 }
 
+function getDerivedRedirectUris() {
+  // Packaged/desktop builds and older installs may not list every loopback
+  // variant that the frontend actually sends (e.g. 127.0.0.1 vs localhost).
+  // Derive the standard loopback redirect URIs from the configured port so a
+  // redirect is not rejected just because the installed .env is stale. Google
+  // Console registration is still required for the chosen host.
+  const port = String(process.env.APP_FRONTEND_PORT || process.env.PORT || '5000').trim();
+  const hosts = new Set(['localhost', '127.0.0.1']);
+  const appBaseUrl = String(process.env.APP_BASE_URL || '').trim();
+  if (appBaseUrl) {
+    try { hosts.add(new URL(appBaseUrl).hostname); } catch { /* ignore */ }
+  }
+  const paths = ['/api/auth/google/callback', '/auth/google/callback', '/api/backups/cloud/callback'];
+  const uris = [];
+  for (const host of hosts) {
+    for (const p of paths) {
+      uris.push(`http://${host}:${port}${p}`);
+    }
+  }
+  return uris;
+}
+
 function getAllowedRedirectUris() {
   const configured = String(process.env.GOOGLE_REDIRECT_URIS || process.env.GOOGLE_REDIRECT_URI || '')
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean);
-  return configured;
+  const merged = new Set(configured);
+  for (const uri of getDerivedRedirectUris()) merged.add(uri);
+  return Array.from(merged);
 }
 
 function isAllowedRedirectUri(uri) {

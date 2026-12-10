@@ -725,8 +725,10 @@ async function loadFrontendIntoMain(statusCb) {
       win.loadURL(FRONTEND_DEV_URL).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
     } else {
       // Packaged admin build: UI is served by the backend on the same origin as
-      // the API. Do not use loadFile() (see docs/DEPLOYMENT_GUIDE.md §1).
-      win.loadURL(`http://${BACKEND_HOST}:${BACKEND_PORT}/`).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
+      // the API. Use `localhost` (not 127.0.0.1) so the origin matches the
+      // redirect URIs already registered in Google Cloud Console for dev builds.
+      // Do not use loadFile() (see docs/DEPLOYMENT_GUIDE.md §1).
+      win.loadURL(`http://localhost:${BACKEND_PORT}/`).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
     }
   });
 }
