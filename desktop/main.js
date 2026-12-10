@@ -369,6 +369,23 @@ async function isBackendReady() {
   return httpGetOk(`http://${BACKEND_HOST}:${BACKEND_PORT}${BACKEND_HEALTH_PATH}`);
 }
 
+function isHrisBackendServiceRunning() {
+  if (process.platform !== 'win32') return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let out = '';
+    let cp;
+    try {
+      cp = spawn('sc', ['query', 'HRIS-Backend'], { windowsHide: true });
+    } catch {
+      resolve(false);
+      return;
+    }
+    cp.stdout.on('data', (d) => { out += String(d || ''); });
+    cp.on('error', () => resolve(false));
+    cp.on('close', () => resolve(/RUNNING/i.test(out)));
+  });
+}
+
 async function waitForBackendReady(timeoutMs = BACKEND_READY_TIMEOUT_MS, shouldAbort) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -448,13 +465,21 @@ function stopBackendProcess() {
 
 async function ensureBackendStartedOrReady(statusCb) {
   statusCb({ message: 'Connecting to workspace…' });
-  if (await isBackendReady()) return { ok: true, started: false };
+  // Only reuse an already-ready backend in dev mode. Packaged builds must
+  // attach to the HRIS-Backend Windows service, never to a stray dev backend
+  // that happens to occupy port 5000 (which would make the app depend on the
+  // VS Code/dev process and break Google auth/redirect origins).
+  if (isDev && (await isBackendReady())) return { ok: true, started: false };
   if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
 
   // Packaged (installed) builds are attach-only: the backend runs as the
   // HRIS-Backend Windows service. Never spawn a second backend process here,
   // or schedulers (reminders, accrual, retirement) would run twice.
   if (!isDev) {
+    statusCb({ message: 'Checking backend service…' });
+    if (!(await isHrisBackendServiceRunning())) {
+      return { ok: false, reason: 'The DOTr HRIS backend service (HRIS-Backend) is not running. Start it from Services (or reinstall) and try again.' };
+    }
     statusCb({ message: 'Waiting for backend service…' });
     const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
     if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
