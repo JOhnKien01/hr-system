@@ -2,6 +2,10 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-10 — Auto-migration on startup
+- **Summary:** Backend now runs pending `backend/migrations/migrate_*.js` scripts automatically on startup (`backend/utils/autoMigrate.js`), tracked in a new `schema_migrations` table. Existing databases are baselined on first run; fresh databases run all migrations. Prevents manual migration steps after updates.
+- **Key files:** `backend/utils/autoMigrate.js`, `backend/server.js`.
+
 <!-- =====================================================================
      ENTRY ANCHOR — the only place in this file where entries are added.
      Write your new entry on the line directly below this comment block.
