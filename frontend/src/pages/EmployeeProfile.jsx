@@ -14,6 +14,7 @@ import {
   updateSuspension,
   removeSuspension,
 } from "../api/employeeApi";
+import { getEmployeeLeaveLedger } from "../api/leaveApi";
 import { ArrowLeft, TrendingUp, Pencil } from "lucide-react";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 
@@ -66,6 +67,13 @@ import {
   exportEmployeeServiceRecordsXLSX,
   buildServiceRecordXLSXPreview,
 } from "../utils/exportServiceRecordXLSX";
+import {
+  exportEmployeeLeaveRecordsPDF,
+  exportEmployeeLeaveRecordsXLSX,
+  buildLeaveRecordXLSXPreview,
+  createLeaveRecordDetails,
+  LEAVE_RECORD_DETAIL_FIELDS,
+} from "../utils/leaveRecordExport";
 import {
   exportEmployeeProfileXLSX,
   profileAllDataXlsxPreview,
@@ -221,7 +229,7 @@ const [promoting, setPromoting] = useState(false);
   const [certificateHistoryRefreshKey, setCertificateHistoryRefreshKey] = useState(0);
 
   // Export preview modal — the Export dropdown picks WHICH document
-  // ("all", "personal", "history", "suspension"), then this holds that
+  // ("all", "personal", "history", "leave", "suspension"), then this holds that
   // choice so the modal can preview it before it is downloaded.
   const [exportTarget, setExportTarget] = useState(null);
 
@@ -252,6 +260,21 @@ const [promoting, setPromoting] = useState(false);
   const [error, setError] = useState(null);
 
   const [serviceRecords, setServiceRecords] = useState(null);
+  // Leave records are fetched on demand when the Leave Records export opens,
+  // because the profile's leave tab owns its own ledger request.
+  const [leaveRecords, setLeaveRecords] = useState(null);
+  // The ledger endpoint answers for a single year (the newest when no year is
+  // asked for), but it returns every year in recordsByYear - so the export can
+  // print one table per year, old years included, from one request.
+  const fetchLeaveRecords = useCallback(async () => {
+    const response = await getEmployeeLeaveLedger(id);
+    const byYear = response?.recordsByYear;
+    if (byYear && typeof byYear === "object") {
+      const records = Object.values(byYear).flat().filter(Boolean);
+      if (records.length) return records;
+    }
+    return Array.isArray(response?.records) ? response.records : [];
+  }, [id]);
   // The history fetch runs alongside the profile load. Key the preview on the
   // rows it covers so it rebuilds when they arrive (or change) — otherwise the
   // modal keeps showing the empty table it generated on open.
@@ -259,6 +282,12 @@ const [promoting, setPromoting] = useState(false);
     () => previewSignature(exportTarget, serviceRecords || []),
     [exportTarget, serviceRecords],
   );
+  const leaveRecordPreviewKey = useMemo(
+    () => previewSignature("leave", leaveRecords || []),
+    [leaveRecords],
+  );
+  const exportPreviewKey =
+    exportTarget === "leave" ? leaveRecordPreviewKey : serviceRecordPreviewKey;
   const [openAddServiceRecord, setOpenAddServiceRecord] = useState(false);
 
   useEffect(() => {
@@ -290,6 +319,19 @@ const [promoting, setPromoting] = useState(false);
   // The Service Record form's details — the values the HR officer may edit
   // in the export preview before the form is written.
   const [serviceRecordDetails, setServiceRecordDetails] = useState(null);
+
+  // The Leave Record's header and certification values. They start from the
+  // employee and the ledger (place of assignment, the ledger's oldest date,
+  // today's date) and the HR officer's edits override them.
+  const [leaveRecordEdits, setLeaveRecordEdits] = useState(null);
+  const leaveRecordDefaults = useMemo(
+    () => createLeaveRecordDetails(employeeData, leaveRecords || []),
+    [employeeData, leaveRecords],
+  );
+  const leaveRecordDetails = useMemo(
+    () => ({ ...leaveRecordDefaults, ...(leaveRecordEdits || {}) }),
+    [leaveRecordDefaults, leaveRecordEdits],
+  );
 
   // =========================================================
   // EDITABLE PERSONAL INFORMATION
@@ -594,6 +636,31 @@ const [promoting, setPromoting] = useState(false);
       cancelled = true;
     };
   }, [id, refreshKey]);
+
+  // The Leave Records export needs every year, so it requests the ledger
+  // without a year filter and lets the export sort oldest to newest.
+  useEffect(() => {
+    if (exportTarget !== "leave") return undefined;
+
+    let cancelled = false;
+    fetchLeaveRecords()
+      .then((records) => {
+        if (!cancelled) setLeaveRecords(records);
+      })
+      .catch((error) => {
+        console.error("Failed to load leave records for export:", error);
+        if (!cancelled) {
+          setLeaveRecords([]);
+          showError("Could not load the leave records for export.", {
+            key: "export",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [exportTarget, fetchLeaveRecords]);
 
   // Any service-record change (promote, add, edit, delete) can move the
   // employee's CURRENT appointment details (item number, position, salary
@@ -1256,6 +1323,13 @@ const [promoting, setPromoting] = useState(false);
       });
     }
 
+    if (exportTarget === "leave") {
+      return exportEmployeeLeaveRecordsPDF(employeeData, leaveRecords || [], {
+        save: false,
+        details: leaveRecordDetails,
+      });
+    }
+
     if (exportTarget === "suspension") {
       return exportEmployeeSuspensionRecordsPDF(employeeData, suspensionHistory, {
         save: false,
@@ -1267,6 +1341,8 @@ const [promoting, setPromoting] = useState(false);
     exportTarget,
     employeeData,
     serviceRecords,
+    leaveRecords,
+    leaveRecordDetails,
     suspensionHistory,
     serviceRecordDetails,
   ]);
@@ -1289,6 +1365,12 @@ const [promoting, setPromoting] = useState(false);
       });
     }
 
+    if (exportTarget === "leave") {
+      return buildLeaveRecordXLSXPreview(employeeData, leaveRecords || [], {
+        details: leaveRecordDetails,
+      });
+    }
+
     // The suspensions have no XLSX export.
     if (exportTarget === "suspension") {
       return null;
@@ -1299,6 +1381,8 @@ const [promoting, setPromoting] = useState(false);
     exportTarget,
     employeeData,
     serviceRecords,
+    leaveRecords,
+    leaveRecordDetails,
     suspensionHistory,
     serviceRecordDetails,
   ]);
@@ -1684,6 +1768,26 @@ const [promoting, setPromoting] = useState(false);
     return result;
   };
 
+  const handleExportLeavePDF = async () => {
+    const records = leaveRecords ?? (await fetchLeaveRecords());
+    const blob = await exportEmployeeLeaveRecordsPDF(employeeData, records, {
+      details: leaveRecordDetails,
+    });
+    if (!blob) return null;
+
+    return blob;
+  };
+
+  const handleExportLeaveXLSX = async () => {
+    const records = leaveRecords ?? (await fetchLeaveRecords());
+    const result = await exportEmployeeLeaveRecordsXLSX(employeeData, records, {
+      details: leaveRecordDetails,
+    });
+    if (!result) return null;
+
+    return result;
+  };
+
   const handleExportSuspensionPDF = async () => {
     const blob = await exportEmployeeSuspensionRecordsPDF(
       employeeData,
@@ -1708,6 +1812,10 @@ const [promoting, setPromoting] = useState(false);
     history: {
       pdf: handleExportServicePDF,
       xlsx: handleExportServiceXLSX,
+    },
+    leave: {
+      pdf: handleExportLeavePDF,
+      xlsx: handleExportLeaveXLSX,
     },
     suspension: {
       pdf: handleExportSuspensionPDF,
@@ -2369,20 +2477,27 @@ const [promoting, setPromoting] = useState(false);
           formats={exportOptions.formats}
           buildPdf={buildExportPreviewPdf}
           buildXlsxPreview={buildExportPreviewXlsx}
-          previewKey={serviceRecordPreviewKey}
+          previewKey={exportPreviewKey}
           onDownload={exportHandlers[exportTarget]}
           details={
             // The Service Record details are part of both documents: the
             // Service Record export, and the All Data export (its Service
-            // Record pages are the same form).
-            (exportTarget === "history" || exportTarget === "all") &&
-            serviceRecordDetails
+            // Record pages are the same form). The Leave Record carries its
+            // own header and certification fields.
+            exportTarget === "leave"
               ? {
-                  fields: SERVICE_RECORD_DETAIL_FIELDS,
-                  values: serviceRecordDetails,
-                  onChange: setServiceRecordDetails,
+                  fields: LEAVE_RECORD_DETAIL_FIELDS,
+                  values: leaveRecordDetails,
+                  onChange: setLeaveRecordEdits,
                 }
-              : null
+              : (exportTarget === "history" || exportTarget === "all") &&
+                  serviceRecordDetails
+                ? {
+                    fields: SERVICE_RECORD_DETAIL_FIELDS,
+                    values: serviceRecordDetails,
+                    onChange: setServiceRecordDetails,
+                  }
+                : null
           }
           onClose={() => setExportTarget(null)}
         />

@@ -1613,6 +1613,14 @@ export default function LeaveLedgerTable({
           )}
           {displayRecords.map((record) => {
             const isEditing = editingId === record.id;
+            // A monetization only touches one leave type, so the other type's
+            // columns stay blank instead of repeating its running balance.
+            const monetized =
+              record.particulars === "Monetization"
+                ? record.leaveType === "SL" || Number(record.slAbsWithPay) > 0
+                  ? "SL"
+                  : "VL"
+                : null;
 
             return (
               <tr key={record.id}
@@ -1737,44 +1745,44 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "VL",
-                    earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3).replace(/\.0+$/, "")
+                    monetized === "SL" ? "" : earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3).replace(/\.0+$/, "")
                   )}
                   {numberCell(
                     record,
                     "absenceWithPay",
                     "VL",
-                    record.vlAbsWithPay ? Number(record.vlAbsWithPay).toFixed(3).replace(/\.0+$/, "") : ""
+                    monetized === "SL" ? "" : record.vlAbsWithPay ? Number(record.vlAbsWithPay).toFixed(3).replace(/\.0+$/, "") : ""
                   )}
                   <td className="leave-num leave-balance leave-balance--vl">
-                    {Number(record.vlBalance || 0).toFixed(3).replace(/\.0+$/, "")}
+                    {monetized === "SL" ? "" : Number(record.vlBalance || 0).toFixed(3).replace(/\.0+$/, "")}
                   </td>
                   {remarksCell(
                     record,
                     "absenceWithoutPay",
                     "VL",
-                    record.vlAbsWithoutPay ?? ""
+                    monetized === "SL" ? "" : record.vlAbsWithoutPay ?? ""
                   )}
 
                   {numberCell(
                     record,
                     "earned",
                     "SL",
-                    earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3).replace(/\.0+$/, "")
+                    monetized === "VL" ? "" : earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3).replace(/\.0+$/, "")
                   )}
                   {numberCell(
                     record,
                     "absenceWithPay",
                     "SL",
-                    record.slAbsWithPay ? Number(record.slAbsWithPay).toFixed(3).replace(/\.0+$/, "") : ""
+                    monetized === "VL" ? "" : record.slAbsWithPay ? Number(record.slAbsWithPay).toFixed(3).replace(/\.0+$/, "") : ""
                   )}
                   <td className="leave-num leave-balance leave-balance--sl">
-                    {Number(record.slBalance || 0).toFixed(3).replace(/\.0+$/, "")}
+                    {monetized === "VL" ? "" : Number(record.slBalance || 0).toFixed(3).replace(/\.0+$/, "")}
                   </td>
                   {remarksCell(
                     record,
                     "absenceWithoutPay",
                     "SL",
-                    record.slAbsWithoutPay ?? ""
+                    monetized === "VL" ? "" : record.slAbsWithoutPay ?? ""
                   )}
 
                   <td className="leave-date leave-date-action">
