@@ -15,7 +15,6 @@ export default function LeaveParticularSidebar({
   onRemarksChange,
   others = null,
 }) {
-  const hasAnything = items.length > 0 || others?.visible;
   const [remarksOpen, setRemarksOpen] = useState(
     Boolean(String(remarks || "").trim())
   );
@@ -30,12 +29,6 @@ export default function LeaveParticularSidebar({
       </header>
 
       <div className="leave-particular-sidebar-list">
-        {!hasAnything && (
-          <p className="leave-particular-sidebar-empty">
-            Enter a leave amount in the Particulars column to select dates.
-          </p>
-        )}
-
         {items.map(({ particular, amount, required, selected }) => (
           <LeaveParticularItem
             key={particular.key}

@@ -164,7 +164,7 @@ test("the ledger fits its container without horizontal scrolling", () => {
 
   assert.match(css, /\.leave-col-period \{ width: 10%; \}/);
   for (const col of ["vlfl", "sl", "vl", "spl", "wl", "ut"]) {
-    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 4\.1%; \\}`));
+    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 4%; \\}`));
   }
   assert.match(css, /\.leave-col-part-others \{ width: 5%; \}/);
   // Date & Action is wide enough for the wrapping date chips; the final action
@@ -175,7 +175,7 @@ test("the ledger fits its container without horizontal scrolling", () => {
   for (const [col, width] of [
     ["earned", "5"],
     ["abs-w-pay", "6"],
-    ["balance", "5.2"],
+    ["balance", "5.5"],
     ["abs-w-o-pay", "5"],
   ]) {
     const escaped = width.replace(".", "\\.");
