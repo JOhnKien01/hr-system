@@ -55,7 +55,7 @@ port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTIO
 | `installer/scripts/uninstall-service.ps1` | stops + removes the service before files are deleted |
 | `installer/config/.env.template` | production env template with `__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__` placeholders |
 | `installer/mysql/mysql-8.4.x-winx64.msi` | MySQL Server payload (gitignored ~130 MB); the script refuses to compile without it |
-| `installer/tools/nssm.exe` | service manager (gitignored binary — copy from another checkout if missing) |
+| `installer/tools/nssm.exe` | service manager (now tracked in git; the build fails fast if it is missing) |
 | `installer/output/` | compiled installers (gitignored) |
 | `release/` | electron-builder output (gitignored) |
 
@@ -86,8 +86,8 @@ phase is also listed separately so a failure can be isolated and re-run.
 - **Node 20+** and npm.
 - **Inno Setup 6** → `C:\Program Files (x86)\Inno Setup 6\ISCC.exe` (the `installer:build`
   script hardcodes this path).
-- **`installer/tools/nssm.exe`** — gitignored; copy it from another checkout
-  (`installer/tools/` is ignored, so a fresh clone has none).
+- **`installer/tools/nssm.exe`** — tracked in git; the installer build aborts with a clear
+  error if it is missing (see § 9).
 - **`installer/mysql/mysql-8.4.x-winx64.msi`** — gitignored (~130 MB). The script **refuses to
   compile** without it, so a setup that cannot provision a database is never built.
 
