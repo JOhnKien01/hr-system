@@ -17,6 +17,13 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-10 — Packaged Google sign-in: use localhost origin + robust redirect allow-list
+
+- **Module:** desktop — `desktop/main.js`; backend — `backend/utils/googleOAuth.js`.
+- **Summary:** Packaged admin builds now load the UI from `http://localhost:<PORT>/` instead of `http://127.0.0.1:<PORT>/`, so the Google redirect URI sent by the frontend matches the `localhost:5000` URI already registered in Google Cloud Console for dev builds (no new Console registration needed). `getAllowedRedirectUris()` now also derives the standard loopback redirect URIs (localhost and 127.0.0.1, ports from `PORT`/`APP_FRONTEND_PORT`, plus `APP_BASE_URL`) in addition to any configured list, so stale installed `.env` files no longer cause "Invalid Google redirect URI configuration." Rebuilt `release/win-unpacked` and `installer/output/DOTr-HRIS-Setup-1.0.0.exe`.
+- **Checks:** `node --check` clean; `node tests/...` not applicable; simulated allow-list accepts both localhost and 127.0.0.1 redirect URIs with empty configured list; `npm run package:dir` and `npm run installer:build` succeeded.
+- **DB/breaking changes:** none.
+
 ### 2026-12-10 — Packaged distribution: robust frontend serving + exclude secrets from installer
 
 - **Module:** backend — `backend/app.js`; packaging — `package.json` (`build.extraResources`); dev — `backend/nodemon.json`.
