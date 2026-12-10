@@ -65,6 +65,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. Several base tables (including `users`
 | `user_notifications` | Per-recipient notification state (Notification Center) | PK `user_notification_id`; UNIQUE `(notification_id, user_id)`; `read_at` (NULL = unread), `archived_at` (NULL = active); FKs `notification_id` → `notifications` ON DELETE CASCADE, `user_id` → `users` ON DELETE CASCADE; indexes `(user_id, archived_at, read_at)`, `(notification_id)`; backfilled one row per active user per notification by `migrate_user_notifications.js` |
 | `hr_maintenance_executions` / `hr_maintenance_execution_details` | Maintenance-run bookkeeping | `execution_id` VARCHAR PK; details FK CASCADE to executions, personnel FK SET NULL |
 | `retirement_settings` | Single-row config (enforced via `id TINYINT` + seed `ON DUPLICATE KEY UPDATE id=id`) | enabled, grace_period_days 0–30, execution_time, timezone, updated_by |
+| `export_settings` | Single-row config (same `id` + seed pattern, `migrate_export_settings.js`) for the Settings → Auto Fill defaults that prefill exports; values are editable per export and never lock a document | service_record_signatory_name, service_record_signatory_position, certificate_signatory_name, certificate_signatory_position, updated_by |
 
 ## Entity relationships (verified FKs)
 

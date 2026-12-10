@@ -257,35 +257,46 @@ async function restoreLocalBackup(id) {
   return { restored: safe, safetyBackup: safetyManifest };
 }
 
-async function restoreCloudBackup(fileId) {
+async function retrieveCloudBackup(fileId) {
   const id = String(fileId || '').trim();
   if (!id) throw new Error('Backup id is required.');
   const enc = await driveServiceDownload(id);
+  // Validate before persisting so a corrupt/tampered cloud file never lands
+  // in local backups.
   const sql = decryptBackupBuffer(enc);
   validateSqlBuffer(sql);
 
-  let safetyManifest = null;
-  try {
-    safetyManifest = await createBackup();
-  } catch (err) {
-    throw new Error('Could not create a safety backup before restore: ' + (err.message || 'unknown error.'));
+  ensureBackupDir();
+  // Generate a unique local backup id.
+  let newId = null;
+  for (let attempt = 0; attempt < 5 && !newId; attempt++) {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const suffix = crypto.randomBytes(3).toString('hex');
+    const candidate = `BKP-${stamp}-${suffix}`;
+    if (!fs.existsSync(path.join(BACKUP_DIR, `${candidate}.json`))) {
+      newId = candidate;
+    }
   }
+  if (!newId) throw new Error('Could not allocate a local backup id.');
 
-  const host = process.env.DB_HOST || 'localhost';
-  const port = process.env.DB_PORT || '3306';
-  const user = process.env.DB_USER;
-  const database = process.env.DB_NAME;
-  if (!user || !database) throw new Error('DB_USER and DB_NAME must be set to restore.');
-  const mysqlBin = getMysqlBin();
-  await runMysqlImport(mysqlBin, [
-    `--host=${host}`,
-    `--port=${port}`,
-    `--user=${user}`,
-    '--default-character-set=utf8mb4',
-    database,
-  ], sql, { MYSQL_PWD: process.env.DB_PASSWORD || '' });
-
-  return { restored: id, safetyBackup: safetyManifest };
+  const base = path.join(BACKUP_DIR, newId);
+  const encPath = `${base}.sql.gz.enc`;
+  const manifestPath = `${base}.json`;
+  fs.writeFileSync(encPath, enc);
+  const stat = fs.statSync(encPath);
+  const manifest = {
+    id: newId,
+    createdAt: new Date().toISOString(),
+    size: stat.size,
+    file: path.basename(encPath),
+    checksum: crypto.createHash('sha256').update(enc).digest('hex'),
+    source: 'cloud',
+    cloudFileId: id,
+  };
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  return manifest;
 }
 
 // Lazy require to avoid circular dependency at module load.
@@ -301,6 +312,6 @@ module.exports = {
   getBackupFilePath,
   decryptBackupBuffer,
   restoreLocalBackup,
-  restoreCloudBackup,
+  retrieveCloudBackup,
   BACKUP_DIR,
 };

@@ -8,6 +8,7 @@ import { Link, Outlet, useMatch } from "react-router-dom";import {
   CalendarClock,
   CalendarDays,
   Info,
+  Wand2,
 } from "lucide-react";
 
 import "../styles/pages/Settings.css";
@@ -39,6 +40,7 @@ const CATEGORY_GROUPS = [
     items: [
       { key: "leave-entitlements", label: "Leave Entitlements", Icon: CalendarDays, available: true },
       { key: "retirement", label: "Retirement & Archiving", Icon: CalendarClock, available: true },
+      { key: "auto-fill", label: "Auto Fill", Icon: Wand2, available: true },
     ],
   },
 ];

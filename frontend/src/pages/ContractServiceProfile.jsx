@@ -31,6 +31,8 @@ import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation"
 import { toUpperName, upperNameValue, upperTextFields, formatSuffix } from "../utils/nameFormat";
 import { formatEmployeeName } from "../utils/display";
 import { showError, showSuccess, showWarning } from "../utils/toast";
+import { getExportDefaults } from "../utils/exportDefaults";
+import { loadExportDefaults } from "../utils/exportDefaultsLoader";
 import {
   contractExportRecord,
   contractXlsxPreview,
@@ -1132,12 +1134,13 @@ export default function ContractServiceProfile() {
   // Manage Contract modal (renew / do not renew) — active records only.
   const [showManageContract, setShowManageContract] = useState(false);
 
-  const handleGenerateCertificate = () => {
+  const handleGenerateCertificate = async () => {
     if (!employee) {
       showError("Contract data is not available.", { key: "certificate" });
       return;
     }
 
+    await loadExportDefaults();
     setCertificateValues({
       // Civil title defaults from the stored sex value (the backend only
       // accepts "Male"/"Female"); still editable in the modal.
@@ -1157,10 +1160,10 @@ export default function ContractServiceProfile() {
 
       issuedDate: new Date().toLocaleDateString("en-CA"),
 
-      // Signatory defaults — drawn from these editable values, never
-      // hardcoded inside the PDF renderer.
-      signatoryName: "AIRA TERRESSA V. BATAC, MBA",
-      signatoryPosition: "OIC Chief, Human Resource Management Section",
+      // Signatory defaults come from Settings → Auto Fill; editable in the
+      // modal and never hardcoded inside the PDF renderer.
+      signatoryName: getExportDefaults().certificateSignatoryName,
+      signatoryPosition: getExportDefaults().certificateSignatoryPosition,
     });
   };
 
