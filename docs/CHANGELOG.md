@@ -8,6 +8,12 @@
 - **Checks:** `node --check` clean; manual allow-list check accepts both 5173 and 5000 redirect URIs; installer build succeeded.
 - **DB/breaking changes:** none.
 
+## 2026-12-10 — Installer: robust MySQL provisioning + backend-first startup
+- **Module:** installer — `installer/hris.iss`, `installer/scripts/setup-database.ps1`, `installer/scripts/install-service.ps1`.
+- **Summary:** Hardened the clean-install MySQL provisioning branch (previously unverified): wait for the MySQL service and TCP readiness before setting the root password, verify the generated password, and fail loudly with the underlying error instead of leaving a mismatched `.env`. `install-service.ps1` now waits for `HRIS-Backend` to reach `Running` and includes backend error-log tails on failure. Added wizard `StatusMsg` lines so the install clearly progresses database → config → backend service before the app is usable. Bumped installer/app version to 1.1.2 and rebuilt `installer/output/DOTr-HRIS-Setup-1.1.2.exe`.
+- **Checks:** PowerShell syntax parse OK for both scripts; `npm run installer:build` succeeded (DOTr-HRIS-Setup-1.1.2.exe).
+- **DB/breaking changes:** none.
+
 ## 2026-12-10 — Auto-migration on startup
 - **Summary:** Backend now runs pending `backend/migrations/migrate_*.js` scripts automatically on startup (`backend/utils/autoMigrate.js`), tracked in a new `schema_migrations` table. Existing databases are baselined on first run; fresh databases run all migrations. Prevents manual migration steps after updates.
 - **Key files:** `backend/utils/autoMigrate.js`, `backend/server.js`.

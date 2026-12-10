@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
+if (-not (Test-Path $EnvFile)) { throw "Env file not found: $EnvFile" }
 
 $serviceName = 'HRIS-Backend'
 $backendExe = Join-Path $AppDir 'DOTr HRIS.exe'
@@ -41,6 +42,21 @@ if ($mysqlSvc) {
 
 & $NssmPath start $serviceName | Out-Null
 
+# Wait for the service to report RUNNING.
+$svcReady = $false
+$svcDeadline = (Get-Date).AddSeconds(30)
+while ((Get-Date) -lt $svcDeadline) {
+    $s = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    if ($s -and $s.Status -eq 'Running') { $svcReady = $true; break }
+    Start-Sleep -Seconds 2
+}
+if (-not $svcReady) {
+    $tail = ''
+    $errLog = Join-Path $LogsDir 'backend-err.log'
+    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
+    throw "HRIS-Backend service did not reach Running state. $tail"
+}
+
 # Wait for health.
 $deadline = (Get-Date).AddSeconds(60)
 $healthy = $false
@@ -51,5 +67,10 @@ while ((Get-Date) -lt $deadline) {
     } catch {}
     Start-Sleep -Seconds 2
 }
-if (-not $healthy) { throw "Backend health check failed within 30s." }
+if (-not $healthy) {
+    $tail = ''
+    $errLog = Join-Path $LogsDir 'backend-err.log'
+    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
+    throw "Backend health check failed within 60s. $tail"
+}
 Write-Host "HRIS-Backend service installed and healthy."
