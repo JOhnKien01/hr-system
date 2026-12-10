@@ -28,7 +28,8 @@
       },
       {
         "from": "backend",
-        "to": "backend"
+        "to": "backend",
+        "filter": ["**/*", "!.env", "!.env.local", "!.env.test", "!.env.aiven", "!node_modules/.cache/**"]
       },
       {
         "from": "backend/node_modules",

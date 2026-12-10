@@ -17,6 +17,13 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-10 — Packaged distribution: robust frontend serving + exclude secrets from installer
+
+- **Module:** backend — `backend/app.js`; packaging — `package.json` (`build.extraResources`); dev — `backend/nodemon.json`.
+- **Summary:** `backend/app.js` now resolves the built frontend (`frontend/dist`) from several candidate locations (dev layout, `resources/frontend/dist`, `resources/app/frontend/dist`) and logs which one it serves, so a packaged install that previously returned "Cannot GET /" now serves the UI reliably. electron-builder's backend `extraResources` entry now filters out `.env`, `.env.local`, `.env.test` and `.env.aiven`, so dev database/Google secrets are no longer shipped inside the installer. `backend/nodemon.json` now watches `.env`/`.env.local`, so the dev backend auto-restarts when env vars (including Google OAuth) change. Rebuilt `release/win-unpacked` and `installer/output/DOTr-HRIS-Setup-1.0.0.exe`.
+- **Checks:** simulated packaged run served `/` with HTTP 200 and logged `Serving frontend from .../resources/frontend/dist`; verified `release/win-unpacked/resources/backend/.env*` now contains only `.env.example`; `npm run package:dir` and `npm run installer:build` succeeded.
+- **DB/breaking changes:** none.
+
 ### 2026-12-09 — Desktop splash: verify server port, DB port and connection; fix Google sign-in for packaged builds
 
 - **Module:** desktop — `desktop/main.js`; backend — `backend/app.js`, `backend/config/db.js`; frontend — `frontend/src/App.jsx`; installer — `installer/config/.env.template`.
