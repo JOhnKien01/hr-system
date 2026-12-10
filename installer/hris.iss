@@ -31,6 +31,8 @@ Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "config\.env.template"; DestDir: "{app}\config"; Flags: ignoreversion
 Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignoreversion
+Source: "mysql\schema.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
+Source: "mysql\seed.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
 
 [Dirs]
 Name: "{commonappdata}\HRIS\config"
