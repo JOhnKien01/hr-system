@@ -15,6 +15,7 @@ node_modules/
 installer/mysql/
 installer/output/
 installer/tools/*.exe
+!installer/tools/nssm.exe
 
 # Packaged app output (electron-builder)
 release/

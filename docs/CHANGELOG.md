@@ -2,10 +2,22 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-10 — Installer: NSSM availability guard + service install diagnostics
+- **Module:** installer — `installer/hris.iss`, `installer/scripts/install-service.ps1`.
+- **Summary:** Added a compile-time guard so the installer build fails fast (with a clear message) when `installer/tools/nssm.exe` is missing, instead of silently producing an installer that cannot register the backend service. `install-service.ps1` now verifies NSSM exists before doing anything, records its transcript to `Logs\install-service.log`, checks the exit codes of `nssm install`/`nssm start`, and stops the transcript on success, so a failed service registration is diagnosable instead of leaving the backend absent from Task Manager.
+- **Checks:** PowerShell syntax parse OK for `install-service.ps1`; Inno Setup preprocessor guard added (not compiled — rebuild pending user approval).
+- **DB/breaking changes:** none.
+
 ## 2026-12-10 — Packaged Google sign-in: accept backend port + avoid dev backend attach
 - **Module:** desktop — `desktop/main.js`; backend — `backend/utils/googleOAuth.js`.
-- **Summary:** Fixed Google sign-in in installed builds: `getDerivedRedirectUris()` now derives redirect URIs for both `APP_FRONTEND_PORT` and `PORT`, so stale installed `.env` files that still set `APP_FRONTEND_PORT=5173` still allow the packaged app's `localhost:5000` redirect. Packaged Electron no longer attaches to a stray dev backend occupying port 5000; it verifies the `HRIS-Backend` Windows service is running and errors out instead of silently depending on the VS Code/dev process. Rebuilt `installer/output/DOTr-HRIS-Setup-1.1.0.exe`.
+- **Summary:** Fixed Google sign-in in installed builds: `getDerivedRedirectUris()` now derives redirect URIs for both `APP_FRONTEND_PORT` and `PORT`, so stale installed `.env` files that still set `APP_FRONTEND_PORT=5173` still allow the packaged app's `localhost:5000` redirect. Packaged Electron no longer attaches to a stray dev backend occupying port 5000; it verifies the `HRIS-Backend` Windows service is running and errors out instead of silently depending on the VS Code/dev process. Rebuilt `installer/output/DOTr-HRIS-Setup-1.1.1.exe` (version bumped to 1.1.1 so the in-app updater can detect it).
 - **Checks:** `node --check` clean; manual allow-list check accepts both 5173 and 5000 redirect URIs; installer build succeeded.
+- **DB/breaking changes:** none.
+
+## 2026-12-10 — Installer: robust MySQL provisioning + backend-first startup
+- **Module:** installer — `installer/hris.iss`, `installer/scripts/setup-database.ps1`, `installer/scripts/install-service.ps1`.
+- **Summary:** Hardened the clean-install MySQL provisioning branch (previously unverified): wait for the MySQL service and TCP readiness before setting the root password, verify the generated password, and fail loudly with the underlying error instead of leaving a mismatched `.env`. `install-service.ps1` now waits for `HRIS-Backend` to reach `Running` and includes backend error-log tails on failure. Added wizard `StatusMsg` lines so the install clearly progresses database → config → backend service before the app is usable. Bumped installer/app version to 1.1.2 and rebuilt `installer/output/DOTr-HRIS-Setup-1.1.2.exe`.
+- **Checks:** PowerShell syntax parse OK for both scripts; `npm run installer:build` succeeded (DOTr-HRIS-Setup-1.1.2.exe).
 - **DB/breaking changes:** none.
 
 ## 2026-12-10 — Auto-migration on startup
