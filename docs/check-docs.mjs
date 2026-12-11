@@ -13,6 +13,7 @@ const REQUIRED_DOCS = [
   'AGENTS.md',
   'README.md',
   'docs/AI_GUIDEBOOK.md',
+  'docs/ENVIRONMENT_GUIDE.md',
   'docs/ARCHITECTURE.md',
   'docs/DATABASE_GUIDE.md',
   'docs/BACKEND_GUIDE.md',

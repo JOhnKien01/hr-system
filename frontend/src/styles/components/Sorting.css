@@ -67,6 +67,14 @@
 .filter-dropdown-list {
   max-height: 226px;
   overflow-y: auto;
+
+  /* The menu already widens to its longest option, so the only thing that can
+     overflow sideways is the vertical scrollbar taking its width out of the
+     list once enough options are shown. That made a useless horizontal bar
+     with its own arrow buttons appear under the list; it is clipped here so
+     only the vertical scrollbar remains. */
+  overflow-x: hidden;
+
   margin: 0;
   padding: 0;
   list-style: none;

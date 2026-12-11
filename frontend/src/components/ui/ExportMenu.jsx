@@ -19,6 +19,7 @@ export default function ExportMenu({
   label = "Export",
   categories = [],
   scope = null,
+  busy = false,
 }) {
   const [open, setOpen] = useDropdown();
   const wrapperRef = useRef(null);
@@ -49,6 +50,8 @@ export default function ExportMenu({
     category.onClick?.();
   };
 
+  // While the export roster is being fetched the trigger reports the wait
+  // instead of looking unresponsive (the menu has already closed).
   return (
     <div className="export-menu" ref={wrapperRef}>
       <button
@@ -56,10 +59,12 @@ export default function ExportMenu({
         className="export-menu-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
+        disabled={busy}
+        aria-busy={busy}
         onClick={() => setOpen((prev) => !prev)}
       >
         <Download size={15} />
-        <span>{label}</span>
+        <span>{busy ? "Preparing…" : label}</span>
         <ChevronDown size={15} className={`export-menu-chevron${open ? " open" : ""}`} />
       </button>
 

@@ -301,6 +301,58 @@ test("empty figures stay blank instead of printing zero", async () => {
   assert.ok(text.includes("-0.750"), "the monetization is carried into the balance");
 });
 
+test("a monetization above 10 days prints its reason and date in Date & Action", async () => {
+  const records = [
+    { period: "2025-01", particulars: "Credited", vlEarned: 15, dateTaken: "2025-01-01" },
+    {
+      period: "2025-02",
+      particulars: "Monetization",
+      leaveType: "VL",
+      vlEarned: 0,
+      vlAbsWithPay: 11,
+      vlAbsWithoutPay: "testing",
+      vlBalance: 4,
+      dateTaken: "2025-02-11",
+    },
+  ];
+
+  const bytes = await buildLeaveRecordXLSX(XLSX_TEMPLATE, EMPLOYEE, records);
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+  // Row 17 is the monetization: its days stay in ABS W/P, the reason does not
+  // repeat in ABS UND W/O PAY, and both the date and reason sit in Date & Action.
+  assert.equal(sheet.I17.v, 11);
+  assert.equal(sheet.K17?.v ?? "", "", "ABS UND W/O PAY stays blank");
+  assert.equal(sheet.P17.v, "February 11, 2025;\ntesting");
+
+  const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, records);
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  const text = await pageText(doc, 0);
+  assert.ok(text.includes("testing"), "the reason is printed");
+  assert.ok(text.includes("February 11, 2025"), "the date is printed");
+});
+
+test("a monetization of 10 days or fewer keeps its date alone in Date & Action", async () => {
+  const records = [
+    {
+      period: "2025-02",
+      particulars: "Monetization",
+      leaveType: "VL",
+      vlEarned: 0,
+      vlAbsWithPay: 10,
+      vlBalance: 5,
+      dateTaken: "2025-02-11",
+    },
+  ];
+
+  const bytes = await buildLeaveRecordXLSX(XLSX_TEMPLATE, EMPLOYEE, records);
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+
+  assert.equal(sheet.P16.v, "February 11, 2025");
+});
+
 test("the leave XLSX spreads MONETIZATION over the whole particulars block", async () => {
   const bytes = await buildLeaveRecordXLSX(XLSX_TEMPLATE, EMPLOYEE, RECORDS);
   const workbook = XLSX.read(bytes, { type: "array" });

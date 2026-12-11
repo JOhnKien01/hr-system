@@ -177,19 +177,44 @@
   cursor: not-allowed;
 }
 
-.history-btn-outline:hover:not(:disabled) {
-  background: var(--hp-blue-soft);
-  border-color: var(--hp-blue);
-  color: var(--hp-blue);
+/* The page's export button is the same pill as the Dashboard's and the list
+   pages' export triggers: primary border and text on the page surface, 20px
+   radius. It opens the shared export preview directly — History has one
+   document to export, so there is no scope menu to choose from. */
+.history-btn-export {
+  height: auto;
+  padding: 10px 16px;
+
+  border: 1px solid var(--primary-color);
+  border-radius: 20px;
+
+  background: var(--bg-secondary);
+  color: var(--primary-color);
+
+  font-size: 14px;
+  font-weight: 500;
 }
 
-/* Destructive command stays visually distinct. */
+.history-btn-export:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+/* Destructive command stays visually distinct, in the same pill shape. */
 .history-btn-danger {
+  height: auto;
+  padding: 10px 16px;
+
   border-color: var(--hp-red-border);
+  border-radius: 20px;
 
   background: var(--hp-red-soft);
 
   color: var(--hp-red);
+
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .history-btn-danger:hover:not(:disabled) {
@@ -211,18 +236,6 @@
 .history-btn-ghost:hover {
   background: var(--hp-hover);
   color: var(--hp-ink);
-}
-
-/* Refresh affordance — defined here because the dialog
-   stylesheet scopes .spin to its own preview block only. */
-.history-spin {
-  animation: history-spin 0.9s linear infinite;
-}
-
-@keyframes history-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* =========================================================

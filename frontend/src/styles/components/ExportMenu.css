@@ -34,6 +34,11 @@
   color: var(--primary-color);
 }
 
+.export-menu-trigger:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
 .export-menu-chevron {
   flex-shrink: 0;
   transition: transform 0.15s ease;

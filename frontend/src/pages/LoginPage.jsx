@@ -150,8 +150,9 @@ export default function EmployeeLogin() {
       start_failed: { tone: TONE.error, title: "Google sign-in failed", message: "Could not start Google sign-in. Please try again." },
       missing_code: { tone: TONE.error, title: "Google sign-in failed", message: "Google did not return a valid authorization result. Please try again." },
     };
-    setGoogleStatus(messages[code] || messages.failed);
-    setGoogleSessionConflict(code === "already_logged_in");
+    // The code travels with the banner: `already_logged_in` is the only case
+    // that offers the takeover action.
+    setGoogleStatus({ ...(messages[code] || messages.failed), code });
     // Consume the one-time callback code from the URL so a refresh (or a
     // later visit) does not re-show the same "try again" banner.
     const next = new URLSearchParams(searchParams);
@@ -193,7 +194,10 @@ export default function EmployeeLogin() {
     }
   }, [backendDown]);
 
-  const handleLogin = async () => {
+  // `takeOver` is only set by the ALREADY_LOGGED_IN recovery action: the same
+  // credentials are re-sent with permission to revoke the other device's
+  // session. The server ignores it otherwise.
+  const submitLogin = async ({ takeOver = false } = {}) => {
     // Ref closes the gap before React commits `busy` (Enter can fire twice).
     if (loginInFlight.current || busy || cooldownActive) return;
 
@@ -221,7 +225,7 @@ export default function EmployeeLogin() {
     loginInFlight.current = true;
     setBusy(true);
     try {
-      await login({ email, password, rememberMe });
+      await login({ email, password, rememberMe, takeOver });
 
       // The session cookie IS the login state. If the API is reached from
       // another origin (the page is on a different host than the API), the
@@ -252,7 +256,12 @@ export default function EmployeeLogin() {
         return next;
       });
 
-      navigate(account.role === "admin" ? "/admin" : "/dashboard");
+      // Every account, admins included, starts on the Dashboard. An admin used
+      // to be sent to /admin here, which is also where a new session landed
+      // after the application-lock passcode was entered — so the first screen
+      // of a fresh admin login was the user-management page instead of the
+      // Dashboard. The Administrator page stays one sidebar click away.
+      navigate("/dashboard");
     } catch (err) {
       if (err.code === "EMAIL_NOT_VERIFIED") {
         // The account exists but still needs its 6-digit code: an
@@ -268,7 +277,14 @@ export default function EmployeeLogin() {
         setCooldownUntil(Date.now() + 5 * 1000);
         setNow(Date.now());
       } else if (err.status === 409 && err.code === 'ALREADY_LOGGED_IN') {
-        setStatus({ tone: TONE.warning, title: 'Already signed in elsewhere', message: err.message });
+        // The other device may simply be gone (crash, force shutdown). Offer to
+        // revoke that session with the password just entered.
+        setStatus({
+          tone: TONE.warning,
+          title: 'Already signed in elsewhere',
+          message: err.message,
+          sessionConflict: true,
+        });
         setCooldownUntil(0);
       } else if (err.status === 401) {
         // Wrong credentials: one animated field error, no popup or toast.
@@ -287,6 +303,39 @@ export default function EmployeeLogin() {
     } finally {
       loginInFlight.current = false;
       setBusy(false);
+    }
+  };
+
+  // The buttons/Enter handler pass nothing; the recovery action passes the
+  // flag explicitly.
+  const handleLogin = () => submitLogin();
+
+  // One entry point for the Google button and its recovery action: taking over
+  // only adds the flag to the same authorization request.
+  const handleGoogleSignIn = async ({ takeOver = false } = {}) => {
+    if (googleBusy || busy || cooldownActive || !googleChecked) return;
+    if (!googleEnabled) {
+      setGoogleStatus({
+        tone: TONE.error,
+        title: "Google sign-in unavailable",
+        message: "Google sign-in is not configured on the server yet. Sign in with your email and password instead, or set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local and restart the backend.",
+      });
+      return;
+    }
+    setEmailError("");
+    setPasswordFailure(null);
+    setPasswordShaking(false);
+    setGoogleStatus(null);
+    setGoogleBusy(true);
+    try {
+      await startGoogleAuth({ mode: "login", takeOver });
+      // In Electron the auth window handles completion and reloads main window.
+      if (typeof window !== "undefined" && window.desktopAPI?.isElectron) {
+        setGoogleBusy(false);
+      }
+    } catch (err) {
+      setGoogleBusy(false);
+      setGoogleStatus({ tone: TONE.error, title: "Google sign-in failed", message: err.message || "Could not start Google sign-in." });
     }
   };
 
@@ -409,6 +458,17 @@ export default function EmployeeLogin() {
               message={status.message}
               email={status.email}
               onDismiss={() => setStatus(null)}
+              inlineAction={
+                status.sessionConflict
+                  ? {
+                      label: busy
+                        ? "Signing out other device..."
+                        : "Sign out other device & sign in",
+                      onClick: () => submitLogin({ takeOver: true }),
+                      disabled: busy,
+                    }
+                  : null
+              }
               actions={[
                 ...(status.tone === TONE.success
                   ? [{ label: "Continue to Sign In", onClick: () => setStatus(null) }]
@@ -446,6 +506,17 @@ export default function EmployeeLogin() {
               title={googleStatus.title}
               message={googleStatus.message}
               onDismiss={() => setGoogleStatus(null)}
+              inlineAction={
+                googleStatus.code === "already_logged_in" && googleEnabled
+                  ? {
+                      label: googleBusy
+                        ? "Signing out other device..."
+                        : "Sign out other device & sign in with Google",
+                      onClick: () => handleGoogleSignIn({ takeOver: true }),
+                      disabled: googleBusy || !googleChecked,
+                    }
+                  : null
+              }
             />
           )}
 
@@ -777,32 +848,7 @@ export default function EmployeeLogin() {
           <button
             type="button"
             className="login-google-button"
-            onClick={async () => {
-              if (googleBusy || busy || cooldownActive || !googleChecked) return;
-              if (!googleEnabled) {
-                setGoogleStatus({
-                  tone: TONE.error,
-                  title: "Google sign-in unavailable",
-                  message: "Google sign-in is not configured on the server yet. Sign in with your email and password instead, or set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local and restart the backend.",
-                });
-                return;
-              }
-              setEmailError("");
-              setPasswordFailure(null);
-              setPasswordShaking(false);
-              setGoogleStatus(null);
-              setGoogleBusy(true);
-              try {
-                await startGoogleAuth({ mode: "login" });
-                // In Electron the auth window handles completion and reloads main window.
-                if (typeof window !== "undefined" && window.desktopAPI?.isElectron) {
-                  setGoogleBusy(false);
-                }
-              } catch (err) {
-                setGoogleBusy(false);
-                setGoogleStatus({ tone: TONE.error, title: "Google sign-in failed", message: err.message || "Could not start Google sign-in." });
-              }
-            }}
+            onClick={() => handleGoogleSignIn()}
             disabled={googleBusy || busy || cooldownActive || !googleChecked}
             aria-busy={googleBusy}
             title={!googleChecked ? "Checking Google sign-in availability..." : (!googleEnabled ? "Google sign-in is not configured on the server yet. Sign in with your email and password instead." : "Continue with Google")}

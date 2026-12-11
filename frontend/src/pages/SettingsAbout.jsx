@@ -158,7 +158,7 @@ export default function SettingsAbout() {
           installed over the existing installation.
         </p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
           <button
             type="button"
             className="settings-save-btn"
@@ -167,18 +167,6 @@ export default function SettingsAbout() {
             title={!isDesktop ? "Only available in the desktop app" : undefined}
           >
             {checking ? "Checking…" : "Check for updates"}
-          </button>
-          <button
-            type="button"
-            className="settings-save-btn"
-            onClick={async () => {
-              if (!updateResult) await handleCheckUpdates();
-              setUpdateModalOpen(true);
-            }}
-            disabled={checking || !isDesktop}
-            title={!isDesktop ? "Only available in the desktop app" : undefined}
-          >
-            View update info
           </button>
           {checkedAt && (
             <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>

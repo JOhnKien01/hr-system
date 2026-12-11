@@ -20,6 +20,10 @@ export default function AccountStatusNotice({
   message = "",
   email = "",
   actions = [],
+  // A single sentence-level action ("Sign out other device & sign in"),
+  // rendered as a word link at the end of the message instead of a button.
+  //   { label, onClick, disabled? }
+  inlineAction = null,
   onDismiss = null,
 }) {
   const Icon = TONE_ICON[tone] || MailCheck;
@@ -34,7 +38,24 @@ export default function AccountStatusNotice({
 
       <div className="account-notice-body">
         {title && <div className="account-notice-title">{title}</div>}
-        {message && <div className="account-notice-message">{message}</div>}
+        {(message || inlineAction) && (
+          <div className="account-notice-message">
+            {message}
+            {inlineAction && (
+              <>
+                {message ? " " : null}
+                <button
+                  type="button"
+                  className="account-notice-inline-link"
+                  onClick={inlineAction.onClick}
+                  disabled={inlineAction.disabled}
+                >
+                  {inlineAction.label}
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {email && (

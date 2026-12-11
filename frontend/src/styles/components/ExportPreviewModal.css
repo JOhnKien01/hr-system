@@ -5,16 +5,37 @@
    buttons are reused from CertificateModal.css.
    ========================================================= */
 
-/* Narrower than the certificate modal's form pane: this one holds the
-   format picker and the employee picker. */
+/* The export dialog borrows the shared certificate-modal shell (.coe-modal,
+   .coe-header, .coe-form-pane...), but the left pane holds the format picker
+   AND the employee picker, whose names and plantilla items truncate quickly
+   at the certificate modal's 280px sidebar. The sidebar gets 340px while the
+   modal itself stays at the certificate modal's 1200px, so the PDF preview
+   stays at a readable width. Both rules are scoped to this dialog, so the
+   certificate modal keeps its own 1200px/280px.
+   The 900px breakpoint matches CertificateModal.css (panes stack). */
+
+.coe-modal.export-preview-modal {
+    width: min(100%, 1200px);
+}
+
 .coe-form-pane.export-format-pane {
-    width: 280px;
+    width: 340px;
 
     /* The format buttons and the employee list can outgrow a short
        viewport — the sidebar scrolls, the preview pane does not. */
     overflow-y: auto;
 
     overscroll-behavior: contain;
+}
+
+@media (max-width: 900px) {
+    .coe-modal.export-preview-modal {
+        width: 100%;
+    }
+
+    .coe-form-pane.export-format-pane {
+        width: 100%;
+    }
 }
 
 .export-format-option {
@@ -624,6 +645,19 @@
     border-top: 1px solid var(--border-color);
 }
 
+/* The shared search field is the shape of a row toolbar (`flex: 0 1 420px`).
+   In this column sidebar that flex-basis is a HEIGHT, so the field would
+   stand 420px tall. Give it its normal control height and full width. */
+.export-employee-panel .search-bar {
+    flex: 0 0 auto;
+
+    width: 100%;
+    max-width: none;
+    height: 36px;
+
+    margin-left: 0;
+}
+
 .export-employee-panel-head {
     display: flex;
 
@@ -702,6 +736,63 @@
 
 .export-employee-search input::placeholder {
     color: var(--text-muted);
+}
+
+/* "Select All" on the left, "Clear" on the right of the same row.
+   Clear drops the whole picker selection, not just the filtered rows. */
+.export-employee-actions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+}
+
+.export-employee-actions .export-employee-selectall {
+    flex: 1;
+}
+
+.export-employee-clear {
+    padding: 4px 8px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--primary-color);
+
+    font-family: var(--font-family);
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        opacity 0.15s ease;
+}
+
+.export-employee-clear:hover:not(:disabled) {
+    background: var(--hover-bg);
+}
+
+.export-employee-clear:focus-visible {
+    outline: 2px solid var(--primary-color);
+
+    outline-offset: 1px;
+}
+
+.export-employee-clear:disabled {
+    color: var(--text-muted);
+
+    cursor: not-allowed;
+
+    opacity: 0.6;
 }
 
 .export-employee-selectall {
@@ -788,7 +879,9 @@
 
     gap: 9px;
 
-    padding: 7px 10px;
+    /* One compact two-line row: the plantilla item is truncated, never
+       wrapped onto a third line that doubles the row height. */
+    padding: 6px 10px;
 
     border-bottom: 1px solid var(--border-color);
 
@@ -812,11 +905,15 @@
 .export-employee-row-text {
     display: flex;
 
+    flex: 1;
+
     flex-direction: column;
 
-    gap: 1px;
+    gap: 0;
 
     min-width: 0;
+
+    line-height: 1.3;
 }
 
 .export-employee-name {
@@ -830,17 +927,27 @@
 
     font-weight: 600;
 
+    line-height: 1.35;
+
     text-overflow: ellipsis;
 
     white-space: nowrap;
 }
 
 .export-employee-id {
+    overflow: hidden;
+
     color: var(--text-muted);
 
     font-family: var(--font-family);
 
     font-size: 11px;
+
+    line-height: 1.35;
+
+    text-overflow: ellipsis;
+
+    white-space: nowrap;
 }
 
 .export-employee-empty {
@@ -888,6 +995,92 @@
     padding: 16px;
 
     background: var(--bg-tertiary);
+}
+
+/* A caption over a preview: how far a long document has been built, or why
+   the preview holds fewer forms than the download. The action on the right
+   asks for the whole set, or goes back to the shorter preview. */
+.export-preview-caption {
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    margin: 0;
+    padding: 8px 14px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.export-preview-caption-action {
+    flex-shrink: 0;
+
+    padding: 0;
+
+    border: none;
+
+    background: none;
+
+    color: var(--primary-color);
+
+    font-family: var(--font-family);
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.export-preview-caption-action:hover {
+    text-decoration: underline;
+}
+
+.export-preview-caption-action:disabled {
+    color: var(--text-muted);
+
+    cursor: not-allowed;
+
+    text-decoration: none;
+}
+
+/* The PDF frame keeps the rest of the pane under a caption. */
+.coe-preview-pane.export-preview-pane--fill .coe-preview-frame {
+    flex: 1;
+
+    min-height: 0;
+    height: auto;
+}
+
+.coe-preview-pane.export-preview-pane--fill .coe-preview-status {
+    margin: auto;
+}
+
+/* The same caption inside a CSV / XLSX scroll area, where it sits with the
+   document rather than framing it. */
+.export-preview-caption-inline {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--primary-color);
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family);
+    font-size: 11px;
+    line-height: 1.5;
 }
 
 .export-preview-label {

@@ -97,18 +97,34 @@ export async function getAllEmployees({ offset = 0, limit = 100, q = "", filters
 //   p_pa_attribute, operating_unit_id, operating_unit_name,
 //   place_id, place_name
 // }
-// The export's Plantilla Employee List covers the whole roster, not one page.
+// The export's roster covers the whole filtered population, not one page.
 // GET /employees caps a response at 200; follow the server's own total until
-// every record has been collected. A short page still advances by the rows
+// every match has been collected. A short page still advances by the rows
 // actually received, so a backend that returns fewer than requested cannot
 // silently truncate the list.
-export async function getAllOfficialEmployeesForExport({ pageSize = 200 } = {}) {
-  const first = await getAllEmployees({ limit: pageSize, offset: 0 });
+//
+// `q`/`filters`/`sort`/`dir` describe the list being exported: the Employees
+// page passes its current view, so an export of "All in view" is the whole
+// matching population rather than the rows that happen to be loaded. The
+// Dashboard's Plantilla Employee List calls it with no arguments.
+export async function getAllOfficialEmployeesForExport({
+  pageSize = 200,
+  q = "",
+  filters = {},
+  sort = "",
+  dir = "",
+} = {}) {
+  const query = { q, filters, sort, dir };
+  const first = await getAllEmployees({ ...query, limit: pageSize, offset: 0 });
   const employees = [...first];
   const total = Number(first.total ?? employees.length);
 
   while (employees.length < total) {
-    const page = await getAllEmployees({ limit: pageSize, offset: employees.length });
+    const page = await getAllEmployees({
+      ...query,
+      limit: pageSize,
+      offset: employees.length,
+    });
     if (!page?.length) break;
     employees.push(...page);
   }

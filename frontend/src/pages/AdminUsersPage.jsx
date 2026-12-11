@@ -204,14 +204,9 @@ export default function AdminUsersPage() {
 
       <div className="admin-page">
         <header className="admin-header">
-          <div className="admin-header-left">
-            <div className="admin-badge">
-              <Shield size={18} />
-            </div>
-            <div>
-              <h1 className="admin-title">Administrator</h1>
-              <p className="admin-subtitle">User account management</p>
-            </div>
+          <div>
+            <h1 className="admin-title">Administrator</h1>
+            <p className="admin-subtitle">User account management</p>
           </div>
         </header>
 

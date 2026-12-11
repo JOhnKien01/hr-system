@@ -413,6 +413,32 @@ test("the Employee Data Only XLSX is the official fixed-width template", async (
 
 // ── Full Employee Data ────────────────────────────────────────────────────
 
+test("the Full Employee Data PDF reports each profile it finishes", async () => {
+  const suspensions = Object.fromEntries(
+    EMPLOYEES.map((employee) => [employee.employee_id, employee.suspension ?? []]),
+  );
+  const progress = [];
+
+  await exportEmployeeListPDF(EMPLOYEES, "full", {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
+    suspensions,
+    onProgress: (done, total) => progress.push([done, total]),
+  });
+
+  assert.deepEqual(
+    progress.map(([done]) => done),
+    EMPLOYEES.map((_, index) => index + 1),
+    "one callback per finished employee, in order",
+  );
+  assert.ok(
+    progress.every(([, total]) => total === EMPLOYEES.length),
+    "every callback knows the selected total",
+  );
+});
+
 test("the Full Employee Data PDF is the profile's documents per employee", async () => {
   const suspensions = Object.fromEntries(
     EMPLOYEES.map((employee) => [employee.employee_id, employee.suspension ?? []]),

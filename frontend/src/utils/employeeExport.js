@@ -374,6 +374,7 @@ export async function exportEmployeeListPDF(
     suspensionTemplateBytes = null,
     leaveRecords = null,
     leaveTemplateBytes = null,
+    onProgress = null,
   } = {},
 ) {
   if (!employees || employees.length === 0) {
@@ -417,6 +418,7 @@ export async function exportEmployeeListPDF(
   const fileName = employeeListFileName("full", "pdf");
   const letterhead = templateBytes ?? (await fetchExportTemplateBytes());
   const parts = [];
+  let done = 0;
 
   for (const employee of employees) {
     // The caller supplies the full stored history (the Employees page fetches
@@ -445,6 +447,8 @@ export async function exportEmployeeListPDF(
         },
       )),
     );
+
+    onProgress?.(++done, employees.length);
   }
 
   const merged = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
   DatabaseBackup,
-  RefreshCw,
+  FileDown,
   Server,
   UserPlus,
   UserCog,
@@ -674,11 +674,6 @@ export default function History() {
     };
   }, [refreshKey]);
 
-  const handleRefresh = () => {
-    setRefreshKey((key) => key + 1);
-    setLoading(true);
-  };
-
   const confirmCleanup = async (scope, passcode) => {
     setCleaningUp(true);
     try {
@@ -908,30 +903,21 @@ export default function History() {
 
           <div className="history-page-actions">
             {/* Export and Clean Up act on the loaded entries, so they stay
-                hidden until the logs have arrived. Refresh stays visible —
-                it is how the user retries a slow or failed load. */}
+                hidden until the logs have arrived. There is no Refresh
+                button: the feed is pushed live (webhooks), so a manual reload
+                would only duplicate what already arrives. */}
             {!loading && (
               <button
                 type="button"
-                className="history-btn history-btn-outline"
+                className="history-btn history-btn-export"
                 onClick={() => setExportPreview(true)}
                 disabled={filteredLogs.length === 0}
                 title="Preview and export the filtered results to PDF"
               >
-                <FileSignature size={14} />
+                <FileDown size={16} />
                 Export PDF
               </button>
             )}
-            <button
-              type="button"
-              className="history-btn history-btn-outline"
-              onClick={handleRefresh}
-              disabled={loading}
-              title="Reload entries from the database"
-            >
-              <RefreshCw size={14} className={loading ? "history-spin" : undefined} />
-              Refresh
-            </button>
             {!loading && (
               <button
                 type="button"
@@ -939,7 +925,7 @@ export default function History() {
                 onClick={() => setShowCleanupDialog(true)}
                 title="Permanently delete history entries"
               >
-                <Trash2 size={14} />
+                <Trash2 size={16} />
                 Clean Up
               </button>
             )}

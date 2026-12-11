@@ -459,13 +459,6 @@
   box-shadow: none;
 }
 
-.admin-header-left { display: flex; align-items: center; gap: 12px; }
-.admin-badge {
-  width: 40px; height: 40px; border-radius: 10px;
-  display: grid; place-items: center;
-  background: var(--primary-light, #e8f0fe);
-  color: var(--primary-color, #2563eb);
-}
 .admin-title { margin: 0; font-size: var(--font-size-page-title, 1.6rem); line-height: 1.2; font-weight: var(--font-weight-bold, 700); }
 .admin-subtitle { margin: 2px 0 0; color: var(--text-secondary, #64748b); font-size: 0.92rem; }
 
