@@ -161,6 +161,11 @@ What it does is detailed in § 4. The install is complete only when:
 curl.exe -s http://127.0.0.1:5000/api/health       # {"ok":true}
 ```
 
+Setup now runs this same verification itself at the end (and shows an error box listing every
+`[FAIL]` line when something is wrong). You can repeat it at any time from **Start Menu → DOTr HRIS
+→ Check installation**, which also tries to re-register a missing/stopped `HRIS-Backend` service.
+The full report is in `C:\ProgramData\HRIS\Logs\install-check.txt`.
+
 If health never comes up, read `C:\ProgramData\HRIS\config\setup-database.log` (warnings about the
 database step) and `Logs\backend-err.log` (the backend's own error; usually an empty or wrong
 `DB_PASSWORD` in `.env` when an existing MySQL was reused).
@@ -253,15 +258,24 @@ database. See § 5.
      `MySQL84` is honoured), log files under `C:\ProgramData\HRIS\Logs`, restart on crash (5 s),
      then waits up to 45 s for `Running` and up to 90 s for `/api/health`.
   4. If the service or health check fails, the script throws and exits non-zero. Inno's `[Run]`
-     does not roll back on a non-zero exit, so setup can still reach Finish: check
-     `Get-Service HRIS-Backend`, `Logs\install-service.log` and `Logs\backend-err.log` before
-     launching the app. The usual cause is an empty `DB_PASSWORD`.
+     does not roll back on a non-zero exit, and it **ignores the exit code entirely**, which used
+     to end in a silent "Finish" with no backend. After the `[Run]` steps, `[Code]`
+     (`CurStepChanged(ssPostInstall)`) runs `scripts\check-install.ps1 -Repair`, which verifies
+     the payload files, `.env` keys, MySQL reachability/service, the `HRIS-Backend` registration
+     (and its binary path), its `Running` state, and `/api/health`; it retries
+     `install-service.ps1` when the service is missing or stopped, writes
+     `Logs\install-check.txt`, and returns non-zero on failure. Setup then shows an error box with
+     every `[FAIL]` line (skipped for silent installs, where the report file is the record).
+- **Re-running the check:** Start Menu → DOTr HRIS → Check installation
+  (`{app}\scripts\check-install.cmd`) opens an elevated console, runs the same script with
+  `-Repair`, and leaves the window open with the result.
 - **Operator feedback:** the scripts run hidden. The wizard status line names each step
-  ("Preparing the database...", "Starting the backend service..."); `Logs\install-service.log` is
-  the service-install transcript, `Logs\backend-out.log` / `backend-err.log` are the service
-  output, `config\mysql-install.log` is the MySQL MSI log, and `config\setup-database.log` is
-  written only when the database step aborts or warns (e.g. an existing MySQL rejected the stored
-  root password). There is no install-summary file.
+  ("Preparing the database...", "Starting the backend service...", "Verifying the installation...");
+  `Logs\install-check.txt` is the verification report, `Logs\install-service.log` is the
+  service-install transcript, `Logs\backend-out.log` / `backend-err.log` are the service output,
+  `config\mysql-install.log` is the MySQL MSI log, and `config\setup-database.log` is written only
+  when the database step aborts or warns (e.g. an existing MySQL rejected the stored root
+  password).
 - **Uninstall** (`[UninstallRun]`, before file removal): runs `uninstall-service.ps1` (stop +
   `nssm remove`, wait, force-close the app), then deletes `{app}` and removes shortcuts.
   `C:\ProgramData\HRIS` and the MySQL database are kept, silently.
@@ -304,7 +318,8 @@ the database manually. The uninstaller never touches application data.
 | App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (rotated at 10 MB) |
 | Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`) |
 | Configuration | `C:\ProgramData\HRIS\config\.env` — edit, then **restart the service** |
-| Install logs | `Logs\install-service.log` (service), `config\setup-database.log` (database warnings/aborts), `config\mysql-install.log` (MSI), `Logs\backend-out.log` / `backend-err.log` (backend) |
+| Installation check | Start Menu → `DOTr HRIS (Check installation)`, or `powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\DOTr HRIS\scripts\check-install.ps1' -Repair` (admin); report: `Logs\install-check.txt` |
+| Install logs | `Logs\install-check.txt` (verification), `Logs\install-service.log` (service), `config\setup-database.log` (database warnings/aborts), `config\mysql-install.log` (MSI), `Logs\backend-out.log` / `backend-err.log` (backend) |
 | Backups | `C:\ProgramData\HRIS\Backups` (via `BACKUP_DIR`) |
 | Port | `PORT=` in `.env`; clients learn the URL from the UDP broadcast, but the firewall rule and the installer assume 5000 |
 
@@ -335,6 +350,13 @@ Run on a Windows 11 machine with MySQL 8, using a clone and a throwaway database
   succeeded, producing `DOTr-HRIS-Setup-1.1.2.exe` with the new `PrepareToInstall` logic.
 - ✅ (2026-12-10) `setup-database.ps1` refuses to wipe a non-empty MySQL data directory when no
   `MySQL*` service is registered.
+- ✅ (2026-12-11) Post-install check: all five installer scripts parse cleanly
+  (`Parser::ParseFile`); `check-install.ps1` run against this machine reports the expected
+  `[FAIL]` lines for a missing payload, reads an `.env`, detects the running `MySQL80` service,
+  flags a service registered against another directory, and passes `/api/health`
+  (`{"ok":true}`), exiting 1; `install-service.ps1` now derives `PORT` from `.env`. ISCC compile
+  of 1.1.5 with `check-install.ps1`/`.cmd`, the new icon entry and `CurStepChanged` succeeded
+  (`installer/output/DOTr-HRIS-Setup-1.1.5.exe`).
 
 Not verified: a clean Windows VM, the MySQL provisioning branch itself (MSI install → initialize →
 service → password → database), database schema loading, reboot persistence (the service is
@@ -380,6 +402,9 @@ compile, not re-run).
 | Setup hangs or shows a repeating "file in use" prompt when run over an existing install | files are copied while `HRIS-Backend` runs (NSSM restarts the locked executable) and Inno's `WM_CLOSE` hits the app's close-confirm dialog | fixed: `PrepareToInstall` stops/removes the service and force-closes the window, and `CloseApplications=no`; do not move service teardown back into `[Run]` |
 | Setup says the previous backend service could not be stopped | service stuck in `STOP_PENDING` or held by a stuck NSSM child | restart Windows, then run setup again |
 | Setup says it refuses to overwrite the existing MySQL data directory | no `MySQL*` service is registered but `C:\ProgramData\HRIS\MySQL\Data` exists | start or re-register the MySQL service; deleting that folder destroys the `hris` database |
+| Backend is missing after an install (no `HRIS-Backend` in `services.msc`, Task Manager shows nothing listening on 5000) | the hidden `install-service.ps1` step failed and Inno cannot surface `[Run]` exit codes | run Start Menu → DOTr HRIS → Check installation (admin): it re-registers the service and reports the cause, or read `Logs\install-check.txt`, `Logs\install-service.log` and `Logs\backend-err.log` |
+| Check installation reports `HRIS-Backend is registered against another installation` | a service from a previous install directory (or a moved install) survived | run the same version's setup over the install, or `nssm remove HRIS-Backend confirm` (admin) and re-run the check |
+| Check installation reports `No database server answers` / `database unreachable` | MySQL service stopped, or `DB_HOST`/`DB_PORT` in `.env` point at the wrong server | start `MySQL84` (or the existing `MySQL*` service), fix `.env`, then restart `HRIS-Backend` |
 
 ## 10. Rules for future agents
 
