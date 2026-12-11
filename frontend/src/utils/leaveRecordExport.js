@@ -10,6 +10,12 @@ import {
 } from "./leaveParticulars.js";
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
 import { savePDFBlob } from "./exportFile.js";
+import {
+  isMonetization,
+  monetizationReasonInAction,
+  monetizationReasonOf,
+  monetizationTypeOf,
+} from "./leaveMonetization.js";
 import { showError } from "./toast.js";
 import { getExportDefaults } from "./exportDefaults.js";
 
@@ -322,9 +328,6 @@ const numberValue = (value) => {
   return Number.isFinite(number) ? number : null;
 };
 
-const isMonetization = (record) =>
-  safe(record?.particulars).trim().toLowerCase() === "monetization";
-
 // Date & Action carries only what was entered for the leave itself: the dates
 // picked for each particular ("FL/ML November 9, 2025"), the remark and the
 // application reference. Nothing is invented from the reporting period, so a
@@ -333,7 +336,12 @@ const dateActionParts = (record) => {
   const entryDate = record?.dateTaken || record?.effectiveDate;
 
   if (isMonetization(record)) {
-    return entryDate ? [formatDisplayDate(entryDate)] : [];
+    const date = entryDate ? [formatDisplayDate(entryDate)] : [];
+    // A monetization large enough to need a written reason keeps that reason
+    // here, beside its date, instead of in the remarks column.
+    return monetizationReasonInAction(record)
+      ? [...date, monetizationReasonOf(record)]
+      : date;
   }
 
   const parts = [];
@@ -397,16 +405,9 @@ const dateActionExcelLines = (record) => {
 
 const dateActionExcelText = (record) => dateActionExcelLines(record).join("\n");
 
-// A monetization works on one leave type. The other type's columns are left
-// blank rather than repeating its running balance, so the row does not read as
-// if both balances moved.
-const monetizationTypeOf = (record) => {
-  const type = safe(record?.leaveType).trim().toUpperCase();
-  if (type === "VL" || type === "SL") return type;
-  if (Number(record?.slAbsWithPay) > 0 || Number(record?.slDays) > 0) return "SL";
-  return "VL";
-};
-
+// The reason and the date both belong in Date & Action for a large
+// monetization: the remarks column is left blank for those rows so the same
+// text never prints twice.
 const rowValues = (entry, dateAction = null) => {
   const record = entry?.record ?? entry;
   const monetization = isMonetization(record);
@@ -435,11 +436,15 @@ const rowValues = (entry, dateAction = null) => {
     monetizedType === "SL" ? blank() : { number: numberValue(record?.vlEarned) },
     monetizedType === "SL" ? blank() : absence(record?.vlAbsWithPay),
     monetizedType === "SL" ? blank() : { number: vlBalance },
-    monetizedType === "SL" ? blank() : { text: safe(record?.vlAbsWithoutPay).trim() },
+    monetizedType === "SL" || monetizationReasonInAction(record)
+      ? blank()
+      : { text: safe(record?.vlAbsWithoutPay).trim() },
     monetizedType === "VL" ? blank() : { number: numberValue(record?.slEarned) },
     monetizedType === "VL" ? blank() : absence(record?.slAbsWithPay),
     monetizedType === "VL" ? blank() : { number: slBalance },
-    monetizedType === "VL" ? blank() : { text: safe(record?.slAbsWithoutPay).trim() },
+    monetizedType === "VL" || monetizationReasonInAction(record)
+      ? blank()
+      : { text: safe(record?.slAbsWithoutPay).trim() },
     { text: dateAction ?? dateActionExcelText(record) },
   ];
 };

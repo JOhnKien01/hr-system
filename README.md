@@ -165,6 +165,8 @@ node migrations/migrate_audit_history.js
 
 Application address: frontend at `http://localhost:5173` (matches API origins via the Vite `/api` proxy to `:5000`). LAN portrait: see the reset-link section above.
 
+These commands start the **development** stack only. The installed app, the `HRIS-Backend` service, and the installer are separate runtimes — see [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) before touching them.
+
 ## Testing
 
 - **Frontend:** `npm test` — 124 `node:test` ESM files in `frontend/tests/` as of 2026-12-08, importing `src/` modules directly; 628 tests passed in the 2026-11-30 audit and 791 in the 2026-12-05 handoff (counts move); the last full run recorded in `docs/PROJECT_KNOWLEDGE.md` is authoritative.
@@ -184,6 +186,7 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 | Document | Content |
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | Operating rules for AI coding agents (entry point) |
+| [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) | Dev/test/desktop/installed runtimes, verified commands, env and database targets |
 | [docs/AI_GUIDEBOOK.md](docs/AI_GUIDEBOOK.md) | Central operating manual for AI agents |
 | [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md) | Naming, file organization, reusable patterns |
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records |

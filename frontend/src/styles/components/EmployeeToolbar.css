@@ -10,6 +10,49 @@
   margin-bottom: 0;
 }
 
+/* ==========================================
+   UNIFIED QUICK-FILTER ROW — STABLE GRID
+   The search field owns one capped track, the four dropdowns share four
+   equal tracks and Filters keeps its own. A long selected value (a long
+   operating unit or office name) therefore truncates inside its cell
+   instead of widening the row and pushing every other control sideways.
+========================================== */
+
+.employees-toolbar-wrapper .employees-toolbar-unified {
+  display: grid;
+  grid-template-columns: minmax(200px, 420px) repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.employees-toolbar-unified .search-bar {
+  min-width: 0;
+}
+
+.employees-toolbar-unified .filter-dropdown {
+  width: 100%;
+  min-width: 0;
+}
+
+.employees-toolbar-unified .filter-dropdown-trigger {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Only the label truncates; the chevron keeps its size and the trigger its
+   height, so every cell keeps the same shape whatever the value is. */
+.employees-toolbar-unified .filter-dropdown-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.employees-toolbar-unified .employees-toolbar-actions {
+  justify-self: end;
+}
+
 .employees-search-wrap {
   position: relative;
   flex: 1;
@@ -111,18 +154,24 @@
 ========================================== */
 
 @media (max-width: 1100px) {
-  .employees-toolbar {
-    flex-wrap: wrap;
+  /* Search keeps the full width, the filters go two per row and Filters keeps
+     the last row to itself — the same arrangement as before, expressed as
+     grid rows so nothing reflows when a label changes. */
+  .employees-toolbar-unified {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .employees-toolbar-unified .search-bar {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .employees-toolbar-unified .employees-toolbar-actions {
+    grid-column: 1 / -1;
   }
 
   .employees-search-wrap {
-    flex: 1 1 100%;
     min-width: 0;
-  }
-
-  .employees-toolbar .filter-dropdown {
-    flex: 1 1 calc(50% - 6px);
-    min-width: 140px;
   }
 
   .employees-clear-all {
@@ -136,12 +185,16 @@
 ========================================== */
 
 @media (max-width: 768px) {
-  .employees-toolbar {
+  .employees-toolbar-unified {
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
 
-  .employees-toolbar .filter-dropdown {
-    flex: 1 1 100%;
+  .employees-toolbar-unified .search-bar {
+    grid-column: auto;
+  }
+
+  .employees-toolbar-unified .filter-dropdown {
     min-width: 0;
   }
 }

@@ -16,6 +16,7 @@ import {
   ledgerStartBalances,
   projectLedger,
 } from "../../utils/leaveLedgerCalc";
+import { monetizationReasonInAction, monetizationReasonOf } from "../../utils/leaveMonetization";
 import {
   formatIsoLabel,
   formatIsoLabels,
@@ -1808,7 +1809,9 @@ export default function LeaveLedgerTable({
                     record,
                     "absenceWithoutPay",
                     "VL",
-                    monetized === "SL" ? "" : record.vlAbsWithoutPay ?? ""
+                    monetized === "SL" || monetizationReasonInAction(record)
+                      ? ""
+                      : record.vlAbsWithoutPay ?? ""
                   )}
 
                   {numberCell(
@@ -1830,7 +1833,9 @@ export default function LeaveLedgerTable({
                     record,
                     "absenceWithoutPay",
                     "SL",
-                    monetized === "VL" ? "" : record.slAbsWithoutPay ?? ""
+                    monetized === "VL" || monetizationReasonInAction(record)
+                      ? ""
+                      : record.slAbsWithoutPay ?? ""
                   )}
 
                   <td className="leave-date leave-date-action">
@@ -1852,6 +1857,14 @@ export default function LeaveLedgerTable({
                         {!record.periodStart && record.effectiveDate ? (
                           <span className="leave-date-action__date">
                             {formatDisplayDate(record.effectiveDate)}
+                          </span>
+                        ) : null}
+                        {/* A large monetization's written reason explains the
+                            action, so it reads beside its date here instead of
+                            under ABS UND W/O PAY. */}
+                        {monetizationReasonInAction(record) ? (
+                          <span className="leave-date-action__ref">
+                            {monetizationReasonOf(record)}
                           </span>
                         ) : null}
                         <span className="leave-date-action__ref">

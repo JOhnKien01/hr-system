@@ -128,7 +128,7 @@ Frontend (`frontend/`, ESM, Vite):
 
 ## 11. Testing requirements — see [WORKFLOW.md](WORKFLOW.md)
 
-🟠 Tests: frontend `npm test` (node:test, 107 files / 628 tests passing on 2026-11-30); backend standalone scripts `ENV_FILE=.env.test node tests/<file>.test.js` (no npm script — the package.json stub prints an error). DB-backed tests use the disposable `hris_test` schema via `backend/.env.test`; plain `node ...` deliberately targets `.env.local`/live data. Refresh `hris_test` after any `hris` schema/reference-data change before running DB-backed tests (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)); never copy employee-owned rows into it. New backend business logic gets a small test in `backend/tests/` following the existing style; critical frontend helpers get a `tests/*.test.mjs` importing the module directly.
+🟠 Tests: frontend `npm test` (node:test, static). Backend `npm run test:db` runs the suite against the disposable `hris_test` schema; `ENV_FILE=.env.test node tests/<file>.test.js` runs one file there. Plain `node ...` and plain backend `npm test` load `.env.local`/live data — do not use them to exercise DB-backed tests. Runtime/DB targeting rules are in [ENVIRONMENT_GUIDE.md](ENVIRONMENT_GUIDE.md). Refresh `hris_test` after any `hris` schema/reference-data change before running DB-backed tests (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)); never copy employee-owned rows into it. New backend business logic gets a small test in `backend/tests/` following the existing style; critical frontend helpers get a `tests/*.test.mjs` importing the module directly.
 
 ## 12. Git and version-control practices — see [AGENTS.md](../AGENTS.md) §Git safety
 
@@ -139,7 +139,7 @@ Frontend (`frontend/`, ESM, Vite):
 
 ## 13. Documentation maintenance
 
-🟠 Update the matching `docs/` file in the same change as schema/API/workflow/config changes (mapping: schema → `DATABASE_GUIDE.md`, routes → `BACKEND_GUIDE.md`, components/routing → `FRONTEND_GUIDE.md`, structure → `ARCHITECTURE.md`, deps/env/commands → `README.md`, auth/permission behavior → `SECURITY_RULES.md`, procedures → `WORKFLOW.md`). Keep AGENTS.md the entry point; add detail to the specific guide, not duplicated into multiple files. Cross-link with relative paths. Mark unverified behavior explicitly.
+🟠 Update the matching `docs/` file in the same change as schema/API/workflow/config changes (mapping: schema → `DATABASE_GUIDE.md`, routes → `BACKEND_GUIDE.md`, components/routing → `FRONTEND_GUIDE.md`, structure → `ARCHITECTURE.md`, deps/env/commands → `README.md`, auth/permission behavior → `SECURITY_RULES.md`, procedures → `WORKFLOW.md`). Runtime/command/env-target changes also update [ENVIRONMENT_GUIDE.md](ENVIRONMENT_GUIDE.md). Keep AGENTS.md the entry point; add detail to the specific guide, not duplicated into multiple files. Cross-link with relative paths. Mark unverified behavior explicitly.
 
 🟠 Two living knowledge files must be kept current (full procedure in [AGENTS.md](../AGENTS.md) §Documentation maintenance):
 

@@ -873,10 +873,21 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     }
 
     if (await hasActiveSession(user.id)) {
-      return res.status(409).json({
-        error: 'This account is already signed in on another device. Sign out there first, then sign in here.',
-        code: 'ALREADY_LOGGED_IN',
-      });
+      // The single-session rule can outlive the device that held the session
+      // (crash, force shutdown, closed laptop): the logout route never ran, so
+      // the tracked id keeps blocking until the session row expires. An
+      // explicit `takeOver` (only reachable after the password above matched)
+      // revokes that session and signs this device in instead.
+      if (req.body?.takeOver !== true) {
+        return res.status(409).json({
+          error: 'This account is already signed in on another device. Sign out there first, or sign out that device and continue here.',
+          code: 'ALREADY_LOGGED_IN',
+        });
+      }
+
+      await destroyUserSessions(user.id);
+      await clearUserCurrentSession(user.id);
+      log.warn('login_takeover', { id: user.id });
     }
 
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
@@ -1083,6 +1094,10 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
   const redirectUri = String(req.query.redirect_uri || '').trim();
   const mode = String(req.query.mode || 'login').trim().toLowerCase();
   const returnTo = String(req.query.return_to || '').trim();
+  // Only the sign-in page's ALREADY_LOGGED_IN recovery sets this. It rides in
+  // the OAuth state record, so the callback can never be told to take over by
+  // the URL alone.
+  const takeOver = String(req.query.take_over || '') === '1';
 
   if (!configured) {
     return res.status(503).json({ error: 'Google sign-in is not configured.' });
@@ -1104,6 +1119,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
     redirectUri,
     userId: mode === 'link' ? req.user.id : null,
     returnTo: returnTo.startsWith('/') ? returnTo : '',
+    takeOver: mode === 'login' && takeOver,
   });
   if (!req.session.googleOAuth || typeof req.session.googleOAuth !== 'object') {
     req.session.googleOAuth = {};
@@ -1273,7 +1289,13 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
     if (!user || user.status !== 'active') return redirectFail('account_disabled');
 
     if (await hasActiveSession(user.id)) {
-      return redirectFail('already_logged_in');
+      // Same stale-session recovery as the password form: Google has just
+      // verified the account holder (email + verified address), and the flag
+      // only exists in a state record this server created.
+      if (!saved?.takeOver) return redirectFail('already_logged_in');
+      await destroyUserSessions(user.id);
+      await clearUserCurrentSession(user.id);
+      log.warn('google_login_takeover', { id: user.id });
     }
 
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);

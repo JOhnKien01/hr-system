@@ -2,6 +2,160 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-11 - History page: standard export pill, manual Refresh removed
+
+- **Module:** frontend — `pages/History.jsx`, `styles/pages/History.css`.
+- **Summary:** The header's **Export PDF** button now uses the same export pill as the Dashboard and the list pages (primary border/text, 20px radius, `FileDown` icon) instead of the page-specific 44px rounded-rectangle button, and Clean Up keeps its red palette in the same pill shape. The **Refresh** button is removed (with its handler, `RefreshCw` import and the now-unused `.history-btn-outline` / `.history-spin` rules); the feed is pushed live, and the page still reloads after a Clean Up through the existing `refreshKey`.
+- **Checks:** `npm run build` passes; ESLint clean on the page. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - History export: preview and PDF no longer fail on unencodable characters
+
+- **Module:** frontend — `utils/exportTemplatePDF.js`.
+- **Summary:** The History export preview showed "Could not load the export preview." on real data because the letterhead PDF is drawn with the base-14 Helvetica fonts, which only support WinAnsi: a promotion description containing `→` ("Step Increment (Step 1 → Step 2)") made pdf-lib throw `WinAnsi cannot encode "→"`. `buildExportPDF` now converts every block's strings once, before measuring or drawing (`toWinAnsi`): common typographic characters map to ASCII equivalents (`→` → `->`, curly quotes, en/em dashes, ellipsis, bullets, ≥/≤) and anything else outside Latin-1 becomes `?`. The fix covers every export built on this template (History, Archive, Trash Bin, list exports), not just History.
+- **Checks:** built the History PDF headlessly with the real columns/template and an arrow-bearing description — previously threw the WinAnsi error, now returns a Blob (two sample rows verified, including curly quotes and `✓`); `tests/historyLogColumns.test.mjs` 2/2; `npm run build` passes; ESLint clean.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Login: admins land on the Dashboard, not Administrator
+
+- **Module:** frontend — `pages/LoginPage.jsx`.
+- **Summary:** After a successful sign-in the page sent admins to `/admin` and everyone else to `/dashboard`. Because the application-lock passcode screen is rendered over the route the login navigated to, a fresh admin session unlocked straight into the Administrator (user management) page. Sign-in now always navigates to `/dashboard`; an admin still reaches Administrator from the sidebar and its `/admin` route is unchanged.
+- **Checks:** `npm run build` passes. The login test files run 15/16 — the one failure (`loginPasswordFeedback.test.mjs`: onChange ordering regex) is pre-existing and unrelated to this line. Not verified in a browser (needs a real admin login + passcode).
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Administrator page: shield icon removed from the page header
+
+- **Module:** frontend — `pages/AdminUsersPage.jsx`, `styles/pages/AdminUsers.css`.
+- **Summary:** The Administrator page header led with a 40×40 blue shield badge before the title. It is removed: the header now starts with the **Administrator** title and its "User account management" subtitle, matching the other page headers. The unused `.admin-badge` rule and the now-empty `.admin-header-left` wrapper were deleted; the `Shield` import stays because the Admin stat card still uses it.
+- **Checks:** `npm run build` passes; ESLint clean on the page. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Filter dropdown: no useless horizontal scrollbar
+
+- **Module:** frontend — `styles/components/Sorting.css` (`FilterDropdown`, shared by the Dashboard's Recent Promotions year picker and the list toolbars).
+- **Summary:** The dropdown menu is shrink-to-fit, so it already widens to its longest option; once the list grew past `max-height: 226px`, the vertical scrollbar's width came out of that same box and pushed the nowrap options sideways, adding a horizontal scrollbar (and its left/right arrow buttons) under a list that has nothing to scroll across. `.filter-dropdown-list` now sets `overflow-x: hidden`, so only the vertical scrollbar the menu actually needs remains. Option labels are not cut: the menu's width still fits them, the extra width was only the scrollbar.
+- **Checks:** `npm run build` passes. CSS-only; not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - COS/JO toolbar: same fixed horizontal grid as Plantilla Employees
+
+- **Module:** frontend — `styles/components/ContractServiceToolbar.css` (`ContractofServiceToolbar.jsx` untouched).
+- **Summary:** The Contract of Service / Job Order page kept its own flex row (search + Sex, Civil Status, Employment Status, Expiration + Filters), so it still reflowed the same way: a long selected value widened its filter and moved the rest. It now uses the same grid as the Plantilla Employees toolbar — search in one track capped at 420px, the four filters in four equal `minmax(0, 1fr)` tracks, Filters in an `auto` track — with each trigger filling its cell and its label ellipsized. Below 1100px it becomes two columns (search and Filters span the row), below 768px one column. `FilterDropdown` and `SearchBar` are unchanged.
+- **Checks:** `npm run build` passes. CSS-only; the rendered row was not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Plantilla Employees toolbar: fixed horizontal grid
+
+- **Module:** frontend — `styles/components/EmployeeToolbar.css` (`EmployeeToolbar.jsx` untouched).
+- **Summary:** The quick-filter row was a wrapping flex row: a long selected value (e.g. a long Operating Unit or office name) widened its dropdown, which shrank the search field and eventually wrapped the row, so the controls moved depending on each other's text. The row is now a grid — search gets one track capped at 420px, the four dropdowns four equal `minmax(0, 1fr)` tracks, Filters an `auto` track — and each trigger fills its cell with the label ellipsized (`overflow: hidden` + `text-overflow: ellipsis`), so long values truncate instead of resizing anything. Below 1100px the same grid becomes two columns (search and Filters span the full row), below 768px one column. `FilterDropdown` and the shared `SearchBar` are unchanged, so other toolbars keep their current layout.
+- **Checks:** `npm run build` passes. CSS-only; the rendered row was not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Leave ledger table: large monetization reason shown in Date & Action
+
+- **Module:** frontend — `utils/leaveMonetization.js` (new shared rule), `components/leave/LeaveLedgerTable.jsx`, `utils/leaveRecordExport.js`.
+- **Summary:** The export moved a large monetization's written reason into **Date & Action**, but the on-screen Leave Ledger still showed it under **ABS UND W/O PAY**, so the same row read differently in the app and in the file. The rule now lives in one place, `utils/leaveMonetization.js` (`isMonetization`, `monetizationTypeOf`, `monetizationDaysOf`, `monetizationReasonOf`, `monetizationReasonInAction`, `MONETIZATION_REASON_MIN_DAYS`), which both the table and the export import. On screen, a monetization above 10 days now prints the date then the reason in Date & Action and leaves its ABS UND W/O PAY cell blank; 10 days or fewer are unchanged, and the edit row still shows the reason input so it remains editable.
+- **Checks:** `node --test tests/leaveRecordExport.test.mjs` — 17/18, the same single pre-existing `K27` signatory failure; ESLint clean on `leaveMonetization.js` and `leaveRecordExport.js` (the table keeps its pre-existing findings). Verified against the real ledger rows for leave accounts 597/598: the built XLSX now reads `December 10, 2026;\ntesting` in column P with the ABS UND W/O PAY cell empty. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Leave Record export: large monetization reason moves into Date & Action
+
+- **Module:** frontend — `utils/leaveRecordExport.js`; tests — `tests/leaveRecordExport.test.mjs`.
+- **Summary:** A monetization above 10 days requires a written reason (the same rule the server enforces when the entry is posted), but the export printed that reason in the VL/SL **ABS UND W/O PAY** column while **Date & Action** held only the date. For those rows the reason is now appended to Date & Action (date, then reason, separated by `;` like a leave remark) and the ABS UND W/O PAY cell stays blank, so the text prints once and in the action column. Monetizations of 10 days or fewer are unchanged (date only in Date & Action, blank remarks), and the new helpers also accept the flat `absenceWithPay`/`absenceWithoutPay` field names used by non-ledger callers. Applies to both the PDF and XLSX exports, since both read `dateActionParts`/`rowValues`.
+- **Checks:** `node --test tests/leaveRecordExport.test.mjs` — 17/18, including the two new cases (11 days → `February 11, 2025;\ntesting` in column P with K blank; 10 days → date only). The one failure (`K27` signatory expects `VERLYN MAY K. DISPO`, template/default now `AIRA TERRESSA V. BATAC`) reproduces on HEAD and is unrelated to this change.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Plantilla Employees: Civil Status removed from the quick-filter row
+
+- **Module:** frontend — `components/employees/EmployeeToolbar.jsx`.
+- **Summary:** The quick-filter row above the Plantilla Employees table offered Civil Status as an inline `FilterDropdown` while the same filter also existed in the **Filters** popover, so the option appeared twice and crowded the row. The inline dropdown is removed; the advanced panel's Personal → Civil Status group, its state, URL sync, active-filter chip and reset behavior are untouched, so filtering by civil status still works exactly as before — it is simply selected from the Filters panel now.
+- **Checks:** ESLint on the file shows only the 3 pre-existing findings (`setDraftField` unused, `matches` unused, React Compiler memoization notice); no new findings. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Export preview dialog: narrower shell, sidebar unchanged
+
+- **Module:** frontend — `styles/components/ExportPreviewModal.css`.
+- **Summary:** The PDF preview dominated the dialog at 1240px wide. `.coe-modal.export-preview-modal` is now `min(100%, 1080px)` — the shared certificate-modal width — while `.coe-form-pane.export-format-pane` keeps its 340px sidebar, so the preview pane alone loses ~160px. The 900px stacking breakpoint is unchanged.
+- **Checks:** CSS-only; not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Export dialog: wider shell and sidebar
+
+- **Module:** frontend — `components/ui/ExportPreviewModal.jsx`, `styles/components/ExportPreviewModal.css`.
+- **Summary:** The dialog reuses the certificate modal's shell (`CertificateModal.css`: `.coe-overlay`, `.coe-modal`, `.coe-header`, `.coe-body`, `.coe-form-pane`, `.coe-btn`), so it inherited its 1080px width and the export sidebar was only 280px — the employee picker truncated names and item numbers almost immediately. The modal's root now carries `export-preview-modal`, and `ExportPreviewModal.css` scopes the expansion to it: width `min(100%, 1080px)` (later narrowed from 1240px — see the entry above) and `.coe-form-pane.export-format-pane` 340px, with a `max-width: 900px` fallback to full width that matches the shared breakpoint. The certificate modal and other `.coe-modal` users are unchanged.
+- **Checks:** `npm run build` passes; `tests/exportPreview.test.mjs` passes; ESLint clean on the modal. Not viewed in a browser — the proportions were checked against the shared shell's rules.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Export preview: Clear button beside Select All
+
+- **Module:** frontend — `components/ui/ExportPreviewModal.jsx`, `styles/components/ExportPreviewModal.css`.
+- **Summary:** The employee picker (Full Employee Data, Service Records, Leave Records) only offered **Select All**, which toggles the filtered results — there was no way to empty the selection in one click. A **Clear** button now sits at the right end of that row and drops the entire selection (`onSelectedIdsChange([])`), including employees hidden by the picker's search; it is disabled when nothing is selected. With zero picked, the preview pane shows `Select at least one employee to preview this export.` instead of calling a builder with an empty list (which surfaced as "Could not load the export preview."), the existing `Select at least one employee to continue.` note stays under the picker, and the Download button remains disabled.
+- **Checks:** `npm run build` passes; `tests/exportPreview.test.mjs`, `tests/employeeSelection.test.mjs`, `tests/employeeExportRoster.test.mjs` — 20/20; ESLint on the modal is clean. Not viewed in a browser (signed-in dialog).
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Export preview: the employee picker's rows are compact again
+
+- **Module:** frontend — `styles/components/ExportPreviewModal.css`.
+- **Summary:** In the export dialog's "Employees to Export" list, the plantilla item number (`OSEC-DOTrB-ADOF4-132-2017`) had no truncation, so it wrapped onto a second and sometimes third line in the narrow sidebar and every row grew to roughly twice the intended height. The row is now a fixed two-line block: the id gets `white-space: nowrap` + `text-overflow: ellipsis` like the name, the text column takes the remaining width (`flex: 1`), row padding is 6px and both lines use `line-height` 1.35 — a one-line name over a one-line item, ~44px per row instead of ~60–70px. No markup or selection logic changed.
+- **Checks:** `npm run build` passes; `tests/exportPreview.test.mjs` + `tests/searchBar.test.mjs` — 15/15. Not viewed in a browser (the signed-in dialog); the fix was derived from the reported screenshot and the row's CSS.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Full Employee Data preview: capped at 25 profiles with progress and Preview all
+
+- **Module:** frontend — `pages/Employees.jsx`, `utils/employeeExport.js`, `components/ui/ExportPreviewModal.jsx`; tests — `tests/employeeListExport.test.mjs`; docs — `FRONTEND_GUIDE.md`.
+- **Summary:** Only the Service/Leave Record previews were capped; **Full Employee Data** still built every selected employee's four documents (Personal Information, Service Record, Leave Record, Suspension) before showing anything, so a 136-employee dialog froze and produced a huge PDF. It now uses the same pattern: `buildExportPreviewPdf` slices the selection to `PREVIEW_FORM_LIMIT` (25), fetches histories only for those employees, and returns `{ blob, note, shown, total }` with `Preview shows the first 25 of 136 employee profiles. Downloading will include all 136.`; the caption's **Preview all 136** rebuilds the whole set on demand. `exportEmployeeListPDF` gained an `onProgress(done, total)` callback (one call per finished employee) so the caption shows `Generating preview… 7 of 25 employee profiles` instead of a still screen; the loading phase reports through the Service Record history fetch. The modal's caption noun is now a `previewNoun` prop (`employee profiles` for this category, `employee forms` by default). Downloads are unchanged and always cover the whole selection. Employee Data Only remains one compact list document and is not capped.
+- **Checks:** `node --test tests/employeeListExport.test.mjs tests/recordSetExport.test.mjs tests/exportPreview.test.mjs` — 39/39, including a new test asserting one in-order progress callback per employee with the selected total; `npm run build` passes; ESLint on the changed files shows only the 3 pre-existing `Employees.jsx` findings. Not viewed in a browser: the capped preview caption and Preview all toggle for this category.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Employees export covers the filtered population; realtime refresh keeps the loaded pages
+
+- **Module:** frontend — `pages/Employees.jsx`, `api/employeeApi.js`, `components/ui/ExportMenu.jsx`, `styles/components/ExportMenu.css`; tests — `tests/employeeExportRoster.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The table is paginated (100 on first load, 10 per **Load more**), but every export path was scoped to `sortedEmployees` — the rows loaded so far. Opening an export with "All in view" therefore capped the picker's **Select all** and the download at the loaded page (e.g. 100 of 136 employees), and a realtime/WebSocket refresh replaced the list with the server's first page, silently collapsing the rows the user had paged through. `openExportPreview` is now async: for "All in view" it resolves the whole matching roster with `getAllOfficialEmployeesForExport({ q, filters, sort, dir })` — the same 200-rows-per-request, follow-`total` helper the Dashboard's Plantilla list uses, now accepting the current view's query — and stores it as `exportRoster`; the picker, the Service/Leave previews and every download read that roster. "Selected" still exports exactly the ticked rows. The Export trigger reports **Preparing…** while the roster loads, and a failed roster fetch falls back to the loaded rows with an error toast. The menu's scope labels now show the population count (`dbTotalCount`) instead of the loaded-row count. Separately, the refresh bus (`fetchEmployees(..., { keepCount: true })`) re-reads the same number of rows the table currently holds, in ≤200-row pages, instead of resetting to 100 — a websocket event no longer undoes **Load more** or shrinks an in-progress export selection. Search/filter/sort changes still re-query the first page, as before.
+- **Checks:** `node --test tests/employeeExportRoster.test.mjs` — 2/2 (135 rows over 100-row server pages; the current `q`/`operatingUnit`/`sort`/`dir` are forwarded); `tests/exportCategories.test.mjs`, `tests/employeeSelection.test.mjs`, `tests/exportPreview.test.mjs`, `tests/recordSetExport.test.mjs` — 34/34; `npm run build` passes (pre-existing chunk-size warning); ESLint on the changed files shows only the 3 pre-existing `Employees.jsx` findings. Not driven in a browser: the busy trigger and the full-roster picker were verified by source review, not visually.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Export modal: normal-sized search field, capped and progress-reporting record previews
+
+- **Module:** frontend — `components/ui/ExportPreviewModal.jsx`, `styles/components/ExportPreviewModal.css`, `utils/recordSetExport.js`, `pages/Employees.jsx`; tests — `tests/recordSetExport.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Three problems in the Export dialog. (0) **The multi-employee Service Record PDF could never be generated.** `utils/recordSetExport.js` imported `SERVICE_RECORD_TEMPLATE_NAME` from `exportServiceRecordXLSX.js` (which exports the **workbook** name) and passed that buffer to `buildServiceRecordPDF` → `PDFDocument.load` failed with `No PDF header found` on a 1.9 MB .xlsx, so the preview showed only the generic error and "Download PDF" failed the same way. The PDF builder now imports the template name from `serviceRecordForm.js` (`SERVICE RECORD-template.pdf`) and the XLSX builder keeps the workbook name; a regression test stubs `fetch` and asserts only the PDF template is requested. (1) The employee search field stood about 420 px tall: `SearchBar` is styled for row toolbars with `flex: 0 1 420px`, and in the modal's `flex-direction: column` sidebar that basis applies to the height. A scoped `.export-employee-panel .search-bar` rule gives it a normal 36 px control height and full width. (2) A 100-employee Service/Leave Record preview built every employee's form, merged them into one blob and dropped it into an `<iframe>` with no feedback — tens of megabytes, a long frozen wait and a PDF viewer that often refuses the document. The preview now builds at most `PREVIEW_FORM_LIMIT` (25) forms (`buildServiceRecordSetPreview`, `buildLeaveRecordSetPreview`, and the XLSX counterparts), and only fetches histories for those forms — a 100-employee dialog no longer makes 100 requests before its first page. It returns `{ blob | bytes, note, shown, total }` and reports `onProgress(done, total, stage)`: the caption reads `Loading employee records… 8 of 25` while histories arrive, then `Generating preview… 12 of 25 employee forms`. The note reads `Preview shows the first 25 of 100 employee forms. Downloading will include all 100.` (future tense — nothing has been downloaded yet) and the caption offers **Preview all N**, which rebuilds the whole set on demand and resets when the document changes. The downloads are unchanged and still contain every employee, one form (or sheet) each. `buildPdf` may now return a Blob or `{ blob, note, shown, total }` and receives `(onProgress, { previewAll })`.
+- **Checks:** `node --test tests/recordSetExport.test.mjs` — 10/10 (per-employee PDF/sheet tests, the PDF-not-XLSX template regression test, progress callback, cap + future-tense note + shown/total, whole-set preview has no note); `tests/serviceRecordExportSidebar.test.mjs`, `tests/exportBirthdayMonth.test.mjs`, `tests/searchBar.test.mjs`, `tests/exportPreview.test.mjs` — 23/23; `npm run build` passes (pre-existing chunk-size warning); ESLint on the three changed JS files has only the 3 pre-existing findings in `Employees.jsx`. A Node harness built the real templates: 25 forms ≈ 2 s / 7 MB / 25 pages, 100 forms ≈ 7.4 s / 28 MB / 100 pages, 25 heavy forms (40 records each) ≈ 5.6 s / 13.5 MB / 50 pages. The preview was then run **inside Chrome** from a temporary page against 25 real employees and their real service records (read-only queries against the dev DB): it reproduced `No PDF header found` before the fix and built a 10 MB blob after it. The temporary page and data file were deleted. The new caption/toggle were not viewed in the signed-in app.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Docs: environment separation and execution safety for AI agents
+
+- **Module:** docs — `AGENTS.md`, `docs/ENVIRONMENT_GUIDE.md` (new), `docs/WORKFLOW.md`, `docs/AI_GUIDEBOOK.md`, `docs/check-docs.mjs`, `README.md`.
+- **Summary:** Agent instructions did not distinguish the dev stack, the Electron shell, the packaged build, the installed `HRIS-Backend` NSSM service, or their databases, so a verification step could silently start a backend against live data or touch an installed machine. Added `docs/ENVIRONMENT_GUIDE.md` as the single detailed reference (environment table, only the package scripts that actually exist, `ENV_FILE` resolution, database targets, Electron dev/packaged/client modes, NSSM and installer restrictions, pre-command checklist, symptom table). `AGENTS.md` now opens with a short CRITICAL environment section that defaults every task to the dev/test environments and forbids automatic service, installed-file, and production-DB operations, linking to the guide instead of duplicating it. Corrected the stale test guidance: backend `npm run test:db` / `ENV_FILE=.env.test node tests/<file>.test.js`, since plain backend `npm test` and plain `node ...` load `.env.local` (live local `hris`). The docs checker now requires the new guide.
+- **Checks:** `node docs/check-docs.mjs` — 17 required files and links in 37 Markdown files, `Documentation consistency: OK`. Runtime behaviour was audited from `package.json` (root/backend/frontend), `server.js`, `config/db.js`, `utils/autoMigrate.js`, `desktop/main.js`, `vite.config.js`, and `installer/`; no server, service, installer, or database was started or modified.
+- **DB/breaking changes:** none. Documentation and the docs checker only.
+
+## 2026-12-11 - Login: the Google callback offers the same session takeover
+
+- **Module:** backend — `middleware/auth.js`; frontend — `pages/LoginPage.jsx`, `api/authApi.js`; tests — `backend/tests/googleLoginTakeover.test.js` (new), `frontend/tests/loginTakeover.test.mjs`; docs — `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** `?google=already_logged_in` was still a dead end after the password form gained its recovery. `/api/auth/google` now accepts `take_over=1`, records it in the server-created OAuth state (login mode only, never readable from the callback URL), and the callback revokes the tracked session only when that flag is present — after Google's verified-email and account-status checks. The login page keeps the callback `code` with the banner and offers "Sign out other device & sign in with Google", which restarts the same authorization request with the flag; the regular Google button was extracted into one `handleGoogleSignIn({ takeOver })` handler. Both takeover prompts (this one and the password form's) render as an **inline word link** inside the notice message via `AccountStatusNotice`'s new `inlineAction` prop, so the compact banner does not grow a wrapped button column. The regular `actions` array is unchanged for the verification/resend buttons.
+- **Checks:** `node --check middleware/auth.js`; new source suite `backend/tests/googleLoginTakeover.test.js` 6/6 (flag read, state-only, default refusal, revoke-before-sign-in, logging, email verification before the branch); `frontend/tests/loginTakeover.test.mjs` 4/4; `npm run build` passes; ESLint shows only the pre-existing `LoginPage.jsx` findings. Not run: a live Google round trip (needs real OAuth credentials), so the take-over branch was verified by source assertions only.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Login: recover from ALREADY_LOGGED_IN after a crash or shutdown
+
+- **Module:** backend — `middleware/auth.js`; frontend — `pages/LoginPage.jsx`, `api/authApi.js`; tests — `backend/tests/loginTakeover.test.js` (new, DB-backed), `frontend/tests/loginTakeover.test.mjs` (new); docs — `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Sessions live in MySQL so a backend restart signs nobody out, but nothing cleared `users.current_session_id` when the machine died — after a crash/force shutdown the tracked session still blocked every login with `ALREADY_LOGGED_IN` until its row expired (24 h to 7 days). `POST /api/auth/login` now accepts `takeOver: true`; once the password has been verified it destroys that account's sessions, clears `current_session_id` and signs this device in (`log.warn('login_takeover')`). The flag is ignored for a normal sign-in, and a wrong password still answers 401 without touching the other session. The login page turns the 409 into a "Sign out other device & sign in" action on the existing status notice; there is no change to the Google callback, which still answers `?google=already_logged_in`.
+- **Checks:** `node tests/loginTakeover.test.js` against `hris_test` — 8/8: first login 200, second refused 409, wrong-password takeover 401 with the first session still valid, correct takeover 200, old cookie 401, logout 200; `node --check middleware/auth.js`; frontend static suite 3/3; `npm run build` passes. Not driven in a browser (the notice action itself).
+- **DB/breaking changes:** none. Behavior change: an account owner can now end their own stale session by re-entering the password.
+
+## 2026-12-11 - Login page: remove the undefined Google session-conflict setter
+
+- **Module:** frontend — `pages/LoginPage.jsx`; docs — `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The Google-callback effect still called `setGoogleSessionConflict(code === "already_logged_in")`, but that state was removed when the single-session flow moved to the login `409 ALREADY_LOGGED_IN` response. The call threw `ReferenceError: setGoogleSessionConflict is not defined` on every return to `/login?google=<code>` (any code, e.g. after signing in on another device), which React rendered as the error boundary — the login page appeared broken. The dead line is deleted; the "Already signed in elsewhere" banner from `messages.already_logged_in` is the remaining, working notice.
+- **Checks:** ESLint on `LoginPage.jsx` no longer reports `no-undef` (only the pre-existing `react-hooks/set-state-in-effect` errors and one `exhaustive-deps` warning remain); `npm run build` passes. Not driven in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-11 - Plantilla Employees: Service/Leave Record exports cover a multi-employee selection
+
+- **Module:** frontend — `utils/recordSetExport.js` (new), `utils/exportCategories.js`, `pages/Employees.jsx`, `components/ui/ExportPreviewModal.jsx`; tests — `tests/recordSetExport.test.mjs` (new), `tests/exportCategories.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The Export menu's Service Records and Leave Records categories were disabled whenever the scope held more than one employee (`singleRecordEmployee`), so selecting two or more personnel left those formats unusable — the reported "can't export 2 or more records". Both categories are now available for any non-empty scope and write one form per employee: PDFs are the single-document forms joined with `mergePDFBlobs` (page layout untouched), workbooks hold one sheet per employee merged with `mergeWorkbooks`. The preview's employee picker now also covers these two categories, so the exported set is visible and adjustable; the editable details panel (name, birth date, signatory) stays for a one-employee scope only, because those fields belong to that person. The modal's PDF-on-screen behavior became an explicit `alwaysShowPdf` prop so the record exports still preview their XLSX sheets.
+- **Checks:** new `tests/recordSetExport.test.mjs` 6/6 (two-employee PDF page counts, one sheet per employee with unique ≤31-char names, single-employee plain name, empty scope returns null); `exportCategories` + `exportPreview` 23/23; `npm run build` passes (pre-existing chunk-size warning). Not verified in a browser: the multi-employee picker and a real download from the running app.
+- **DB/breaking changes:** none.
+
 ## 2026-12-11 - Installer: post-install verification and backend-service repair
 
 - **Module:** installer - `installer/scripts/check-install.ps1` (new), `installer/scripts/check-install.cmd` (new), `installer/hris.iss`, `installer/scripts/install-service.ps1`; docs - `DEPLOYMENT_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.

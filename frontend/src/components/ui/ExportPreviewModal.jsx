@@ -95,6 +95,10 @@ export function CsvPreview({ data }) {
       <div className="export-preview-scroll">
         <p className="export-preview-label">CSV preview</p>
 
+        {data.note && (
+          <p className="export-preview-caption-inline">{data.note}</p>
+        )}
+
         {data.letterhead?.length > 0 && (
           <div className="export-csv-letterhead">
             {data.letterhead.map((row, rowIndex) => {
@@ -171,6 +175,10 @@ export function XlsxPreview({ data }) {
     <div className="coe-preview-pane export-preview-pane--fill">
       <div className="export-preview-scroll">
         <p className="export-preview-label">XLSX preview</p>
+
+        {data.note && (
+          <p className="export-preview-caption-inline">{data.note}</p>
+        )}
 
         <table className="export-sheet">
           <thead>
@@ -315,6 +323,13 @@ export default function ExportPreviewModal({
   // panel keeps showing the PDF — the preview of what will be written —
   // whatever format is picked for the download.
   employeeSelection = null,
+  // What the capped preview items are called — the record sets build one
+  // "employee form" each, the Full Employee Data set one "employee profile".
+  previewNoun = "employee forms",
+  // With a picker the user is choosing people, so the PDF stays on screen
+  // whatever format is picked. A multi-employee form export sets this to
+  // false: the format button decides what the preview shows.
+  alwaysShowPdf = null,
   sections = null,
   birthdayMonth = null,
   onBirthdayMonthChange = null,
@@ -332,6 +347,17 @@ export default function ExportPreviewModal({
   const [csvData, setCsvData] = useState(null);
   const [xlsxData, setXlsxData] = useState(null);
   const [previewError, setPreviewError] = useState("");
+  // How much of a multi-employee document has been built so far:
+  // { done, total, stage } while it builds, null otherwise.
+  const [previewProgress, setPreviewProgress] = useState(null);
+  // Why the preview holds fewer forms than the download will, and how many
+  // it holds out of how many.
+  const [previewNote, setPreviewNote] = useState("");
+  const [previewShown, setPreviewShown] = useState(0);
+  const [previewTotal, setPreviewTotal] = useState(0);
+  // Record-set previews stop at the builder's own form limit. This asks for
+  // every form instead — slower and a much bigger file, so it is opt-in.
+  const [previewAll, setPreviewAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   // Synchronous one-shot lock: a second click in the same tick cannot start
   // a second download (and therefore a second audit record).
@@ -361,7 +387,13 @@ export default function ExportPreviewModal({
   // The employees the export covers, and the ones the user picked.
   const employees = employeeSelection?.employees || NO_EMPLOYEES;
   const selectedIds = employeeSelection?.selectedIds || [];
-  const alwaysShowPdf = Boolean(employeeSelection);
+  // Nothing ticked: there is no document to build, so the pane says so
+  // instead of showing the builder's "no data" error.
+  const emptySelection = Boolean(employeeSelection) && selectedIds.length === 0;
+  const paneStatus = emptySelection
+    ? "Select at least one employee to preview this export."
+    : "Generating preview...";
+  const keepPdfOnScreen = alwaysShowPdf ?? Boolean(employeeSelection);
 
   const filteredEmployees = useMemo(
     () => filterEmployees(employees, employeeSearch),
@@ -415,6 +447,13 @@ export default function ExportPreviewModal({
     );
   };
 
+  // Clear drops every pick, including employees hidden by the search — the
+  // count in the header is the whole selection, so this is what "0 selected"
+  // means. The download stays disabled until at least one is ticked again.
+  const handleClearSelection = () => {
+    employeeSelection?.onSelectedIdsChange?.([]);
+  };
+
   // ── Editing the document's content ─────────────────────────────────────
   const handleEdit = (key, value) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -453,17 +492,57 @@ export default function ExportPreviewModal({
     buildXlsxRef.current = buildXlsxPreview;
   }, [buildPdf, buildCsvPreview, buildXlsxPreview]);
 
+  // A different document (another selection, another employee) starts short
+  // again; asking for all forms applies only to the preview that is open.
+  useEffect(() => {
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- a new document resets the preview scope */
+    setPreviewAll(false);
+  }, [previewKey]);
+
   // Live preview: the picked format decides what is built and shown.
   useEffect(() => {
     let cancelled = false;
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the previous format's error when the user switches format
+    /* eslint-disable react-hooks/set-state-in-effect -- clear the previous format's state when the user switches format */
     setPreviewError("");
+    setPreviewNote("");
+    setPreviewProgress(null);
+    setPreviewShown(0);
+    setPreviewTotal(0);
+    /* eslint-enable react-hooks/set-state-in-effect */
 
     (async () => {
       try {
-        if (format === "pdf" || alwaysShowPdf) {
-          const blob = await buildPdfRef.current();
+        // Nothing ticked: drop the previous document instead of asking a
+        // builder for an empty one (which would surface as a load error).
+        if (emptySelection) {
+          if (urlRef.current) {
+            URL.revokeObjectURL(urlRef.current);
+            urlRef.current = null;
+          }
+          setPdfUrl("");
+          setCsvData(null);
+          setXlsxData(null);
+          return;
+        }
+
+        if (format === "pdf" || keepPdfOnScreen) {
+          // A document built form by form (one per employee) reports its
+          // progress, so a long export shows what it is doing instead of a
+          // still screen. Builders that return a plain Blob simply ignore it.
+          const result = await buildPdfRef.current(
+            (done, total, stage) => {
+              if (!cancelled && total > 1) {
+                setPreviewProgress({ done, total, stage: stage || "building" });
+              }
+            },
+            { previewAll },
+          );
+
+          const blob = result instanceof Blob ? result : result?.blob;
+          const note = result instanceof Blob ? "" : result?.note || "";
+          const shown = result instanceof Blob ? 0 : result?.shown || 0;
+          const total = result instanceof Blob ? 0 : result?.total || 0;
 
           if (!blob) {
             throw new Error("No preview data");
@@ -480,6 +559,10 @@ export default function ExportPreviewModal({
           urlRef.current = url;
 
           setPdfUrl(url);
+          setPreviewNote(note);
+          setPreviewShown(shown);
+          setPreviewTotal(total);
+          setPreviewProgress(null);
         } else if (format === "csv") {
           const data = await buildCsvRef.current();
           if (cancelled) return;
@@ -492,6 +575,7 @@ export default function ExportPreviewModal({
       } catch (error) {
         console.error("Export preview failed:", error);
         if (!cancelled) {
+          setPreviewProgress(null);
           setPreviewError("Could not load the export preview.");
         }
       }
@@ -502,7 +586,7 @@ export default function ExportPreviewModal({
     };
     // The committed details are part of the document: when they change, the
     // preview is rebuilt with them.
-  }, [format, previewKey, alwaysShowPdf, detailsValues]);
+  }, [format, previewKey, keepPdfOnScreen, detailsValues, previewAll, emptySelection]);
 
   // Revoke the last preview when the modal unmounts.
   useEffect(
@@ -539,7 +623,7 @@ export default function ExportPreviewModal({
   return (
     // Fixed Light Mode: the export dialog never follows a dark app theme.
     <div className="coe-overlay force-light-theme">
-      <div className="coe-modal">
+      <div className="coe-modal export-preview-modal">
         {/* HEADER */}
 
         <div className="coe-header">
@@ -863,23 +947,35 @@ export default function ExportPreviewModal({
                   ariaLabel="Search employees by name or item number"
                 />
 
-                <label className="export-employee-selectall">
-                  <span className="employee-checkbox-wrap">
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      className="employee-checkbox"
-                      checked={allFilteredSelected}
-                      onChange={handleToggleAll}
-                    />
-                    {someFilteredSelected ? (
-                      <span className="checkbox-indeterminate-mark" aria-hidden="true" />
-                    ) : (
-                      allFilteredSelected && <CheckboxCheckIcon />
-                    )}
-                  </span>
-                  <span>Select All</span>
-                </label>
+                <div className="export-employee-actions">
+                  <label className="export-employee-selectall">
+                    <span className="employee-checkbox-wrap">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        className="employee-checkbox"
+                        checked={allFilteredSelected}
+                        onChange={handleToggleAll}
+                      />
+                      {someFilteredSelected ? (
+                        <span className="checkbox-indeterminate-mark" aria-hidden="true" />
+                      ) : (
+                        allFilteredSelected && <CheckboxCheckIcon />
+                      )}
+                    </span>
+                    <span>Select All</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    className="export-employee-clear"
+                    onClick={handleClearSelection}
+                    disabled={selectedIds.length === 0}
+                    aria-label="Clear employee selection"
+                  >
+                    Clear
+                  </button>
+                </div>
 
                 <div className="export-employee-list">
                   {filteredEmployees.map((employee) => {
@@ -931,8 +1027,43 @@ export default function ExportPreviewModal({
 
           {/* PREVIEW — one view per format */}
 
-          {format === "pdf" || alwaysShowPdf ? (
-            <div className="coe-preview-pane">
+          {format === "pdf" || keepPdfOnScreen ? (
+            <div
+              className={`coe-preview-pane${
+                pdfUrl || previewProgress || previewNote
+                  ? " export-preview-pane--fill"
+                  : ""
+              }`}
+            >
+              {(previewProgress ||
+                previewNote ||
+                (previewAll && previewTotal > 0)) && (
+                <p className="export-preview-caption" role="status">
+                  <span>
+                    {previewProgress
+                      ? previewProgress.stage === "loading"
+                        ? `Loading employee records… ${previewProgress.done} of ${previewProgress.total}`
+                        : `Generating preview… ${previewProgress.done} of ${previewProgress.total} ${previewNoun}`
+                      : previewAll
+                        ? `Showing all ${previewShown} ${previewNoun}. Downloading will include all ${previewTotal}.`
+                        : previewNote}
+                  </span>
+                  {(previewAll || previewNote) &&
+                    previewShown > 0 &&
+                    previewTotal > 1 && (
+                      <button
+                        type="button"
+                        className="export-preview-caption-action"
+                        onClick={() => setPreviewAll((all) => !all)}
+                      >
+                        {previewAll
+                          ? "Preview fewer forms"
+                          : `Preview all ${previewTotal}`}
+                      </button>
+                    )}
+                </p>
+              )}
+
               {pdfUrl ? (
                 <iframe
                   key={pdfUrl}
@@ -942,7 +1073,7 @@ export default function ExportPreviewModal({
                 />
               ) : (
                 <p className="coe-preview-status">
-                  {previewError || "Generating preview..."}
+                  {previewError || paneStatus}
                 </p>
               )}
             </div>
@@ -952,7 +1083,7 @@ export default function ExportPreviewModal({
             ) : (
               <div className="coe-preview-pane">
                 <p className="coe-preview-status">
-                  {previewError || "Generating preview..."}
+                  {previewError || paneStatus}
                 </p>
               </div>
             )
@@ -965,7 +1096,7 @@ export default function ExportPreviewModal({
           ) : (
             <div className="coe-preview-pane">
               <p className="coe-preview-status">
-                {previewError || "Generating preview..."}
+                {previewError || paneStatus}
               </p>
             </div>
           )}

@@ -87,6 +87,37 @@
   max-width: 46ch;
 }
 
+/* Sentence-level action: a word link inside the message, so the notice stays
+   one compact banner instead of growing a button column. */
+.account-notice-inline-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--primary-color);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.account-notice-inline-link:hover:not(:disabled) {
+  color: var(--primary-hover);
+}
+
+.account-notice-inline-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-notice-inline-link:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .account-notice-email {
   display: inline-flex;
   align-items: center;
@@ -214,6 +245,16 @@
 .account-notice-warning .account-notice-icon {
   background: color-mix(in srgb, #b45309 15%, #fff);
   color: #b45309;
+}
+
+/* A blue link on the amber warning is easier to spot than another warning
+   colour; the underline carries the affordance. */
+.account-notice-warning .account-notice-inline-link {
+  color: var(--primary-color);
+}
+
+.account-notice-warning .account-notice-inline-link:hover:not(:disabled) {
+  color: var(--primary-hover);
 }
 
 .account-notice-error {

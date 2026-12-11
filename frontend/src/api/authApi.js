@@ -43,12 +43,13 @@ export async function verifyEmail({ email, code }) {
   return response.json();
 }
 
-export async function login({ email, password, rememberMe = false }) {
+export async function login({ email, password, rememberMe = false, takeOver = false }) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(
-    LOGIN_URL,
-    jsonOptions({ email: email.trim().toLowerCase(), password, rememberMe: Boolean(rememberMe) }),
-  );
+  const payload = { email: email.trim().toLowerCase(), password, rememberMe: Boolean(rememberMe) };
+  // Only sent when the user explicitly chose to sign the other device out, so
+  // a normal sign-in keeps the single-session rule intact.
+  if (takeOver) payload.takeOver = true;
+  const response = await fetchWithTimeout(LOGIN_URL, jsonOptions(payload));
   if (response.status === 403) {
     // Keep the server's code (EMAIL_NOT_VERIFIED / ACCOUNT_DISABLED) so the
     // page can offer the resend + verification screen.
@@ -239,11 +240,14 @@ export function getGoogleAuthRedirectUri() {
   return "";
 }
 
-export async function startGoogleAuth({ mode = "login", returnTo = "" } = {}) {
+export async function startGoogleAuth({ mode = "login", returnTo = "", takeOver = false } = {}) {
   if (!API_URL) throw new Error("API URL is not configured.");
   const redirectUri = getGoogleAuthRedirectUri();
   const params = new URLSearchParams({ mode, redirect_uri: redirectUri });
   if (returnTo) params.set("return_to", returnTo);
+  // The callback records it in the OAuth state so the session can be revoked
+  // for this account only after Google re-verifies who is signing in.
+  if (takeOver) params.set("take_over", "1");
   const relativeUrl = `${API_URL}/auth/google?${params.toString()}`;
   if (typeof window !== "undefined" && window.desktopAPI?.openGoogleAuth) {
     await window.desktopAPI.openGoogleAuth(toAbsoluteApiUrl(relativeUrl));

@@ -363,18 +363,6 @@ export default function EmployeeToolbar({
           ]}
         />
         <FilterDropdown
-          label="Civil Status"
-          value={singleValue(civilStatus)}
-          onChange={(v) => setCivilStatus(v ? [v] : [])}
-          options={[
-            { value: "Single", label: "Single" },
-            { value: "Married", label: "Married" },
-            { value: "Widowed", label: "Widowed" },
-            { value: "Separated", label: "Separated" },
-            { value: "Divorced", label: "Divorced" },
-          ]}
-        />
-        <FilterDropdown
           label="Suspension"
           allLabel="All Suspensions"
           value={singleValue(suspension)}

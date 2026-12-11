@@ -162,6 +162,52 @@ export async function fetchExportTemplateBytes() {
 // underscore) — e.g. a plantilla code breaks at its item separators, never
 // letter by letter. The character fallback is a last resort for a single
 // unbreakable token wider than any column.
+// Typographic characters that WinAnsi does not carry but whose meaning is
+// obvious in a report; anything else outside Latin-1 becomes "?".
+const WIN_ANSI_REPLACEMENTS = {
+  "\u2192": "->",
+  "\u2190": "<-",
+  "\u2194": "<->",
+  "\u21D2": "=>",
+  "\u2018": "'",
+  "\u2019": "'",
+  "\u201C": '"',
+  "\u201D": '"',
+  "\u2013": "-",
+  "\u2014": "-",
+  "\u2015": "-",
+  "\u2026": "...",
+  "\u2022": "-",
+  "\u00A0": " ",
+  "\u2265": ">=",
+  "\u2264": "<=",
+};
+
+// Latin-1 plus the WinAnsi printable range is safe; everything else is mapped
+// or replaced. Iterating code points (not a regex) keeps control characters
+// out of the source and the conversion itself simple.
+const toWinAnsi = (text) =>
+  Array.from(String(text ?? ""))
+    .map((char) =>
+      char.charCodeAt(0) <= 0xff ? char : WIN_ANSI_REPLACEMENTS[char] ?? "?",
+    )
+    .join("");
+
+// Walks a block list (labels, headers, rows, notes, values — arrays and plain
+// objects included) and converts every string in it.
+function sanitizeForWinAnsi(value) {
+  if (typeof value === "string") return toWinAnsi(value);
+  if (Array.isArray(value)) return value.map(sanitizeForWinAnsi);
+  if (value && typeof value === "object") {
+    const next = {};
+    for (const [key, entry] of Object.entries(value)) {
+      next[key] = sanitizeForWinAnsi(entry);
+    }
+    return next;
+  }
+  return value;
+}
+
 function wrapText(text, maxWidth, font, size) {
   const words = String(text ?? "").split(/\s+/).filter(Boolean);
 
@@ -217,9 +263,15 @@ function wrapText(text, maxWidth, font, size) {
  * straight from disk) — everything else is drawn from the blocks.
  */
 export async function buildExportPDF(
-  blocks = [],
+  content = [],
   { templateBytes = null, title = "", subject = "", compact = false, topMargin = null } = {}
 ) {
+  // Base-14 fonts are limited to WinAnsi, and stored text is not: a promotion's
+  // "Step 1 → Step 2" in the History log is enough to make pdf-lib throw
+  // `WinAnsi cannot encode "→"`, which surfaced as a blank export preview.
+  // Every block's text is converted once here, before anything is measured or
+  // drawn, so no table cell or field can carry an unencodable character.
+  const blocks = sanitizeForWinAnsi(content);
   const bytes = templateBytes ?? (await fetchExportTemplateBytes());
   const density = compact ? DENSITY.compact : DENSITY.normal;
   const topY = topMargin ?? MARGIN.top;

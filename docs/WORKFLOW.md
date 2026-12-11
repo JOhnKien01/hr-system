@@ -28,11 +28,13 @@ Follow the conventions of the file you edit; keep changes small and focused; exp
 
 ## 6. Run relevant tests and validations
 
-- Frontend: `cd frontend && npm test`.
-- Backend: `ENV_FILE=.env.test node tests/<relevant-file>.test.js` from `backend/` — DB-backed tests target the disposable `hris_test` schema. There is no suite runner — pick the files covering your change. Plain `node ...` deliberately uses `.env.local`/live data.
+Before running anything, confirm the runtime and data target ([ENVIRONMENT_GUIDE.md](ENVIRONMENT_GUIDE.md) §Before you run a command). Do not use the installed app, the `HRIS-Backend` service, or a production database to verify a development change.
+
+- Frontend: `cd frontend && npm test` (static, frontend-only).
+- Backend: `ENV_FILE=.env.test node tests/<relevant-file>.test.js` from `backend/` — DB-backed tests target the disposable `hris_test` schema. `npm run test:db` runs the whole suite against it; plain `node ...` and plain `npm test` deliberately load `.env.local`/live data. Prefer the focused file(s) covering your change.
 - Before DB-backed tests, refresh `hris_test` if `hris` gained schema or reference data since the last copy (mandatory sync rule in [DATABASE_GUIDE.md](DATABASE_GUIDE.md)). Refresh is test-schema-only but still needs explicit authorization when an agent performs it.
 - Lint: `cd frontend && npm run lint`.
-- Manual smoke: start backend (`npm run dev`) + frontend (`npm run dev`) and exercise the path you changed when tests can't cover it.
+- Manual smoke: start backend (`npm run dev`) + frontend (`npm run dev`) in the development environment and exercise the path you changed when tests can't cover it. Never smoke-test against an installed deployment unless that deployment is the task.
 
 ## 7. Inspect the final changes for regressions
 

@@ -8,8 +8,8 @@
  *
  * `scopeNote` describes what will be exported ("48 active employees",
  * "12 of 48 active employees", "3 selected employees"). The Service Record and
- * Leave Record forms are single-employee documents, so those categories are
- * only available when exactly one employee is in scope.
+ * Leave Record categories write one form per employee in scope, so they are
+ * available whenever the scope is not empty.
  *
  * The categories are what the menu offers; the formats are what the preview
  * card offers once a category is picked.
@@ -58,8 +58,8 @@ export function buildExportCategories({
       id: "service",
       label: "Service Records",
       description: serviceRecordAvailable
-        ? "Official Service Record form for the selected employee only"
-        : "Tick one employee's checkbox to export their Service Record",
+        ? "Official Service Record form for each employee in scope"
+        : "No employees in scope to export",
       disabled: !serviceRecordAvailable,
       items: [
         {
@@ -78,8 +78,8 @@ export function buildExportCategories({
       id: "leave",
       label: "Leave Records",
       description: leaveRecordAvailable
-        ? "Official Leave Record form for the selected employee only"
-        : "Tick one employee's checkbox to export their Leave Record",
+        ? "Official Leave Record form for each employee in scope"
+        : "No employees in scope to export",
       disabled: !leaveRecordAvailable,
       items: [
         {

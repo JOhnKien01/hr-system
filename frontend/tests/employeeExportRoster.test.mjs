@@ -7,12 +7,14 @@ import assert from "node:assert/strict";
 const calls = [];
 const TOTAL = 135;
 const SERVER_PAGE = 100;
+let lastParams = null;
 
 globalThis.fetch = async (url) => {
   const parsed = new URL(String(url), "http://localhost");
   const offset = Number(parsed.searchParams.get("offset") || 0);
   const limit = Number(parsed.searchParams.get("limit") || 100);
   calls.push({ offset, limit });
+  lastParams = parsed.searchParams;
   const size = Math.min(limit, SERVER_PAGE, Math.max(TOTAL - offset, 0));
   const data = Array.from({ length: size }, (_, index) => ({
     employee_id: `E-${offset + index + 1}`,
@@ -45,4 +47,20 @@ test("the export roster loads every page until the server total is reached", asy
     "every page asks for the backend's maximum page size",
   );
   assert.equal(employees[134].employee_id, "E-135");
+});
+
+test("the roster follows the view the user is exporting", async () => {
+  calls.length = 0;
+
+  await getAllOfficialEmployeesForExport({
+    q: "juan",
+    filters: { operatingUnit: ["DOTr Central"] },
+    sort: "last_name",
+    dir: "asc",
+  });
+
+  assert.equal(lastParams.get("q"), "juan");
+  assert.equal(lastParams.get("operatingUnit"), "DOTr Central");
+  assert.equal(lastParams.get("sort"), "last_name");
+  assert.equal(lastParams.get("dir"), "asc");
 });

@@ -58,30 +58,30 @@ test("the descriptions carry the real employee count", () => {
   );
 });
 
-test("Service Records need a single employee in scope", () => {
+test("Service Records cover every employee in scope", () => {
   const available = build({ serviceRecordAvailable: true });
   assert.equal(available[2].disabled, false);
   assert.equal(
     available[2].description,
-    "Official Service Record form for the selected employee only",
+    "Official Service Record form for each employee in scope",
   );
 
   const unavailable = build({ serviceRecordAvailable: false });
   assert.equal(unavailable[2].disabled, true);
-  assert.match(unavailable[2].description, /Tick one employee/);
+  assert.match(unavailable[2].description, /No employees in scope/);
 });
 
-test("Leave Records sit below Service Records and need one employee", () => {
+test("Leave Records sit below Service Records and cover the whole scope", () => {
   const available = build({ leaveRecordAvailable: true });
   assert.equal(available[3].disabled, false);
   assert.equal(
     available[3].description,
-    "Official Leave Record form for the selected employee only",
+    "Official Leave Record form for each employee in scope",
   );
 
   const unavailable = build({ leaveRecordAvailable: false });
   assert.equal(unavailable[3].disabled, true);
-  assert.match(unavailable[3].description, /Tick one employee/);
+  assert.match(unavailable[3].description, /No employees in scope/);
 });
 
 test("the menu offers no formats of its own — the preview card does", () => {

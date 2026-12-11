@@ -8,6 +8,7 @@ At the start of every task, read this file plus the specific guide for the area 
 | Document | Use it for |
 | --- | --- |
 | [docs/AI_GUIDEBOOK.md](docs/AI_GUIDEBOOK.md) | Central operating manual — coding conventions, priorities, task workflow, definition of done |
+| [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) | Runtimes, verified commands, env/DB targets, Electron/service boundaries — **read before running anything** |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, modules, data flow |
 | [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md) | Schema, tables, migrations, soft-delete lifecycle — **read before any DB-related change** |
 | [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md) | API structure, routes, validation, error handling |
@@ -21,6 +22,44 @@ At the start of every task, read this file plus the specific guide for the area 
 | [docs/TASK_TRACKER.md](docs/TASK_TRACKER.md) | Meaningful tasks and their statuses |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Implementation history of meaningful completed changes |
 | [README.md](README.md) | Setup, install, run, and test commands |
+
+## Environments and execution safety (CRITICAL)
+
+This repository has several distinct runtimes. They are **not interchangeable**: a dev server, a
+packaged desktop build, the installed `HRIS-Backend` Windows service, and the production database.
+Details, verified commands, and troubleshooting: [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md).
+
+| Environment | Intended use | Default agent behavior |
+| --- | --- | --- |
+| Frontend dev (`frontend/`, Vite `:5173`) | UI work, browser testing | Run it |
+| Backend dev (`backend/`, `npm run dev`) | API work, integration checks | Run it |
+| Electron dev (`electron .` from the repo) | Desktop-shell work | Use it, not the installed app |
+| Build / test | Build and test verification | Use `ENV_FILE=.env.test` for DB-backed tests |
+| Packaged build (`release/`) | Packaging verification | Only when packaging is the task |
+| Installed app / `HRIS-Backend` service | Production | Only when explicitly requested |
+| Production database | Real office data | Never during ordinary development |
+
+- 🔴 **Never start, stop, restart, reinstall, uninstall, or reconfigure the `HRIS-Backend` NSSM
+  service, the installed app under `C:\Program Files\DOTr HRIS`, `C:\ProgramData\HRIS`, or the
+  installed MySQL service** unless the user explicitly asks for that operation. Stopping a dev
+  server never requires touching them.
+- 🔴 **Verify the active database before any command that reads or writes data.** `ENV_FILE`
+  selects the env file relative to `backend/`; unset means `backend/.env.local` → local `hris`,
+  which holds live office data, not a sandbox. `.env.aiven` is remote production; `.env.test` is
+  the disposable `hris_test`. The MySQL port does not identify the instance.
+- 🔴 **Backend startup applies pending migrations automatically** (`utils/autoMigrate.js`), so
+  starting the dev backend against a live database alters it. `npm run seed` writes through the
+  API, and `npm run reset*` deletes personnel data from the selected database.
+- 🟠 Frontend changes use the frontend dev server; backend changes use the backend dev server;
+  full-stack work runs both (`npm run dev` also opens Electron). Do not switch to the packaged or
+  installed app because a dev port is busy or a dev command fails.
+- 🟠 A packaged app is **attach-only** to `HRIS-Backend` and never spawns a backend. Never start a
+  second backend by hand on a machine running the service (duplicate schedulers).
+- 🟠 Run `npm run package:dir` / `npm run installer:build` only when packaging or releasing is the
+  task; they write `release/` and `installer/output/` and fail if the installed service is running
+  from the build folder. Never commit their output.
+- 🟡 If the intended runtime, env file, or database target cannot be identified, stop and ask.
+  Never change production credentials or config to make development work.
 
 ## Installed global skills
 
@@ -59,6 +98,7 @@ Skill selection and invocation must happen before performing the requested work.
 
 ## Database protection (CRITICAL)
 
+- Before any database command, state the env file that will load (`ENV_FILE` unset ⇒ `.env.local`), its `DB_HOST`/`DB_PORT`/`DB_NAME`, and whether the target is `hris_test`, local live `hris`, Aiven, or the installed production database. Never print credentials. See [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) §Database safety.
 - Inspect the real schema (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md), or query `information_schema` against the configured DB) before modifying database-related code.
 - Preserve existing relationships, foreign keys, constraints, indexes, and triggers.
 - Never overwrite historical records — service records, contract service records, audit/system logs, and certificate history are append-only by design. Employment changes (promotions, step increments, renewals) append a new record and close the previous one. Service-record corrections are allowed only with a stored reason plus before/after audit (`service_record_audit`), and an erroneous entry is **voided** (`voided_at`), never physically deleted.
@@ -76,7 +116,7 @@ Skill selection and invocation must happen before performing the requested work.
 
 ## Verification
 
-- Run the relevant tests after implementing (frontend: `npm test`; backend: `node tests/<file>.test.js` — see [docs/WORKFLOW.md](docs/WORKFLOW.md)).
+- Run the relevant tests after implementing (frontend: `npm test`; backend: `npm run test:db` for DB-backed suites or `ENV_FILE=.env.test node tests/<file>.test.js` for one file — plain backend `npm test` and plain `node tests/...` load `.env.local`/live data. See [docs/WORKFLOW.md](docs/WORKFLOW.md)).
 - Check for regressions in neighboring functionality before claiming completion.
 - Do not claim something works without having run it. Report failed tests, incomplete work, and known limitations honestly.
 
@@ -85,7 +125,7 @@ Skill selection and invocation must happen before performing the requested work.
 - When architecture, the database schema, API routes, configuration, or important workflows change, update the corresponding document under `docs/` in the same change.
 - Keep documentation consistent with the implementation. Do not document removed functionality as active.
 - **Documentation synchronization (mandatory, every task):**
-  1. Review all modified files and identify affected documentation (`DATABASE_GUIDE` ← schema, `BACKEND_GUIDE` ← routes, `FRONTEND_GUIDE` ← components/routing, `ARCHITECTURE` ← structure, `README` ← deps/env/commands, `SECURITY_RULES` ← auth/permission behavior, `WORKFLOW` ← procedures).
+  1. Review all modified files and identify affected documentation (`DATABASE_GUIDE` ← schema, `BACKEND_GUIDE` ← routes, `FRONTEND_GUIDE` ← components/routing, `ARCHITECTURE` ← structure, `ENVIRONMENT_GUIDE` ← runtimes/commands/env/DB targets, `README` ← deps/env/commands, `SECURITY_RULES` ← auth/permission behavior, `WORKFLOW` ← procedures).
   2. Record a reusable discovery or decision (architectural behavior, constraint, known bug, workaround, non-obvious pitfall) in `docs/PROJECT_KNOWLEDGE.md`, and refresh its **Handoff** section at the end of substantial tasks.
   3. Record each meaningful completed change in `docs/CHANGELOG.md` (date, module, summary, key files, DB/breaking changes).
   4. Verify the documentation matches the final implementation, then state in the report which docs were updated — or explicitly why none were.
