@@ -3,7 +3,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.1.2"
+#define AppVersion "1.1.5"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -78,6 +78,63 @@ begin
     and (ResultCode = 0);
 end;
 
+function VersionPart(const V: String; Index: Integer): Integer;
+var
+  I, Part, Start: Integer;
+begin
+  Result := 0;
+  Part := 0;
+  Start := 1;
+  for I := 1 to Length(V) do
+  begin
+    if V[I] = '.' then
+    begin
+      if Part = Index then
+      begin
+        Result := StrToIntDef(Copy(V, Start, I - Start), 0);
+        Exit;
+      end;
+      Inc(Part);
+      Start := I + 1;
+    end;
+  end;
+  if Part = Index then
+    Result := StrToIntDef(Copy(V, Start, Length(V) - Start + 1), 0);
+end;
+
+// Compares dotted versions numerically; <0 when A is older than B.
+function CompareVersions(const A, B: String): Integer;
+var
+  I, X, Y: Integer;
+begin
+  Result := 0;
+  for I := 0 to 3 do
+  begin
+    X := VersionPart(A, I);
+    Y := VersionPart(B, I);
+    if X <> Y then
+    begin
+      if X > Y then Result := 1 else Result := -1;
+      Exit;
+    end;
+  end;
+end;
+
+// The database keeps whatever schema the newest install migrated it to, so
+// running an older setup over a newer install is not a safe rollback.
+function InstalledVersionIsNewer(): Boolean;
+var
+  PreviousExe, PreviousVersion: String;
+begin
+  Result := False;
+  PreviousExe := ExpandConstant('{app}\{#AppExeName}');
+  if FileExists(PreviousExe) then
+  begin
+    if GetVersionNumbersString(PreviousExe, PreviousVersion) then
+      Result := CompareVersions(PreviousVersion, '{#AppVersion}') > 0;
+  end;
+end;
+
 function StopPreviousInstall(): Boolean;
 var
   ResultCode: Integer;
@@ -109,6 +166,13 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   NeedsRestart := False;
   Result := '';
+  if InstalledVersionIsNewer() then
+  begin
+    Result := 'A newer version of {#AppName} is already installed. This setup (' + '{#AppVersion}' +
+      ') is older, and its database may already use the newer schema, so it will not run over it. ' +
+      'Use the newer setup file, or uninstall first if you really need this version.';
+    Exit;
+  end;
   if FileExists(ExpandConstant('{app}\{#AppExeName}')) or ServiceRegistered() then
   begin
     if not StopPreviousInstall() then

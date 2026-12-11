@@ -6,9 +6,48 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# [Run] in hris.iss runs hidden and Inno ignores the exit code, so an abort
+# would otherwise be invisible: record the reason where the operator looks.
+$setupLog = Join-Path $ConfigDir 'setup-database.log'
+trap {
+    $line = "[$(Get-Date -Format s)] $($_.Exception.Message)"
+    Write-Host $line
+    try { Add-Content -Path $setupLog -Value $line -Encoding UTF8 } catch {}
+    exit 1
+}
+
 $mysqlDir = Split-Path $MsiPath -Parent
 $schemaFile = Join-Path $mysqlDir 'schema.sql'
 $seedFile = Join-Path $mysqlDir 'seed.sql'
+
+# Run a native program and return its exit code plus merged output. While
+# $ErrorActionPreference is 'Stop', any line a native tool writes to stderr
+# becomes a terminating NativeCommandError (mysqld logs to stderr, and mysql
+# always warns about --password on the command line), so the preference is
+# relaxed for the call and the exit code carries the result.
+function Invoke-Native {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $FilePath @Arguments 2>&1
+        return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output | Out-String) }
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+}
+
+function Invoke-MySql {
+    param(
+        [string]$MysqlExe,
+        [string]$Password,
+        [string[]]$Arguments
+    )
+    return Invoke-Native -FilePath $MysqlExe -Arguments (@('-u', 'root', "--password=$Password") + $Arguments)
+}
 
 function Invoke-SqlFile {
     param(
@@ -23,9 +62,9 @@ function Invoke-SqlFile {
     }
     Write-Host "Importing $SqlFile into $Database..."
     $sqlPath = $SqlFile -replace '\\','/'
-    & $MysqlExe -u root "--password=$Password" $Database -e "source $sqlPath" 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to import $SqlFile (exit $LASTEXITCODE)."
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @($Database, '-e', "source $sqlPath")
+    if ($r.ExitCode -ne 0) {
+        throw "Failed to import $SqlFile (exit $($r.ExitCode)): $($r.Output.Trim())"
     }
 }
 
@@ -36,8 +75,19 @@ function Test-TableExists {
         [string]$Database,
         [string]$Table
     )
-    $out = & $MysqlExe -u root "--password=$Password" -N -B $Database -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$Database' AND table_name='$Table';" 2>&1
-    return ($out -match '^\s*1\s*$')
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @(
+        '-N', '-B', $Database, '-e',
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$Database' AND table_name='$Table';"
+    )
+    return ($r.Output -match '(?m)^\s*1\s*$')
+}
+
+function Test-MySqlLogin {
+    param(
+        [string]$MysqlExe,
+        [string]$Password
+    )
+    return ((Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0)
 }
 
 function Bootstrap-Schema {
@@ -51,7 +101,10 @@ function Bootstrap-Schema {
         return
     }
     # Ensure the database exists.
-    & $MysqlExe -u root "--password=$Password" -e "CREATE DATABASE IF NOT EXISTS $Database CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1 | Out-Null
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @('-e', "CREATE DATABASE IF NOT EXISTS $Database CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
+    if ($r.ExitCode -ne 0) {
+        throw "Failed to create database $Database (exit $($r.ExitCode)): $($r.Output.Trim())"
+    }
     Invoke-SqlFile -MysqlExe $MysqlExe -Password $Password -Database $Database -SqlFile $schemaFile
     Invoke-SqlFile -MysqlExe $MysqlExe -Password $Password -Database $Database -SqlFile $seedFile
     Write-Host "Bootstrapped schema and reference data into $Database."
@@ -81,7 +134,9 @@ if ($mysqlServices) {
         }
     }
 
-    # Locate mysql.exe for an existing install.
+    # Locate mysql.exe: known install dirs, the service's own binary path, then
+    # PATH. An existing MySQL may live anywhere, and without its client the
+    # script cannot tell whether the stored password works.
     $mysqlExe = $null
     foreach ($candidate in @(
         'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe',
@@ -89,13 +144,16 @@ if ($mysqlServices) {
     )) {
         if (Test-Path $candidate) { $mysqlExe = $candidate; break }
     }
-
-    if ($mysqlExe -and $password) {
-        try {
-            Bootstrap-Schema -MysqlExe $mysqlExe -Password $password -Database 'hris'
-        } catch {
-            Write-Host "Schema bootstrap skipped/failed on existing MySQL: $($_.Exception.Message)"
+    if (-not $mysqlExe) {
+        $servicePath = (Get-CimInstance Win32_Service -Filter "Name='$($svc.Name)'" -ErrorAction SilentlyContinue).PathName
+        if ($servicePath -match '(?i)"?([A-Z]:\\[^"]*?)\\mysqld\.exe') {
+            $candidate = Join-Path $matches[1] 'mysql.exe'
+            if (Test-Path $candidate) { $mysqlExe = $candidate }
         }
+    }
+    if (-not $mysqlExe) {
+        $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($onPath) { $mysqlExe = $onPath.Source }
     }
 
     $result = @{
@@ -107,13 +165,46 @@ if ($mysqlServices) {
         Password  = $password
         Service   = $svc.Name
     }
+    # Write the connection settings before touching the schema, so a failed
+    # import still leaves .env able to talk to this server.
     $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
+
+    $bootstrapProblem = $null
+    if (-not $mysqlExe) {
+        $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but mysql.exe could not be located, so the schema was not checked or imported. Add the MySQL bin folder to PATH and set DB_PASSWORD in $ConfigDir\.env, then restart HRIS-Backend."
+    } elseif (-not (Test-MySqlLogin -MysqlExe $mysqlExe -Password $password)) {
+        $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but root login failed with the password stored in $ConfigDir\.env / db-settings.json, so the schema was not checked or imported. Start the service if it is stopped; if its root password is different, set DB_PASSWORD to the right value in $ConfigDir\.env and restart HRIS-Backend. If that instance is not the one HRIS should use, stop and remove its service so setup provisions a private MySQL84."
+    }
+    if ($bootstrapProblem) {
+        Write-Host $bootstrapProblem
+        try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] WARNING: $bootstrapProblem" -Encoding UTF8 } catch {}
+    } else {
+        Bootstrap-Schema -MysqlExe $mysqlExe -Password $password -Database 'hris'
+    }
+
     Write-Host "Existing MySQL service '$($svc.Name)' found; leaving it untouched."
     exit 0
 }
 
 if (-not (Test-Path $MsiPath)) {
     throw "MySQL MSI not found: $MsiPath"
+}
+
+# A server on 3306 that has no MySQL* service (renamed service, client-only
+# config, MariaDB) would be mistaken for the new instance: the readiness ping
+# and the ALTER USER below would hit that other server. Refuse before touching
+# anything.
+$probe = New-Object System.Net.Sockets.TcpClient
+try {
+    $probe.Connect('127.0.0.1', 3306)
+    $portInUse = $true
+} catch {
+    $portInUse = $false
+} finally {
+    $probe.Dispose()
+}
+if ($portInUse) {
+    throw "Something is already listening on 127.0.0.1:3306, but no MySQL* service was found. Stop that server (or register it as a service named MySQL84) and rerun setup. Nothing was installed."
 }
 
 $msiLog = Join-Path $ConfigDir 'mysql-install.log'
@@ -133,7 +224,6 @@ if (-not $mysqlBin) { throw "mysqld.exe not found after MSI install." }
 
 $mysqld = Join-Path $mysqlBin 'mysqld.exe'
 $mysqlExe = Join-Path $mysqlBin 'mysql.exe'
-$mysqlAdmin = Join-Path $mysqlBin 'mysqladmin.exe'
 
 if (Test-Path $DataDir) {
     # Never wipe an existing datadir: it may hold the live HRIS database after
@@ -145,16 +235,16 @@ if (Test-Path $DataDir) {
     New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
 }
 
-& $mysqld --initialize-insecure --datadir="$DataDir" 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    throw "mysqld --initialize-insecure failed (exit $LASTEXITCODE)."
+$r = Invoke-Native -FilePath $mysqld -Arguments @('--initialize-insecure', "--datadir=$DataDir")
+if ($r.ExitCode -ne 0) {
+    throw "mysqld --initialize-insecure failed (exit $($r.ExitCode)): $($r.Output.Trim())"
 }
 
-& $mysqld --remove MySQL84 2>&1 | Out-Null
+$r = Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84')
 Start-Sleep -Seconds 1
-& $mysqld --install MySQL84 --datadir="$DataDir" 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    throw "Failed to register the MySQL84 service (exit $LASTEXITCODE)."
+$r = Invoke-Native -FilePath $mysqld -Arguments @('--install', 'MySQL84', "--datadir=$DataDir")
+if ($r.ExitCode -ne 0) {
+    throw "Failed to register the MySQL84 service (exit $($r.ExitCode)): $($r.Output.Trim())"
 }
 
 Start-Service -Name 'MySQL84'
@@ -162,33 +252,28 @@ Start-Service -Name 'MySQL84'
 $ready = $false
 $deadline = (Get-Date).AddSeconds(60)
 while ((Get-Date) -lt $deadline) {
-    try {
-        if (Test-Path $mysqlAdmin) {
-            & $mysqlAdmin -u root ping 2>&1 | Out-Null
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-        } else {
-            & $mysqlExe -u root -e "SELECT 1;" 2>&1 | Out-Null
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-        }
-    } catch {}
+    if ((Invoke-MySql -MysqlExe $mysqlExe -Password '' -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0) {
+        $ready = $true
+        break
+    }
     Start-Sleep -Seconds 2
 }
 if (-not $ready) { throw "MySQL84 did not become ready within 60s." }
 
 $rootPwd = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
-$alterOut = & $mysqlExe -u root -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPwd';" 2>&1
-if ($LASTEXITCODE -ne 0) {
-    throw "Failed to set MySQL root password: $alterOut"
+$r = Invoke-MySql -MysqlExe $mysqlExe -Password '' -Arguments @('-e', "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPwd';")
+if ($r.ExitCode -ne 0) {
+    throw "Failed to set MySQL root password: $($r.Output.Trim())"
 }
 
-$verifyOut = & $mysqlExe -u root -p"$rootPwd" -e "SELECT 1;" 2>&1
-if ($LASTEXITCODE -ne 0) {
-    throw "MySQL root password verification failed: $verifyOut"
+$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Arguments @('-e', 'SELECT 1;')
+if ($r.ExitCode -ne 0) {
+    throw "MySQL root password verification failed: $($r.Output.Trim())"
 }
 
-$dbOut = & $mysqlExe -u root -p"$rootPwd" -e "CREATE DATABASE IF NOT EXISTS hris CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1
-if ($LASTEXITCODE -ne 0) {
-    throw "Failed to create hris database: $dbOut"
+$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Arguments @('-e', 'CREATE DATABASE IF NOT EXISTS hris CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;')
+if ($r.ExitCode -ne 0) {
+    throw "Failed to create hris database: $($r.Output.Trim())"
 }
 
 # Bootstrap schema + reference data into the fresh hris DB.

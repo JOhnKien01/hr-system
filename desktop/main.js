@@ -841,6 +841,11 @@ ipcMain.on('hris:getServerUrl', (event) => {
 
 ipcMain.handle('app:version', () => app.getVersion());
 
+// Path of the installer this process downloaded. installUpdate only accepts
+// this file, so the renderer (or anything that reaches the IPC channel) cannot
+// execute an arbitrary .exe.
+let pendingInstallerPath = null;
+
 ipcMain.handle('updates:check', async () => {
   const current = app.getVersion();
   try {
@@ -867,6 +872,8 @@ ipcMain.handle('updates:check', async () => {
       downloadUrl: installerAsset ? installerAsset.browser_download_url : null,
       assetName: installerAsset ? installerAsset.name : null,
       assetSize: installerAsset ? installerAsset.size : 0,
+      // GitHub fills this for uploaded assets; null on older releases.
+      assetDigest: installerAsset && typeof installerAsset.digest === 'string' ? installerAsset.digest : null,
       name: data.name || '',
       notes: data.body || '',
       publishedAt: data.published_at || '',
@@ -886,33 +893,49 @@ ipcMain.handle('shell:open-external', async (_event, url) => {
   }
 });
 
-ipcMain.handle('updates:download', async (event, downloadUrl, assetName) => {
+ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expectedDigest) => {
   if (typeof downloadUrl !== 'string' || !/^https?:\/\//i.test(downloadUrl)) return { ok: false, error: 'invalid url' };
   const fs = require('node:fs');
   const path = require('node:path');
-  const name = (typeof assetName === 'string' && assetName) ? assetName : 'DOTr-HRIS-Setup-update.exe';
+  const crypto = require('node:crypto');
+  // basename: an asset name must never be able to escape the download folder.
+  const name = path.basename(typeof assetName === 'string' && assetName ? assetName : 'DOTr-HRIS-Setup-update.exe');
   const targetDir = path.join(app.getPath('downloads'), 'DOTr-HRIS');
   try { fs.mkdirSync(targetDir, { recursive: true }); } catch {}
   const targetPath = path.join(targetDir, name);
+  const expected = typeof expectedDigest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(expectedDigest.trim())
+    ? expectedDigest.trim().toLowerCase().slice('sha256:'.length)
+    : null;
   try {
     const res = await fetch(downloadUrl, { redirect: 'follow' });
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
     const total = Number(res.headers.get('content-length') || 0);
     const fileStream = fs.createWriteStream(targetPath);
+    const hash = crypto.createHash('sha256');
     const reader = res.body.getReader();
     let received = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      fileStream.write(Buffer.from(value));
-      received += value.length;
+      const chunk = Buffer.from(value);
+      hash.update(chunk);
+      fileStream.write(chunk);
+      received += chunk.length;
       try { event.sender.send('updates:progress', { received, total }); } catch {}
     }
     await new Promise((resolve, reject) => {
       fileStream.end(() => resolve());
       fileStream.on('error', reject);
     });
-    return { ok: true, path: targetPath };
+    if (expected) {
+      const actual = hash.digest('hex');
+      if (actual !== expected) {
+        try { fs.unlinkSync(targetPath); } catch {}
+        return { ok: false, error: 'The downloaded installer failed its SHA-256 check and was deleted. Download it from the release page instead.' };
+      }
+    }
+    pendingInstallerPath = targetPath;
+    return { ok: true, path: targetPath, verified: Boolean(expected) };
   } catch (err) {
     return { ok: false, error: String(err?.message || err) };
   }
@@ -920,6 +943,9 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName) => {
 
 ipcMain.handle('updates:install', async (_event, filePath) => {
   if (typeof filePath !== 'string') return { ok: false, error: 'invalid path' };
+  if (!pendingInstallerPath || filePath !== pendingInstallerPath) {
+    return { ok: false, error: 'Download the update from this window before installing it.' };
+  }
   const fs = require('node:fs');
   if (!fs.existsSync(filePath)) return { ok: false, error: 'file not found' };
   try {

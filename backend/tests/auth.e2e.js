@@ -99,6 +99,18 @@ function pinFrom(body) {
   const sink = await startSmtpSink(Number(process.env.EMAIL_PORT || 2525));
 
   try {
+    // This suite exercises the normal verified registration flow. Seed one
+    // active account first, otherwise the empty test database triggers the
+    // first-run admin bootstrap and the first signup is activated instead of
+    // left pending. The row is removed by the `e2e-auth%` cleanup below.
+    const [activeRows] = await pool.execute("SELECT id FROM users WHERE status = 'active' LIMIT 1");
+    if (activeRows.length === 0) {
+      await pool.execute(
+        "INSERT INTO users (email, name, password_hash, role, status, email_verified) VALUES (?, 'E2E Guard', NULL, 'user', 'active', 1)",
+        [`e2e-auth-guard-${Date.now()}@example.com`]
+      );
+    }
+
     // 1. register: weak password rejected
     let r = await api('/register', { method: 'POST', body: { firstName: 'E2E', lastName: 'User', email: EMAIL, password: 'weak1', confirmPassword: 'weak1' } });
     check('register weak password → 400', r.status === 400, `got ${r.status} ${JSON.stringify(r.data)}`);

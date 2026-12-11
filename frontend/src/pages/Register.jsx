@@ -193,6 +193,13 @@ export default function Register() {
             setRegisteredEmail(email.trim().toLowerCase());
             setSuccess(data.message || "Registration successful.");
 
+            // First-run bootstrap: this account is already active as the
+            // system administrator, so there is no PIN to enter.
+            if (data.bootstrapAdmin) {
+                navigate("/login?setup=admin", { replace: true });
+                return;
+            }
+
             // The account is created PENDING either way. The confirmation
             // screen owns the PIN entry and the resend action, so the user
             // always lands there — with a warning when the code could not be
