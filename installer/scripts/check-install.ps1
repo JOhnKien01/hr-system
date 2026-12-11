@@ -1,0 +1,382 @@
+param(
+    [string]$AppDir = '',
+    [string]$ConfigDir = '',
+    [string]$LogsDir = '',
+    [int]$Port = 0,
+    [switch]$Repair
+)
+
+# Verifies that every component a working install needs is present, configured
+# and running: app payload, config file, MySQL reachability, the HRIS-Backend
+# service and its /api/health endpoint. Setup calls this at the end of an
+# installation (Inno ignores [Run] exit codes, so this is the only step that can
+# tell the operator that the backend is missing) and the Start Menu shortcut
+# calls it again with -Repair.
+#
+# Exit codes: 0 = healthy (warnings allowed), 1 = at least one failure,
+#             2 = handed off to an elevated copy (see -Repair).
+
+$ErrorActionPreference = 'Stop'
+
+if (-not $AppDir) { $AppDir = Split-Path -Parent $PSScriptRoot }
+if (-not $ConfigDir) { $ConfigDir = Join-Path $env:ProgramData 'HRIS\config' }
+if (-not $LogsDir) { $LogsDir = Join-Path $env:ProgramData 'HRIS\Logs' }
+$reportPath = Join-Path $LogsDir 'install-check.txt'
+$envPath = Join-Path $ConfigDir '.env'
+$serviceName = 'HRIS-Backend'
+$appExe = Join-Path $AppDir 'DOTr HRIS.exe'
+
+$report = New-Object System.Collections.Generic.List[string]
+$failures = 0
+$warnings = 0
+
+function Write-Report {
+    param([string]$Text)
+    $report.Add($Text) | Out-Null
+    Write-Host $Text
+}
+
+function Pass {
+    param([string]$Text)
+    Write-Report "[ OK ] $Text"
+}
+
+function Warn {
+    param([string]$Text)
+    $script:warnings += 1
+    Write-Report "[WARN] $Text"
+}
+
+function Fail {
+    param([string]$Text)
+    $script:failures += 1
+    Write-Report "[FAIL] $Text"
+}
+
+function Save-Report {
+    try {
+        if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
+        Set-Content -Path $reportPath -Value ($report -join "`r`n") -Encoding UTF8
+    } catch {
+        Write-Host "Could not write $reportPath : $($_.Exception.Message)"
+    }
+}
+
+function Read-EnvFile {
+    param([string]$Path)
+    $map = @{}
+    if (-not (Test-Path $Path)) { return $map }
+    foreach ($line in (Get-Content $Path -ErrorAction SilentlyContinue)) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+            $key = $matches[1]
+            if (-not $map.ContainsKey($key)) { $map[$key] = $matches[2].Trim() }
+        }
+    }
+    return $map
+}
+
+function Test-TcpPort {
+    param([string]$TargetHost, [int]$TargetPort, [int]$TimeoutMs = 3000)
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $pending = $client.BeginConnect($TargetHost, $TargetPort, $null, $null)
+        if (-not $pending.AsyncWaitHandle.WaitOne($TimeoutMs)) { return $false }
+        $client.EndConnect($pending)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
+function Get-BackendService {
+    return (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
+}
+
+function Get-BackendServicePath {
+    $svc = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction SilentlyContinue
+    if ($svc) { return [string]$svc.PathName }
+    return ''
+}
+
+function Get-LogTail {
+    param([string]$Path, [int]$Lines = 12)
+    if (-not (Test-Path $Path)) { return '' }
+    try {
+        return ((Get-Content $Path -Tail $Lines -ErrorAction SilentlyContinue) -join "`r`n")
+    } catch {
+        return ''
+    }
+}
+
+function Invoke-ServiceRepair {
+    $installer = Join-Path $AppDir 'scripts\install-service.ps1'
+    $nssm = Join-Path $AppDir 'tools\nssm.exe'
+    if (-not (Test-Path $installer)) {
+        Warn "Cannot repair the service: $installer is missing."
+        return $false
+    }
+    Write-Report "       Re-running install-service.ps1 (this can take up to two minutes)..."
+    try {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer `
+            -AppDir $AppDir -NssmPath $nssm -EnvFile $envPath -LogsDir $LogsDir -Port $Port
+        if ($LASTEXITCODE -eq 0) {
+            Write-Report "       install-service.ps1 reported success."
+            return $true
+        }
+        Warn "install-service.ps1 exited with code $LASTEXITCODE; see $(Join-Path $LogsDir 'install-service.log')."
+    } catch {
+        Warn "Repair attempt failed: $($_.Exception.Message)"
+    }
+    return $false
+}
+
+function Test-Health {
+    param([int]$HealthPort)
+    $result = [pscustomobject]@{ Ok = $false; Status = 0; Detail = '' }
+    $url = "http://127.0.0.1:$HealthPort/api/health"
+    try {
+        $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+        $result.Status = [int]$response.StatusCode
+        try {
+            $body = $response.Content | ConvertFrom-Json
+            if ($body.ok) {
+                $result.Ok = $true
+            } elseif ($body.database -and $body.database.error) {
+                $result.Detail = "database unreachable: $($body.database.error)"
+            }
+        } catch {
+            $result.Ok = ($response.StatusCode -eq 200)
+        }
+    } catch {
+        $response = $_.Exception.Response
+        if ($response) {
+            try {
+                $stream = $response.GetResponseStream()
+                $reader = New-Object System.IO.StreamReader($stream)
+                $text = $reader.ReadToEnd()
+                $reader.Dispose()
+                $body = $text | ConvertFrom-Json
+                $result.Status = [int]$body.StatusCode
+                if ($body.database -and $body.database.error) {
+                    $result.Detail = "database unreachable: $($body.database.error)"
+                } else {
+                    $result.Detail = $text
+                }
+            } catch {
+                $result.Detail = $_.Exception.Message
+            }
+        } else {
+            $result.Detail = $_.Exception.Message
+        }
+    }
+    return $result
+}
+
+$currentPrincipal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+$isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+# The shortcut cannot launch an elevated process, so -Repair relaunches itself.
+if ($Repair -and -not $isAdmin) {
+    try {
+        $elevated = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Repair"
+        if ($AppDir) { $elevated += " -AppDir `"$AppDir`"" }
+        if ($ConfigDir) { $elevated += " -ConfigDir `"$ConfigDir`"" }
+        if ($LogsDir) { $elevated += " -LogsDir `"$LogsDir`"" }
+        if ($Port -gt 0) { $elevated += " -Port $Port" }
+        Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $elevated | Out-Null
+        exit 2
+    } catch {
+        Write-Host "Could not start an elevated check: $($_.Exception.Message)"
+        Write-Host "Run this shortcut with 'Run as administrator' to allow repairs."
+    }
+}
+
+Write-Report "DOTr HRIS - installation check"
+Write-Report "  Time:    $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+Write-Report "  App dir: $AppDir"
+Write-Report "  Config:  $ConfigDir"
+Write-Report "  Admin:   $isAdmin"
+Write-Report "  Repair:  $([bool]$Repair)"
+Write-Report ''
+
+# --- 1. Application payload -------------------------------------------------
+$exeVersion = 'unknown'
+if (Test-Path $appExe) {
+    try { $exeVersion = (Get-Item $appExe).VersionInfo.FileVersion } catch {}
+    Pass "Application executable found (version $exeVersion)."
+} else {
+    $anyExe = Get-ChildItem -Path $AppDir -Filter '*.exe' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike 'unins*' -and $_.Name -ne 'nssm.exe' } |
+        Select-Object -First 1
+    if ($anyExe) {
+        $appExe = $anyExe.FullName
+        Pass "Application executable found: $($anyExe.Name) (expected 'DOTr HRIS.exe')."
+    } else {
+        Fail "Application executable missing from $AppDir. Re-run the setup file."
+    }
+}
+
+$requiredFiles = @(
+    @{ Path = 'resources\backend\server.js'; Label = 'backend server.js' },
+    @{ Path = 'resources\backend\node_modules\express\package.json'; Label = 'backend dependencies (express)' },
+    @{ Path = 'resources\frontend\dist\index.html'; Label = 'frontend build' },
+    @{ Path = 'resources\shared\tableIII.json'; Label = 'shared/tableIII.json' },
+    @{ Path = 'tools\nssm.exe'; Label = 'service manager (nssm.exe)' },
+    @{ Path = 'scripts\install-service.ps1'; Label = 'install-service.ps1' }
+)
+foreach ($item in $requiredFiles) {
+    $full = Join-Path $AppDir $item.Path
+    if (Test-Path $full) {
+        Pass "Found $($item.Label)."
+    } else {
+        Fail "Missing $($item.Label) at $full. Re-run the setup file (a partial copy or an antivirus quarantine can cause this)."
+    }
+}
+
+# --- 2. Configuration -------------------------------------------------------
+if (Test-Path $envPath) {
+    Pass "Configuration found: $envPath"
+} else {
+    Fail "Configuration missing: $envPath. Re-run the setup file to generate it."
+}
+
+$envMap = Read-EnvFile -Path $envPath
+if ($envMap.Count -gt 0) {
+    $requiredKeys = @('SESSION_SECRET', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER')
+    foreach ($key in $requiredKeys) {
+        if (-not $envMap.ContainsKey($key) -or -not $envMap[$key]) {
+            Fail "Configuration key $key is missing or empty in $envPath."
+        } elseif ($envMap[$key] -match '^__[A-Z0-9_]+__$') {
+            Fail "Configuration key $key still has its placeholder value in $envPath."
+        }
+    }
+    if ($envMap.ContainsKey('SESSION_SECRET') -and $envMap['SESSION_SECRET'].Length -lt 32) {
+        Fail "SESSION_SECRET in $envPath is shorter than 32 characters; the backend may refuse to start."
+    }
+    if (-not $envMap.ContainsKey('DB_PASSWORD') -or -not $envMap['DB_PASSWORD']) {
+        Warn "DB_PASSWORD is empty in $envPath. This is only correct for a MySQL root account with no password."
+    }
+    $placeholderWarnings = @(Get-Content $envPath -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*#\s*WARNING: new keys need a value' })
+    if ($placeholderWarnings.Count -gt 0) {
+        Warn "New configuration keys still need values: $($placeholderWarnings -join ' ')"
+    }
+
+    if ($Port -le 0 -and $envMap.ContainsKey('PORT') -and $envMap['PORT'] -match '^\d+$') {
+        $Port = [int]$envMap['PORT']
+    }
+}
+if ($Port -le 0) { $Port = 5000 }
+
+# --- 3. Database ------------------------------------------------------------
+$dbHost = if ($envMap.ContainsKey('DB_HOST') -and $envMap['DB_HOST']) { $envMap['DB_HOST'] } else { 'localhost' }
+$dbPort = 3306
+if ($envMap.ContainsKey('DB_PORT') -and $envMap['DB_PORT'] -match '^\d+$') { $dbPort = [int]$envMap['DB_PORT'] }
+$isLocalDb = @('localhost', '127.0.0.1', '::1', '.') -contains $dbHost
+
+if (Test-TcpPort -TargetHost $dbHost -TargetPort $dbPort) {
+    Pass "Database server reachable at ${dbHost}:$dbPort."
+} else {
+    Fail "No database server answers at ${dbHost}:$dbPort. Start the MySQL service (e.g. MySQL84) and run this check again."
+}
+
+if ($isLocalDb) {
+    $mysqlServices = @(Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue)
+    if ($mysqlServices.Count -eq 0) {
+        Warn "No MySQL* Windows service is registered, but something answers on ${dbHost}:$dbPort. That is fine only if MySQL runs another way."
+    } else {
+        $stopped = @($mysqlServices | Where-Object { $_.Status -ne 'Running' })
+        if ($stopped.Count -gt 0) {
+            $names = ($stopped | ForEach-Object { "$($_.Name) ($($_.Status))" }) -join ', '
+            Fail "MySQL service not running: $names. Start it, then re-run this check."
+            if ($Repair -and $isAdmin) {
+                foreach ($svc in $stopped) {
+                    try {
+                        Start-Service -Name $svc.Name
+                        Pass "Started MySQL service $($svc.Name)."
+                    } catch {
+                        Warn "Could not start MySQL service $($svc.Name): $($_.Exception.Message)"
+                    }
+                }
+            }
+        } else {
+            $names = ($mysqlServices | ForEach-Object { $_.Name }) -join ', '
+            Pass "MySQL service running: $names"
+        }
+    }
+}
+
+# --- 4. Backend service -----------------------------------------------------
+$service = Get-BackendService
+$serviceHealthy = $false
+
+if (-not $service) {
+    Fail "$serviceName service is not installed. This is why the backend is missing: the setup step that registers it did not complete."
+    if ($Repair -and $isAdmin) {
+        Write-Report "       Attempting repair..."
+        if (Invoke-ServiceRepair) { $service = Get-BackendService }
+        if (-not $service) {
+            $tail = Get-LogTail -Path (Join-Path $LogsDir 'install-service.log') -Lines 20
+            if ($tail) { Write-Report "       install-service.log (tail):`r`n$tail" }
+        }
+    } else {
+        Write-Report "       Run this check as administrator (or use the Start Menu shortcut) to let it retry the service install."
+    }
+}
+
+if ($service) {
+    $servicePath = Get-BackendServicePath
+    if ($servicePath -and $servicePath.ToLower().IndexOf($AppDir.ToLower()) -lt 0) {
+        Warn "$serviceName is registered against another installation: $servicePath"
+    }
+    if ($service.Status -eq 'Running') {
+        Pass "$serviceName service is running."
+        $serviceHealthy = $true
+    } else {
+        Fail "$serviceName service is $($service.Status) (expected Running)."
+        if ($Repair -and $isAdmin) {
+            Write-Report "       Attempting repair..."
+            if (Invoke-ServiceRepair) {
+                $service = Get-BackendService
+                if ($service -and $service.Status -eq 'Running') {
+                    Pass "$serviceName service is running after repair."
+                    $serviceHealthy = $true
+                }
+            }
+        }
+        if (-not $serviceHealthy) {
+            $tail = Get-LogTail -Path (Join-Path $LogsDir 'backend-err.log') -Lines 15
+            if ($tail) { Write-Report "       backend-err.log (tail):`r`n$tail" }
+        }
+    }
+}
+
+# --- 5. Backend health ------------------------------------------------------
+if ($serviceHealthy) {
+    $health = Test-Health -HealthPort $Port
+    if ($health.Ok) {
+        Pass "Backend health check passed on http://127.0.0.1:$Port/api/health."
+    } else {
+        $detail = if ($health.Detail) { " ($($health.Detail))" } else { '' }
+        Fail "Backend did not answer /api/health on port ${Port}${detail}."
+        if ($health.Detail -like '*database unreachable*') {
+            Write-Report "       Fix the database credentials in $envPath, then restart the $serviceName service."
+        }
+        $tail = Get-LogTail -Path (Join-Path $LogsDir 'backend-err.log') -Lines 15
+        if ($tail) { Write-Report "       backend-err.log (tail):`r`n$tail" }
+    }
+}
+
+# --- Summary ----------------------------------------------------------------
+Write-Report ''
+if ($failures -eq 0) {
+    $suffix = if ($warnings -gt 0) { " ($warnings warning(s))" } else { '' }
+    Write-Report "RESULT: PASS - DOTr HRIS is installed and the backend is healthy$suffix."
+} else {
+    Write-Report "RESULT: FAIL - $failures problem(s), $warnings warning(s). See $(Join-Path $LogsDir 'install-service.log') and $(Join-Path $LogsDir 'backend-err.log')."
+}
+
+Save-Report
+if ($failures -gt 0) { exit 1 }
+exit 0

@@ -31,12 +31,14 @@
   `digest`; `updates:install` only accepts the exact file downloaded this session. Remaining: sign
   releases (Authenticode) and/or ensure releases publish the `sha256:` digest.
 
-- [ ] **4. Failures still reach Finish silently.**
-  Inno's `[Run]` ignores exit codes for all three post-install scripts, so a failed DB step
-  (`setup-database.log`), config generation, or service/health check (`install-service.log`,
-  `backend-err.log`) is only discoverable by reading files. Fix: run the steps from `[Code]`
-  (`CurStepChanged(ssPostInstall)`) and show a `MsgBox` with the failing log tail, or write a
-  compact `install-summary.txt` and open it on failure. Keep the per-step logs either way.
+- [x] **4. Failures still reach Finish silently.** *(done 2026-12-11)*
+  `CurStepChanged(ssPostInstall)` now runs `installer/scripts/check-install.ps1 -Repair`, which
+  verifies payload files, `.env`, MySQL, the `HRIS-Backend` registration/state and `/api/health`,
+  retries a missing/stopped service, writes `Logs\install-check.txt`, and returns non-zero on
+  failure; setup then shows a `MsgBox` with every `[FAIL]` line (silent installs keep the report).
+  The same check is re-runnable from Start Menu → DOTr HRIS → Check installation. Remaining:
+  `setup-database.ps1` and `init-config.ps1` still run in `[Run]`, so their own failures only appear
+  indirectly through the check (a broken config or DB shows up in `install-check.txt`).
 
 - [ ] **7. Least-privilege database user (currently `root`).**
   The app, `mysqldump` backups (`backend/utils/backupService.js` dumps only `DB_NAME`) and the

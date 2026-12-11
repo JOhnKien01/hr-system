@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$NssmPath,
     [Parameter(Mandatory = $true)][string]$EnvFile,
     [Parameter(Mandatory = $true)][string]$LogsDir,
-    [int]$Port = 5000
+    [int]$Port = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +12,15 @@ if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Fo
 Start-Transcript -Path (Join-Path $LogsDir 'install-service.log') -Append | Out-Null
 if (-not (Test-Path $EnvFile)) { throw "Env file not found: $EnvFile" }
 if (-not (Test-Path $NssmPath)) { throw "NSSM not found: $NssmPath" }
+
+# The health probe must target the port the backend actually listens on, which
+# is PORT in the env file (5000 when unset). A fixed 5000 made this script throw
+# "health check failed" for an install that was healthy on a custom port.
+if ($Port -le 0) {
+    $Port = 5000
+    $portLine = Get-Content $EnvFile -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*PORT\s*=\s*(\d+)\s*$' } | Select-Object -First 1
+    if ($portLine -match '^\s*PORT\s*=\s*(\d+)\s*$') { $Port = [int]$matches[1] }
+}
 
 $serviceName = 'HRIS-Backend'
 $backendExe = Join-Path $AppDir 'DOTr HRIS.exe'

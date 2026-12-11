@@ -34,6 +34,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "..\release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "scripts\*.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "config\.env.template"; DestDir: "{app}\config"; Flags: ignoreversion
 Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\schema.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
@@ -63,6 +64,7 @@ Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\s
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
+Name: "{group}\{#AppName} (Check installation)"; Filename: "{app}\scripts\check-install.cmd"
 Name: "{group}\{#AppName} (Backend service logs)"; Filename: "{commonappdata}\HRIS\Logs"
 Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
@@ -160,6 +162,75 @@ begin
   // the service cannot restart it while setup replaces files.
   Exec('taskkill.exe', '/F /T /IM "{#AppExeName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := not ServiceRegistered();
+end;
+
+// Verifies the whole install once the [Run] steps are done. Inno ignores the
+// exit code of a [Run] entry, so a failed install-service.ps1 used to end in a
+// silent "Finish" with no HRIS-Backend service; this check is the only place
+// that failure can reach the operator.
+function RunInstallCheck(): Integer;
+var
+  ResultCode: Integer;
+  Params: String;
+begin
+  Params :=
+    '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\scripts\check-install.ps1') + '"' +
+    ' -AppDir "' + ExpandConstant('{app}') + '"' +
+    ' -ConfigDir "' + ExpandConstant('{commonappdata}\HRIS\config') + '"' +
+    ' -LogsDir "' + ExpandConstant('{commonappdata}\HRIS\Logs') + '"' +
+    ' -Repair';
+  try
+    WizardForm.StatusLabel.Caption := 'Verifying the installation...';
+  except
+  end;
+  if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Result := -1
+  else
+    Result := ResultCode;
+end;
+
+// Returns the [FAIL] lines of install-check.txt so the message box shows the
+// cause instead of only a log path.
+function FailedCheckLines(const FileName: String): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  if not FileExists(FileName) then Exit;
+  if not LoadStringsFromFile(FileName, Lines) then Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Pos('[FAIL]', Lines[I]) > 0 then
+      Result := Result + Trim(Lines[I]) + #13#10;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  CheckCode: Integer;
+  ReportPath, Problems: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+
+  CheckCode := RunInstallCheck();
+  if CheckCode = 0 then
+  begin
+    Log('Installation check passed.');
+    Exit;
+  end;
+
+  ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
+  Problems := FailedCheckLines(ReportPath);
+  if Problems = '' then
+    Problems := 'The check did not finish; open ' + ReportPath + ' for details.';
+  Log('Installation check failed: ' + Problems);
+
+  if not WizardSilent then
+    MsgBox('Setup finished, but the installation check found a problem:' + #13#10#13#10 +
+      Problems + #13#10 +
+      'The backend will not be available until this is fixed.' + #13#10#13#10 +
+      'Full report: ' + ReportPath + #13#10 +
+      'Run Start Menu > DOTr HRIS > Check installation to retry and repair.',
+      mbError, MB_OK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
