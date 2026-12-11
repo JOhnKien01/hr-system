@@ -13,13 +13,18 @@ import {
   SERVICE_RECORD_TEMPLATE_NAME,
   buildServiceRecordXLSX,
 } from "./exportServiceRecordXLSX.js";
+import {
+  LEAVE_RECORD_XLSX_TEMPLATE,
+  buildLeaveRecordXLSX,
+} from "./leaveRecordExport.js";
 import { mergeWorkbooks } from "./mergeWorkbooks.js";
 import { formatEmployeeName } from "./display.js";
 
 // The Employee Profile's "All Data" workbook and the Employees page's
-// "Full Employee Data" workbook: the three profile documents themselves,
+// "Full Employee Data" workbook: the four profile documents themselves,
 // one sheet each — the Personal Information letterhead, the official
-// Service Record form, then the Suspension Records letterhead.
+// Service Record form, the Suspension Records letterhead, then the
+// Leave Records document.
 //
 // Each sheet is built by that document's own builder and then merged into
 // one workbook, so the layouts do not drift from the single-document
@@ -29,7 +34,7 @@ import { formatEmployeeName } from "./display.js";
 const PERSONAL_SHEET = "Personal Information";
 const SERVICE_SHEET = "Service Record";
 const SUSPENSION_SHEET = "Suspension Records";
-
+const LEAVE_SHEET = "Leave Records";
 const SUSPENSION_HEADERS = [
   "NO.",
   "START DATE",
@@ -75,10 +80,11 @@ export async function buildSuspensionXLSX(
   return buildXLSXTable(templateBytes, rows);
 }
 
-// One employee's three documents as three single-sheet workbooks, in the
+// One employee's four documents as four single-sheet workbooks, in the
 // order the profile prints them. The building blocks every workbook below
-// joins, so the Personal Information, Service Record and Suspension sheets
-// are always the very documents the single-document exports write.
+// joins, so the Personal Information, Service Record, Suspension and
+// Leave Records sheets are always the very documents
+// the single-document exports write.
 export async function profileDocumentSheets(
   employee,
   related = {},
@@ -90,7 +96,6 @@ export async function profileDocumentSheets(
   const serviceTemplate =
     templateBytes.service ??
     (await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME));
-
   const personal = await buildPersonalXLSX(personalTemplate, employee);
   const service = await buildServiceRecordXLSX(
     serviceTemplate,
@@ -103,10 +108,20 @@ export async function profileDocumentSheets(
     employee,
     related.suspensions || [],
   );
+  const leaveTemplate =
+    templateBytes.leave ??
+    (await fetchTemplateBuffer(LEAVE_RECORD_XLSX_TEMPLATE));
+  const leave = await buildLeaveRecordXLSX(
+    leaveTemplate,
+    employee,
+    related.leaveRecords || [],
+    (related.leaveDetails ?? related.details) ?? null,
+  );
 
   return [
     { name: PERSONAL_SHEET, bytes: personal },
     { name: SERVICE_SHEET, bytes: service },
+    { name: LEAVE_SHEET, bytes: leave },
     { name: SUSPENSION_SHEET, bytes: suspension },
   ];
 }
@@ -124,12 +139,12 @@ export async function buildProfileAllDataXLSX(
 }
 
 // The Full Employee Data workbook (the Employees page's export button): the
-// profile's three documents for every picked employee, in the picked order —
+// profile's four documents for every picked employee, in the picked order —
 // the same documents, in the same order, as the Full Employee Data PDF.
 //
-// `related.serviceRecords` and `related.suspensions` are keyed by employee
-// id — the shape the page fetches them in for the PDF — so both formats
-// carry exactly the same histories.
+// `related.serviceRecords`, `related.suspensions` and `related.leaveRecords`
+// are keyed by employee id — the shape the page fetches them in for the
+// PDF — so both formats carry exactly the same histories.
 export async function buildFullEmployeeDataXLSX(
   employees = [],
   related = {},
@@ -146,6 +161,7 @@ export async function buildFullEmployeeDataXLSX(
         suspensions: related.suspensions
           ? related.suspensions[employeeId] ?? []
           : employee.suspension ?? [],
+        leaveRecords: related.leaveRecords?.[employeeId] ?? [],
       },
       { templateBytes },
     );

@@ -121,6 +121,30 @@ test("service record export uses A4 page dimensions", async () => {
   assert.ok(Math.abs(page.getHeight() - 841.89) < 1);
 });
 
+test("service record export repeats the agency footer inside the table edges", async () => {
+  const records = Array.from({ length: 45 }, () => ({
+    date_from: "2020-01-01",
+    designation: "Clerk",
+    status: "Permanent",
+  }));
+  const pdf = await createPdf(records);
+  assert.ok(pdf.getPageCount() > 1);
+
+  for (let index = 0; index < pdf.getPageCount(); index += 1) {
+    const text = await pageText(pdf, index);
+    assert.ok(text.includes("A7 Swamp, 3K Building"), `page ${index} address`);
+    assert.ok(text.includes("Regional Director"), `page ${index} office`);
+    assert.ok(text.includes("(074) 661 1481"), `page ${index} phone`);
+    assert.ok(text.includes("Betag, La Trinidad, Benguet"), `page ${index} second line`);
+
+    const address = /1 0 0 1 ([-\d.]+) ([-\d.]+) Tm\s+A7 Swamp/.exec(text);
+    const phone = /1 0 0 1 ([-\d.]+) ([-\d.]+) Tm\s+\(074\) 661 1481/.exec(text);
+    assert.ok(address && phone, `page ${index} footer is drawn`);
+    assert.ok(Math.abs(Number(address[1]) - 54) < 1, "address starts at the table's left edge");
+    assert.ok(Number(phone[1]) < 558, "phone stays inside the table's right edge");
+  }
+});
+
 test("service record export restores the middle-name underline", async () => {
   const pdf = await createPdf();
   const content = await pageContent(pdf, 0);

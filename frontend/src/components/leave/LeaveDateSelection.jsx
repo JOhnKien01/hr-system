@@ -260,7 +260,7 @@ export default function LeaveDateSelection({
     }
     onChange?.("particularDates", localDates);
     onChange?.("particularRemarks", localRemarks);
-    onChange?.("othersDays", othersText);
+    onChange?.("othersDays", othersText.toUpperCase());
     onClose?.();
   };
 

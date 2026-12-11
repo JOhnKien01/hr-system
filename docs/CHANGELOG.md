@@ -17,6 +17,112 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-10 — Leave record PDF prints on A4 landscape
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** The leave record PDF export now outputs A4 landscape pages (841.89 × 595.28 pt) instead of the official form's 1008 × 612 pt landscape size. The whole page — including the template letterhead and every continuation page — is scaled uniformly (≈0.835) with `setSize`/`scaleContent`/`translateContent`, the same pattern `serviceRecordForm.js` uses for portrait A4. The form was initially centred vertically; a later entry on the same date top-anchors it so the official header is not pushed down. No table coordinates, column widths, text content or XLSX export changed; the A4 choice was confirmed with the user (landscape over portrait to keep the wide table readable).
+- **Checks:** `node --test tests/leaveRecordExport.test.mjs` 12/12 pass, including a new A4 page-size assertion; `npm run build` passes. Full `npm test` is 792/814 with 22 pre-existing failures from the uncommitted working-tree changes, none in the leave-record export suite. Not verified with a physical printout.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Complete Employee Record includes Leave Record
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `src/utils/exportProfileXLSX.js`, `src/utils/mergeWorkbooks.js`, profile/list export tests.
+- **Summary:** Added the Leave Record as the 4th document in the Complete Employee Record (profile All Data + Full Employee Data list), after Suspension/Service order ends with Leave. PDF merge rotates Leave Record pages 90° (`page.setRotation(degrees(90))`) so the paper follows portrait in the merged file while the leave form content/layout stays landscape (A4 landscape page size preserved). XLSX merge adds a Leave Records sheet; `mergeWorkbooks` now merges custom `numFmts` (with id offset) so the leave template's custom format can be combined.
+- **Checks:** `profileAllDataPDF` 5/5, `profileXLSX` 10/10, `employeeListExport` 17/17, `xlsxPreview` 3/3, `fullDetailsServiceRecord` 6/6, `npm run build` pass. Full `npm test` had 9 pre-existing unrelated failing test files (leaveDateSelection, leaveInlineEdit, loginPasswordFeedback, pinAutoSubmit, positionManagement, securityPasscodeProgressive, suspensionSectionRestrictions) — unchanged by this work. No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Letterhead exports forced to exact A4
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `tests/exportPreview.test.mjs`.
+- **Summary:** The shared letterhead PDF builder now sets every page to exact A4 portrait (595.28 × 841.89 pt) rather than relying on the template's fractionally larger box (595.32 × 841.92). This covers the Personal Information and Suspension exports and every other report on that letterhead. Guard asserts exact A4 dimensions on both PDFs.
+- **Checks:** `exportPreview` + `dashboardReport` 63/63, full `npm test` 800/822 with the same 22 pre-existing failures from unrelated working-tree edits, `npm run build` passes. No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Letterhead exports use the aligned agency footer
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `tests/exportPreview.test.mjs`.
+- **Summary:** The shared letterhead PDF builder now covers the template's unaligned footer strip and redraws the same four agency contact lines on the report's own table edges: address at `MARGIN.left`, Regional Director centred between the left/right table edges, phone right-aligned, location line below. This gives the Personal Information and Suspension exports (and every other report on this letterhead) the same footer alignment as the Leave Record and Service Record PDFs. The page stamp at y 29.16 is outside the masked band and is unchanged. Guard checks the three part order and boundaries on both personal and suspension PDFs.
+- **Checks:** `exportPreview` 10/10, full `npm test` unchanged at 798/820 with the same 22 pre-existing failures from unrelated working-tree edits, `npm run build` passes. No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Service Record PDF on A4 with the agency footer
+
+- **Module:** frontend — `src/utils/serviceRecordForm.js`, `tests/serviceRecordForm.test.mjs`.
+- **Summary:** Confirmed the Service Record export already writes A4 portrait pages (595.28 × 841.89 pt, existing guard) and added the same agency contact footer the Leave Record PDF carries: address at the left, Regional Director centred, phone at the right, with the location line below, all within the record table's own edges (form x 54–558) and inside the bottom margin. Coordinates are converted from A4 points into the template space because `setSize`/`scaleContent`/`translateContent` run after drawing. The footer repeats on every page, including continuations.
+- **Checks:** focused service-record suites 40/40, full `npm test` 798/820 with the same 22 pre-existing failures from unrelated working-tree edits, `npm run build` passes. No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Leave record PDF carries the agency footer
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** Added the same agency footer the Personal Information export shows on its letterhead to every page of the leave record PDF. The first line is split into three aligned parts — "A7 Swamp, 3K Building" at the left, "Regional Director" centred, "(074) 661 1481" right-aligned — with "Betag, La Trinidad, Benguet" on the second line at the left. All three use the ledger table's own left/right edges as their boundaries (form x 18.984 to 986.16, converted to A4 space), not the page margins, so the footer lines up with the table; positions are clamped inside those edges so no text spills past the table or paper. It sits inside the 1 inch bottom margin below the certification block; text and placement are converted from A4 space into the template's coordinate space so the existing page transform still applies. Guard checks all four segments, their y position and their left-to-right order on every page of a multi-page export.
+- **Checks:** focused export suite 16/16, `npm run build` passes. No DB/breaking changes.
+
+### 2026-12-10 — Certification follows the last leave table
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** The PDF's Date Prepared / Prepared By block now sits one gap below the last table row instead of being pinned to the 1 inch footer. It still moves to its own page only when the table reaches the printable bottom and leaves no room for the signature block. Test updated to measure the gap between the lowest table rule and the certification baseline, and to confirm the block stays above the footer.
+- **Checks:** focused export suite 15/15, `npm run build` passes. No DB/breaking changes.
+
+### 2026-12-10 — Leave record PDF row height shared across pages
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** `layoutLeavePages()` now computes one row-height factor for the whole document instead of one per page. The densest page decides it, so a long ledger that spills onto another page keeps the same row height everywhere: previously a 30-entry November 2026 ledger rendered page 1 rows at ~1.2× and the two-row continuation at the 4× cap. Sparse single-page ledgers still expand to the cap. Pagination still uses base heights and reserves room for the certification on the final page. Guard added to compare the smallest record-row gap on both pages of a 30-entry export.
+- **Checks:** focused export suite 15/15, `npm run build` passes. No DB/breaking changes.
+
+### 2026-12-10 — Export total rows collapse blank cells
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** The PDF and XLSX TOTAL BALANCE rows now use the same collapsed layout as the on-screen footer: label across A:I, VL balance in J, one spacer over K:M, SL balance in N, one spacer over O:P. The PDF keeps only the six boundaries for those cells (others suppressed on the total row) and centres the label across A:I; the XLSX emits merges `A:I`, `K:M`, `O:P` for each closing row. Both balances stay under their own BALANCE columns, and the XLSX merge-count guard was updated for the two new spacer ranges per year.
+- **Checks:** focused export suite 14/14, `npm run build` passes. No DB/breaking changes.
+
+### 2026-12-10 — Leave ledger footer drops blank cells
+
+- **Module:** frontend — `src/components/leave/LeaveLedgerTable.jsx`, `tests/leaveInlineEdit.test.mjs`.
+- **Summary:** The on-screen TOTAL BALANCE footer no longer uses six separate blank `<td />` cells. The three columns between the VL and SL balances and the three after SL are now each one `<td colSpan={3} />`, so the SL figure stays under the SL **Balance** column (column 15) instead of drifting into ABS UND W/O PAY. The footer keeps five cells total: label, VL balance, spacer, SL balance, spacer. PDF and XLSX total rows are unchanged. Guard in `tests/leaveInlineEdit.test.mjs` asserts each cell's column span.
+- **Checks:** new guard passes; focused leave suite 31/32 with the same pre-existing `PARTICULARS_FIELDS` failure from unrelated working-tree edits. No DB/breaking changes.
+
+### 2026-12-10 — Leave ledger total label shortened
+
+- **Module:** frontend — `src/components/leave/LeaveLedgerTable.jsx`, `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** The closing row label now reads "TOTAL BALANCE" instead of "Total Balance for the year" in the on-screen ledger, the PDF export and the XLSX export, keeping all three surfaces consistent. The label is centred in its cell on all three: the UI footer cell uses `text-align: center`, the PDF label uses `drawCentered` across the Period column, and the XLSX label gets a centred copy of column A's format. Closing balance values, year grouping and row layout are untouched.
+- **Checks:** focused leave-export suite 14/14 pass. No DB/breaking changes.
+
+### 2026-12-10 — Leave record header inside the one-inch top margin
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`.
+- **Summary:** Clarified the top spacing: the header must sit *inside* the 1 inch top margin, not on its lower boundary. `headerMargin` is 20 pt, so the logo/heading starts 20 pt from the page top while the employee name block lands ~84 pt (just past 1 inch) and the ledger table ~129 pt from the top. Side (0.5 in) and footer (1 in) margins, row expansion and certification anchoring are unchanged. Test guard restored to the 14 pt header margin.
+- **Checks:** focused suite 14/14, `npm run build` passes. Full `npm test` unchanged (794/816, same 22 pre-existing unrelated failures). No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Leave record PDF top margin set to one inch
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** Set the header margin to 1 inch (72 pt) so the official logo/heading block starts at the one-inch top line, matching the 1 inch footer and 0.5 inch side margins. `offsetY` follows from that target, so the header, name block and table move down together; the table still expands to the printable bottom and the certification stays above the footer. Test guard updated from a 14 pt to a 72 pt header margin.
+- **Checks:** focused suite 14/14, `npm run build` passes. Full `npm test` result unchanged (794/816, same 22 pre-existing unrelated failures). No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Leave record PDF printing margins
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** Set the leave record PDF's printable margins to 0.5 inch (36 pt) on each side and 1 inch (72 pt) at the foot. The A4 fit scale is now derived from the printable width (`width - 2 * sideMargin`) instead of the full page width, so the form is centred inside those side margins; the header margin stays 14 pt. The printable-bottom conversion already drives row expansion and the anchored certification block, so the table and signature now stop above the 1 inch footer. Test helpers now read the page transform's x and y separately.
+- **Checks:** focused suite 14/14, including new assertions for the 36 pt side margin and the 1 inch footer; `npm run build` passes. Full `npm test` 794/816 with the same 22 pre-existing failures from unrelated working-tree edits. No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Leave record PDF fills the A4 page
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** Tightened the A4 layout so the official letterhead starts 14 pt from the top (was ~48 pt), the employee block and table keep their original form positions, and the leave ledger now uses the printable height down to a 22 pt bottom margin. `layoutLeavePages()` paginates at base row heights against a certification-reserved bottom, then stretches every row and gap on a page by one capped factor (max 4× rows, 1.5× text) so a short ledger expands and a long one continues without shrinking. The certification block is anchored to the bottom margin instead of following a short table directly. Logos, heading text, employee fields, columns, borders, blue year rows, balances and the XLSX export are unchanged; 42 entries now use two pages instead of three.
+- **Checks:** focused suite 14/14 (new guards for header margin, expanded rows and near-bottom content; multi-page assertion updated to 2 pages), `npm run build` passes. Full `npm test` 794/816 with the same 22 pre-existing failures from unrelated working-tree edits. No physical printout checked.
+- **DB/breaking changes:** none.
+
+### 2026-12-10 — Leave record PDF header moved to the top of the A4 page
+
+- **Module:** frontend — `src/utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`.
+- **Summary:** Corrected the A4 conversion so the scaled form is top-anchored instead of vertically centred. `PDF_A4_PAGE.offsetY` is now `height - sourceHeight * scale` (~84.13 pt) rather than half of that (~42.07 pt), which pulled the official letterhead up from ~90 pt to ~48 pt below the page top on every page. Letterhead content, logo images, heading text, employee fields, table coordinates and the A4 landscape page size are unchanged; the slack from fitting the wide form by width now sits below the table, not above the header. No HTML/preview-only change.
+- **Checks:** new guard parses the logo's transformed `cm` and page transform and asserts the header top margin stays under 60 pt on every page of a 3-page export (old value 90.4 pt failed it); focused suite 13/13, `npm run build` passes. No physical printout checked.
+- **DB/breaking changes:** none.
+
 ### 2026-12-10 — Packaged Google sign-in: use localhost origin + robust redirect allow-list
 
 - **Module:** desktop — `desktop/main.js`; backend — `backend/utils/googleOAuth.js`.

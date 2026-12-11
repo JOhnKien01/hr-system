@@ -97,7 +97,40 @@ function appendCollection(stylesXml, name, extra) {
   );
 }
 
-// An xf's font/fill/border/xf references move onto the base workbook.
+// Appends the extra workbook's numFmt entries onto the base table,
+// shifting their ids so the base's ids stay valid.
+function mergeNumFmts(stylesXml, extraStyles) {
+  const baseCount = countCollection(stylesXml, "numFmts");
+  let base = readCollection(stylesXml, "numFmts");
+
+  if (!base) {
+    stylesXml = stylesXml.replace(
+      /(<styleSheet\b[^>]*>)/,
+      `$1<numFmts count="0"></numFmts>`,
+    );
+    base = { attrs: ` count="0"`, inner: "" };
+  }
+
+  const extra = readCollection(extraStyles, "numFmts");
+  if (!extra || !extra.count) return stylesXml;
+
+  const entries = [...extra.inner.matchAll(/<numFmt\b[^>]*\/>/g)].map((match) =>
+    match[0].replace(
+      /\bnumFmtId="(\d+)"/,
+      (_, id) => `numFmtId="${Number(id) + baseCount}"`,
+    ),
+  );
+
+  const inner = base.inner + entries.join("");
+  const count = baseCount + entries.length;
+  stylesXml = stylesXml.replace(
+    /<numFmts\b[^>]*>[\s\S]*?<\/numFmts>/,
+    `<numFmts count="${count}">${inner}</numFmts>`,
+  );
+  return stylesXml;
+}
+
+// An xf's font/fill/border/xf/numFmtId references move onto the base workbook.
 const offsetXf = (xf, offsets) =>
   xf
     .replace(/\bfontId="(\d+)"/g, (_, id) => `fontId="${Number(id) + offsets.fonts}"`)
@@ -109,6 +142,10 @@ const offsetXf = (xf, offsets) =>
     .replace(
       /\bxfId="(\d+)"/g,
       (_, id) => `xfId="${Number(id) + offsets.cellStyleXfs}"`,
+    )
+    .replace(
+      /(\s)numFmtId="(\d+)"/,
+      (_, space, id) => `${space}numFmtId="${Number(id) + (offsets.numFmt ?? 0)}"`,
     );
 
 const XF_PATTERN = /<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g;
@@ -282,16 +319,20 @@ export async function mergeWorkbooks(documents = []) {
 
     const extraStyles = await readText(zip, STYLES);
     if (!extraStyles) throw new Error(`${document.name} has no styles`);
-    if (/<numFmts\b/.test(extraStyles)) {
-      throw new Error(`${document.name} uses custom number formats`);
-    }
 
     // ── Styles ─────────────────────────────────────────────────────────
+    // Custom number formats: merge them onto the base table, shifting
+    // their ids, before the extra's cellXfs are offset.
+    const numFmtOffset = countCollection(stylesXml, "numFmts");
+    if (/<numFmts\b/.test(extraStyles)) {
+      stylesXml = mergeNumFmts(stylesXml, extraStyles);
+    }
     const offsets = {
       fonts: countCollection(stylesXml, "fonts"),
       fills: countCollection(stylesXml, "fills"),
       borders: countCollection(stylesXml, "borders"),
       cellStyleXfs: countCollection(stylesXml, "cellStyleXfs"),
+      numFmt: numFmtOffset,
     };
     const cellXfsBase = countCollection(stylesXml, "cellXfs");
 
@@ -308,7 +349,7 @@ export async function mergeWorkbooks(documents = []) {
       stylesXml = appendCollection(stylesXml, "cellStyleXfs", {
         ...styleXfs,
         inner: styleXfs.inner.replace(XF_PATTERN, (xf) =>
-          offsetXf(xf, { fonts: offsets.fonts, fills: offsets.fills, borders: offsets.borders, cellStyleXfs: 0 }),
+          offsetXf(xf, { fonts: offsets.fonts, fills: offsets.fills, borders: offsets.borders, cellStyleXfs: 0, numFmt: numFmtOffset }),
         ),
       });
     }
@@ -329,7 +370,7 @@ export async function mergeWorkbooks(documents = []) {
         .map(([tag]) => tag)
         .filter((tag) => {
           const name = /\bname="([^"]*)"/.exec(tag)?.[1];
-          return name && !stylesXml.includes(`<cellStyle name="${name}"`);
+          return !stylesXml.includes(`<cellStyle name="${name}"`);
         })
         .map((tag) =>
           tag.replace(
@@ -347,7 +388,6 @@ export async function mergeWorkbooks(documents = []) {
         });
       }
     }
-
     // ── Sheet, its relationships, drawing and images ───────────────────
     sheetCount += 1;
     const sharedStrings = readSharedStrings(

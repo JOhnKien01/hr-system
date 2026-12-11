@@ -78,6 +78,55 @@ const FORM = {
   },
 };
 
+// The agency contact footer the Personal Information and Leave Record PDFs
+// carry. It uses the record table's own edges and sits below the certification
+// block; A4 points are converted into the template's coordinate space because
+// the page transform is applied after every page is drawn.
+const AGENCY_FOOTER = {
+  size: 8.04,
+  firstY: 47.4,
+  secondY: 38.28,
+  left: "A7 Swamp, 3K Building",
+  center: "Regional Director",
+  right: "(074) 661 1481",
+  second: "Betag, La Trinidad, Benguet",
+};
+
+const drawAgencyFooter = (page, font) => {
+  const size = AGENCY_FOOTER.size / PAGE.scale;
+  const toFormX = (x) => (x - PAGE.offsetX) / PAGE.scale;
+  const left = PAGE.offsetX + PAGE.scale * FORM.table.columns[0];
+  const right = PAGE.offsetX + PAGE.scale * FORM.table.columns.at(-1);
+
+  const place = (text, align, y) => {
+    const width = font.widthOfTextAtSize(text, AGENCY_FOOTER.size);
+    const maxX = right - width;
+    const x = Math.min(
+      maxX,
+      Math.max(
+        left,
+        align === "center"
+          ? (left + right - width) / 2
+          : align === "right"
+            ? maxX
+            : left
+      )
+    );
+    page.drawText(text, {
+      x: toFormX(x),
+      y: y / PAGE.scale,
+      size,
+      font,
+      color: rgb(0, 0, 0),
+    });
+  };
+
+  place(AGENCY_FOOTER.left, "left", AGENCY_FOOTER.firstY);
+  place(AGENCY_FOOTER.center, "center", AGENCY_FOOTER.firstY);
+  place(AGENCY_FOOTER.right, "right", AGENCY_FOOTER.firstY);
+  place(AGENCY_FOOTER.second, "left", AGENCY_FOOTER.secondY);
+};
+
 const safe = (value) => (value === null || value === undefined ? "" : String(value));
 const birthDateText = (value) => {
   const text = safe(value);
@@ -177,6 +226,7 @@ export async function buildServiceRecordPDF(
   details = {},
   { templateBytes = null } = {},
 ) {
+  serviceRecords = Array.isArray(serviceRecords) ? serviceRecords : [];
   const bytes = templateBytes ?? (await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME));
   const pdfDoc = await PDFDocument.load(bytes);
 
@@ -679,6 +729,7 @@ export async function buildServiceRecordPDF(
   }
 
   pdfDoc.getPages().forEach((page) => {
+    drawAgencyFooter(page, font);
     page.setSize(PAGE.width, PAGE.height);
     page.scaleContent(PAGE.scale, PAGE.scale);
     page.translateContent(PAGE.offsetX, 0);

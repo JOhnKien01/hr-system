@@ -717,12 +717,8 @@ test("the PDF is the official letterhead, A4 portrait, with every section", asyn
   assert.ok(text.includes("Pedro Reyes"));
   assert.ok(text.includes("Turns 65 on January 5, 2028"));
 
-  // Page numbers on every page, under the letterhead's own footer.
-  assert.ok(text.includes("Page 1 of"), "the first page is numbered");
-  assert.ok(
-    text.includes(`Page ${doc.getPageCount()} of ${doc.getPageCount()}`),
-    "the last page is numbered",
-  );
+  // The footer carries the agency contact block only — no page stamp.
+  assert.ok(!/Page \d+ of \d+/.test(text), "the export prints no page numbers");
 });
 
 test("an empty dashboard prints its messages instead of blank areas", async () => {
@@ -1353,7 +1349,7 @@ test("the PDF prints only the selected sections, header and pages intact", async
   assert.ok(text.includes("Generated: October 23, 2026"), "the date stays");
   assert.ok(text.includes("EMPLOYEE STATUS"));
   assert.ok(text.includes("62.5"), "the kept section keeps its shares");
-  assert.ok(text.includes("Page 1 of 1"));
+  assert.ok(!/Page \d+ of \d+/.test(text), "the export prints no page numbers");
 
   // Every other section's heading, chart and rows are gone.
   for (const heading of [
@@ -1393,11 +1389,7 @@ test("a long selected list still paginates with the letterhead", async () => {
   const { doc, text } = await documentText(blob);
 
   assert.ok(doc.getPageCount() > 1, "the list runs onto more pages");
-  assert.ok(text.includes("Page 1 of"), "pages are renumbered");
-  assert.ok(
-    text.includes(`Page ${doc.getPageCount()} of ${doc.getPageCount()}`),
-    "the last page is numbered",
-  );
+  assert.ok(!/Page \d+ of \d+/.test(text), "the pages carry no page stamp");
   assert.ok(!text.includes("RETIREMENT MONITORING"));
 });
 
@@ -1416,7 +1408,7 @@ test("deselecting everything still prints the report's header", async () => {
 
   assert.equal(doc.getPageCount(), 1);
   assert.ok(text.includes("HUMAN RESOURCE DASHBOARD"));
-  assert.ok(text.includes("Page 1 of 1"));
+  assert.ok(!/Page \d+ of \d+/.test(text));
 });
 
 test("the PDF prints only the detail lists that are checked", async () => {
@@ -1448,7 +1440,7 @@ test("the PDF prints only the detail lists that are checked", async () => {
   assert.ok(!text.includes("RECENT PROMOTIONS"));
   assert.ok(!text.includes("RETIREMENT MONITORING"));
   assert.ok(!text.includes("Employee Names by Employment Category"));
-  assert.ok(text.includes("Page 1 of 1"));
+  assert.ok(!/Page \d+ of \d+/.test(text));
 });
 
 test("the vacancy and promotion detail tables print their picked columns", async () => {
@@ -1522,7 +1514,7 @@ test("a long place of assignment wraps instead of being cut off", async () => {
   }
 });
 
-test("a long employee list paginates with the letterhead and page numbers", async () => {
+test("a long employee list paginates with the letterhead", async () => {
   const many = Array.from({ length: 120 }, (_, index) => ({
     employee_id: `E-${index + 1}`,
     full_name: `Employee ${String(index + 1).padStart(3, "0")}`,
@@ -1546,10 +1538,7 @@ test("a long employee list paginates with the letterhead and page numbers", asyn
   assert.ok(doc.getPageCount() > 1, "the roster runs onto more pages");
   assert.ok(text.includes("Employee 001"));
   assert.ok(text.includes("Employee 120"), "the last employee still prints");
-  assert.ok(
-    text.includes(`Page ${doc.getPageCount()} of ${doc.getPageCount()}`),
-    "the pages are renumbered",
-  );
+  assert.ok(!/Page \d+ of \d+/.test(text), "the pages carry no page stamp");
 
   // Every page keeps the letterhead's four logos.
   for (let index = 0; index < doc.getPageCount(); index += 1) {
@@ -2171,8 +2160,5 @@ test("the complete organizational units list paginates with its header repeated"
   );
   assert.ok(text.includes("All Organizational Units Combined"));
   assert.ok(text.includes("Organizational Unit Number 59"), "the last unit prints");
-  assert.ok(
-    text.includes(`Page ${doc.getPageCount()} of ${doc.getPageCount()}`),
-    "the last page is numbered",
-  );
+  assert.ok(!/Page \d+ of \d+/.test(text), "the pages carry no page stamp");
 });

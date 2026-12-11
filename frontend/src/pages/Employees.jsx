@@ -38,6 +38,7 @@ import {
 } from "../api/employeeApi";
 
 import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
+import { getEmployeeLeaveLedger } from "../api/leaveApi";
 
 import ExportMenu from "../components/ui/ExportMenu";
 import ExportPreviewModal from "../components/ui/ExportPreviewModal";
@@ -61,6 +62,13 @@ import {
   createServiceRecordDetails,
   SERVICE_RECORD_DETAIL_FIELDS,
 } from "../utils/serviceRecordForm";
+import {
+  exportEmployeeLeaveRecordsPDF,
+  exportEmployeeLeaveRecordsXLSX,
+  buildLeaveRecordXLSXPreview,
+  createLeaveRecordDetails,
+  LEAVE_RECORD_DETAIL_FIELDS,
+} from "../utils/leaveRecordExport";
 import {
   exportFullEmployeeDataXLSX,
   fullEmployeeDataXlsxPreview,
@@ -908,6 +916,16 @@ export default function EmployeesPage() {
   const usingSelected = selectedIds.size > 0 && exportScope === "selected";
   const scopeEmployees = usingSelected ? selectedEmployees : sortedEmployees;
 
+  // The one employee the single-employee documents (Service Record, Leave
+  // Record) are about. A ticked row counts even when the scope toggle still
+  // says "All in view": those forms cannot cover a whole roster, and a checked
+  // row is the user's clearest statement of who they mean.
+  const singleRecordEmployee = useMemo(() => {
+    if (selectedEmployees.length === 1) return selectedEmployees[0];
+    if (scopeEmployees.length === 1) return scopeEmployees[0];
+    return null;
+  }, [selectedEmployees, scopeEmployees]);
+
   const filtersActive = Boolean(
     search ||
       operatingUnit.length ||
@@ -996,6 +1014,47 @@ export default function EmployeesPage() {
     return Object.fromEntries(entries);
   }, []);
 
+  // Leave records for the full export, keyed by employee id and retried
+  // like the service records and suspensions.
+  const leaveRecordsCache = useRef(new Map());
+
+  const loadLeaveRecords = useCallback(async (list) => {
+    const entries = await Promise.all(
+      list.map(async (employee) => {
+        const employeeId = employee.employee_id;
+        const cache = leaveRecordsCache.current;
+
+        if (!cache.has(employeeId)) {
+          cache.set(
+            employeeId,
+            (async () => {
+              try {
+                const response = await getEmployeeLeaveLedger(employeeId);
+                const byYear = response?.recordsByYear;
+                if (byYear && typeof byYear === "object") {
+                  const records = Object.values(byYear).flat().filter(Boolean);
+                  if (records.length) return records;
+                }
+                return Array.isArray(response?.records) ? response.records : [];
+              } catch (error) {
+                console.error(
+                  `Failed to load leave records for employee ${employeeId}:`,
+                  error,
+                );
+                cache.delete(employeeId);
+                return [];
+              }
+            })(),
+          );
+        }
+
+        return [employeeId, await cache.get(employeeId)];
+      }),
+    );
+
+    return Object.fromEntries(entries);
+  }, []);
+
   // `list` is the employees the export covers — the picked ones for the
   // Full Employee Data export, the whole scope for the others.
   const handleExport = async (variant, format, list = scopeEmployees) => {
@@ -1005,18 +1064,20 @@ export default function EmployeesPage() {
       // Full Employee Data carries each employee's own Service Record and
       // Suspension history in BOTH formats — the same documents the profile
       // exports, so the PDF and the workbook hold the same records.
-      const [serviceRecords, suspensions] =
+      const [serviceRecords, suspensions, leaveRecords] =
         variant === "full"
           ? await Promise.all([
               loadServiceRecords(list),
               loadSuspensionHistory(list),
+              loadLeaveRecords(list),
             ])
-          : [null, null];
+          : [null, null, null];
 
       if (format === "pdf") {
         fileContent = await exportEmployeeListPDF(list, variant, {
           serviceRecords,
           suspensions,
+          leaveRecords,
         });
       } else if (format === "xlsx") {
         const result =
@@ -1025,6 +1086,7 @@ export default function EmployeesPage() {
             : await exportFullEmployeeDataXLSX(list, {
                 serviceRecords,
                 suspensions,
+                leaveRecords,
               });
 
         if (!result) return null;
@@ -1071,14 +1133,45 @@ export default function EmployeesPage() {
     [exportPreview?.categoryId, selectedExportEmployees, scopeEmployees],
   );
 
-  const previewKey = useMemo(
-    () => previewSignature(exportPreview?.categoryId, previewEmployees),
-    [exportPreview?.categoryId, previewEmployees],
+  // The Leave Record's header and ledger. The ledger is loaded when the export
+  // opens, so its key covers those rows — otherwise the preview keeps showing
+  // the blank form.
+  const [leaveRecordRecords, setLeaveRecordRecords] = useState([]);
+  const [leaveRecordEdits, setLeaveRecordEdits] = useState(null);
+
+  const leaveRecordPreviewKey = useMemo(
+    () => previewSignature("leave", leaveRecordRecords),
+    [leaveRecordRecords],
   );
+
+  const previewKey =
+    exportPreview?.categoryId === "leave"
+      ? leaveRecordPreviewKey
+      : previewSignature(exportPreview?.categoryId, previewEmployees);
 
   // The Service Record details the HR officer may edit before the form is
   // written — they start from the employee's own values.
   const [serviceRecordDetails, setServiceRecordDetails] = useState(null);
+
+  // The Leave Record's certification values. They start from the employee and
+  // the ledger (place of assignment, the ledger's oldest date, today's date)
+  // and the HR officer's edits override them.
+  const leaveRecordDetails = useMemo(
+    () => ({
+      ...createLeaveRecordDetails(singleRecordEmployee, leaveRecordRecords),
+      ...(leaveRecordEdits || {}),
+    }),
+    [singleRecordEmployee, leaveRecordRecords, leaveRecordEdits],
+  );
+
+  // The Leave Record needs every year of the ledger, from one request per
+  // employee (the ledger endpoint returns the whole history).
+  const leaveRecordOf = useCallback(async () => {
+    const employee = singleRecordEmployee;
+    if (!employee) return { employee: null, records: [] };
+    const records = await loadLeaveRecords([employee]);
+    return { employee, records: records[employee.employee_id] || [] };
+  }, [singleRecordEmployee, loadLeaveRecords]);
 
   const openExportPreview = (categoryId) => {
     if (scopeEmployees.length === 0) {
@@ -1093,7 +1186,17 @@ export default function EmployeesPage() {
     setExportEmployeeIds(scopeEmployees.map((employee) => employee.employee_id));
 
     if (categoryId === "service") {
-      setServiceRecordDetails(createServiceRecordDetails(scopeEmployees[0]));
+      setServiceRecordDetails(createServiceRecordDetails(singleRecordEmployee));
+    }
+
+    if (categoryId === "leave") {
+      // Start from the employee alone, then let the ledger supply the first day
+      // of service once it loads (the preview key rebuilds the document).
+      setLeaveRecordEdits(null);
+      setLeaveRecordRecords([]);
+      leaveRecordOf()
+        .then(({ records }) => setLeaveRecordRecords(records))
+        .catch(() => setLeaveRecordRecords([]));
     }
 
     setExportPreview({
@@ -1110,7 +1213,8 @@ export default function EmployeesPage() {
   // exactly one employee is in scope. Its history is fetched on demand so the
   // file matches what the profile's Service Record table shows.
   const serviceRecordOf = useCallback(async () => {
-    const [employee] = scopeEmployees;
+    const employee = singleRecordEmployee;
+    if (!employee) return { employee: null, records: [] };
     let records = [];
     try {
       records = await getServiceRecordHistory(employee.employee_id);
@@ -1118,7 +1222,7 @@ export default function EmployeesPage() {
       console.error("Failed to load service records for export:", err);
     }
     return { employee, records };
-  }, [scopeEmployees]);
+  }, [singleRecordEmployee]);
 
   // The previews are the very documents the downloads write.
   const buildExportPreviewPdf = useCallback(async () => {
@@ -1130,18 +1234,28 @@ export default function EmployeesPage() {
       });
     }
 
+    if (exportPreview?.categoryId === "leave") {
+      const { employee, records } = await leaveRecordOf();
+      return exportEmployeeLeaveRecordsPDF(employee, records, {
+        save: false,
+        details: leaveRecordDetails,
+      });
+    }
+
     // Full Employee Data covers the employees the user picked, and carries
     // each one's Service Record and Suspension history — fetched on demand.
     if (exportPreview?.categoryId === "full") {
-      const [serviceRecords, suspensions] = await Promise.all([
+      const [serviceRecords, suspensions, leaveRecords] = await Promise.all([
         loadServiceRecords(selectedExportEmployees),
         loadSuspensionHistory(selectedExportEmployees),
+        loadLeaveRecords(selectedExportEmployees),
       ]);
 
       return exportEmployeeListPDF(selectedExportEmployees, "full", {
         save: false,
         serviceRecords,
         suspensions,
+        leaveRecords,
       });
     }
 
@@ -1152,8 +1266,11 @@ export default function EmployeesPage() {
     selectedExportEmployees,
     serviceRecordOf,
     serviceRecordDetails,
+    leaveRecordOf,
+    leaveRecordDetails,
     loadServiceRecords,
     loadSuspensionHistory,
+    loadLeaveRecords,
   ]);
 
   // The XLSX preview: the workbook's own cells.
@@ -1165,17 +1282,26 @@ export default function EmployeesPage() {
       });
     }
 
+    if (exportPreview?.categoryId === "leave") {
+      const { employee, records } = await leaveRecordOf();
+      return buildLeaveRecordXLSXPreview(employee, records, {
+        details: leaveRecordDetails,
+      });
+    }
+
     // Full Employee Data is the profile's documents per employee — the very
     // workbook the download writes, one sheet per document.
     if (exportPreview?.categoryId === "full") {
-      const [serviceRecords, suspensions] = await Promise.all([
+      const [serviceRecords, suspensions, leaveRecords] = await Promise.all([
         loadServiceRecords(selectedExportEmployees),
         loadSuspensionHistory(selectedExportEmployees),
+        loadLeaveRecords(selectedExportEmployees),
       ]);
 
       return fullEmployeeDataXlsxPreview(selectedExportEmployees, {
         serviceRecords,
         suspensions,
+        leaveRecords,
       });
     }
 
@@ -1189,8 +1315,11 @@ export default function EmployeesPage() {
     selectedExportEmployees,
     serviceRecordOf,
     serviceRecordDetails,
+    leaveRecordOf,
+    leaveRecordDetails,
     loadServiceRecords,
     loadSuspensionHistory,
+    loadLeaveRecords,
   ]);
 
   // The download handler per format: the modal calls the one for the format
@@ -1212,6 +1341,22 @@ export default function EmployeesPage() {
       return null;
     }
 
+    if (exportPreview?.categoryId === "leave") {
+      const { employee, records } = await leaveRecordOf();
+
+      if (format === "pdf") {
+        return await exportEmployeeLeaveRecordsPDF(employee, records, {
+          details: leaveRecordDetails,
+        });
+      }
+      if (format === "xlsx") {
+        return await exportEmployeeLeaveRecordsXLSX(employee, records, {
+          details: leaveRecordDetails,
+        });
+      }
+      return null;
+    }
+
     const variant = exportPreview?.categoryId === "full" ? "full" : "core";
     const list =
       variant === "full" ? selectedExportEmployees : scopeEmployees;
@@ -1220,14 +1365,16 @@ export default function EmployeesPage() {
     return result ? { exported: true } : null;
   };
 
-  // The export menu: three categories, each expanding into its formats.
-  // The Service Record form is a single-employee document, so its category
-  // needs exactly one employee in scope.
-  const serviceRecordAvailable = scopeEmployees.length === 1;
+  // The export menu: four categories, each expanding into its formats.
+  // The Service Record and Leave Record forms are single-employee documents,
+  // so those categories need exactly one employee — the ticked row, or the
+  // single employee in view.
+  const serviceRecordAvailable = Boolean(singleRecordEmployee);
 
   const exportCategories = buildExportCategories({
     scopeNote,
     serviceRecordAvailable,
+    leaveRecordAvailable: serviceRecordAvailable,
   }).map((category) => ({
     ...category,
     onClick: () => openExportPreview(category.id),
@@ -1665,7 +1812,13 @@ export default function EmployeesPage() {
                         values: serviceRecordDetails,
                         onChange: setServiceRecordDetails,
                       }
-                    : null
+                    : exportPreview.categoryId === "leave"
+                      ? {
+                          fields: LEAVE_RECORD_DETAIL_FIELDS,
+                          values: leaveRecordDetails,
+                          onChange: setLeaveRecordEdits,
+                        }
+                      : null
                 }
                 onClose={() => setExportPreview(null)}
               />

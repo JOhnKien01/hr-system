@@ -328,7 +328,7 @@
 }
 
 .leave-ledger tfoot .leave-total-label {
-  text-align: left;
+  text-align: center;
 }
 
 .leave-ledger.service-table tbody tr.leave-opening-row td.leave-total-label {
