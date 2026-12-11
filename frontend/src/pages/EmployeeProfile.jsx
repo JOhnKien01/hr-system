@@ -84,6 +84,8 @@ import {
 } from "../utils/serviceRecordForm";
 import { Helmet } from "react-helmet-async";
 import { archiveEmployee, getEmployeeHistoricalRecord } from "../api/recordStateApi";
+import { getExportDefaults } from "../utils/exportDefaults";
+import { loadExportDefaults } from "../utils/exportDefaultsLoader";
 
 import "../styles/pages/EmployeeProfile.css";
 import DatePicker from "../components/ui/DatePicker";
@@ -448,6 +450,9 @@ const [promoting, setPromoting] = useState(false);
     setHistoricalLoaded(false);
 
     try {
+      // Export auto-fill values (Settings → Auto Fill) must be known before
+      // the export details are built, so the modals open pre-filled.
+      await loadExportDefaults();
       const data = await getEmployeeById(id);
       if (isStale()) return;
 
@@ -1670,7 +1675,7 @@ const [promoting, setPromoting] = useState(false);
   // Opens the certificate modal with the employee's values pre-filled —
   // every field stays editable in the modal; the profile itself never
   // changes from what the HR officer types there.
-  const handleGenerateCertificate = () => {
+  const handleGenerateCertificate = async () => {
     if (!employeeData) {
       showError("Employee data is not available.", { key: "certificate" });
       return;
@@ -1688,6 +1693,7 @@ const [promoting, setPromoting] = useState(false);
     // keeps the handler itself unavailable.
     if (employeeData.archived_at || employeeData.trashed_at || employeeData.deleted_at) return;
 
+    await loadExportDefaults();
     setCertificateValues({
       // Civil title defaults from the stored sex value ("Male"/"Female" are
       // the backend's only accepted options); still editable in the modal.
@@ -1740,10 +1746,10 @@ const [promoting, setPromoting] = useState(false);
 
       issuedDate: new Date().toLocaleDateString("en-CA"),
 
-      // Signatory defaults — drawn from these editable values, never
-      // hardcoded inside the PDF renderer.
-      signatoryName: "CECILIO D. GALLARDO",
-      signatoryPosition: "Chief, Human Resources Management Section",
+      // Signatory defaults come from Settings → Auto Fill; editable in the
+      // modal and never hardcoded inside the PDF renderer.
+      signatoryName: getExportDefaults().certificateSignatoryName,
+      signatoryPosition: getExportDefaults().certificateSignatoryPosition,
     });
   };
 

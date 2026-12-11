@@ -108,6 +108,9 @@ const BACKEND_HEALTH_PATH = '/api/health';
 const FRONTEND_DEV_URL = 'http://localhost:5173';
 const BACKEND_READY_TIMEOUT_MS = 60000;
 const BACKEND_POLL_MS = 500;
+const BACKEND_SERVICE_WAIT_MS = 30000;
+const STARTUP_MAX_ATTEMPTS = 3;
+const STARTUP_RETRY_DELAY_MS = 2000;
 const FRONTEND_READY_TIMEOUT_MS = 60000;
 const SPLASH_FADE_MS = 220;
 
@@ -369,6 +372,35 @@ async function isBackendReady() {
   return httpGetOk(`http://${BACKEND_HOST}:${BACKEND_PORT}${BACKEND_HEALTH_PATH}`);
 }
 
+function isHrisBackendServiceRunning() {
+  if (process.platform !== 'win32') return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let out = '';
+    let cp;
+    try {
+      cp = spawn('sc', ['query', 'HRIS-Backend'], { windowsHide: true });
+    } catch {
+      resolve(false);
+      return;
+    }
+    cp.stdout.on('data', (d) => { out += String(d || ''); });
+    cp.on('error', () => resolve(false));
+    cp.on('close', () => resolve(/RUNNING/i.test(out)));
+  });
+}
+
+async function waitForHrisBackendServiceRunning(timeoutMs = BACKEND_SERVICE_WAIT_MS, shouldAbort, statusCb) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+    if (await isHrisBackendServiceRunning()) return true;
+    if (statusCb) statusCb({ message: 'Waiting for the HRIS-Backend service to start…' });
+    await new Promise((r) => setTimeout(r, BACKEND_POLL_MS));
+  }
+  if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+  return isHrisBackendServiceRunning();
+}
+
 async function waitForBackendReady(timeoutMs = BACKEND_READY_TIMEOUT_MS, shouldAbort) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -448,13 +480,23 @@ function stopBackendProcess() {
 
 async function ensureBackendStartedOrReady(statusCb) {
   statusCb({ message: 'Connecting to workspace…' });
-  if (await isBackendReady()) return { ok: true, started: false };
+  // Only reuse an already-ready backend in dev mode. Packaged builds must
+  // attach to the HRIS-Backend Windows service, never to a stray dev backend
+  // that happens to occupy port 5000 (which would make the app depend on the
+  // VS Code/dev process and break Google auth/redirect origins).
+  if (isDev && (await isBackendReady())) return { ok: true, started: false };
   if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
 
   // Packaged (installed) builds are attach-only: the backend runs as the
   // HRIS-Backend Windows service. Never spawn a second backend process here,
   // or schedulers (reminders, accrual, retirement) would run twice.
   if (!isDev) {
+    statusCb({ message: 'Checking backend service…' });
+    const serviceRunning = await waitForHrisBackendServiceRunning(BACKEND_SERVICE_WAIT_MS, shouldAbortStartup, statusCb);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
+    if (!serviceRunning) {
+      return { ok: false, reason: 'The DOTr HRIS backend service (HRIS-Backend) is not running. Start it from Services (or reinstall) and try again.' };
+    }
     statusCb({ message: 'Waiting for backend service…' });
     const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
     if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
@@ -799,6 +841,11 @@ ipcMain.on('hris:getServerUrl', (event) => {
 
 ipcMain.handle('app:version', () => app.getVersion());
 
+// Path of the installer this process downloaded. installUpdate only accepts
+// this file, so the renderer (or anything that reaches the IPC channel) cannot
+// execute an arbitrary .exe.
+let pendingInstallerPath = null;
+
 ipcMain.handle('updates:check', async () => {
   const current = app.getVersion();
   try {
@@ -814,11 +861,19 @@ ipcMain.handle('updates:check', async () => {
     const latest = String(data.tag_name || '').replace(/^v/, '');
     const url = data.html_url || 'https://github.com/JOhnKien01/hr-system/releases/latest';
     const updateAvailable = Boolean(latest) && compareVersions(latest, current) > 0;
+    // Prefer the packaged installer asset so the app can download it directly.
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const installerAsset = assets.find((a) => /DOTr-HRIS-Setup-.*\.exe$/i.test(a && a.name)) || assets.find((a) => /\.exe$/i.test(a && a.name));
     return {
       current,
       latest,
       updateAvailable,
       url,
+      downloadUrl: installerAsset ? installerAsset.browser_download_url : null,
+      assetName: installerAsset ? installerAsset.name : null,
+      assetSize: installerAsset ? installerAsset.size : 0,
+      // GitHub fills this for uploaded assets; null on older releases.
+      assetDigest: installerAsset && typeof installerAsset.digest === 'string' ? installerAsset.digest : null,
       name: data.name || '',
       notes: data.body || '',
       publishedAt: data.published_at || '',
@@ -838,6 +893,119 @@ ipcMain.handle('shell:open-external', async (_event, url) => {
   }
 });
 
+ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expectedDigest) => {
+  if (typeof downloadUrl !== 'string' || !/^https?:\/\//i.test(downloadUrl)) return { ok: false, error: 'invalid url' };
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const crypto = require('node:crypto');
+  // basename: an asset name must never be able to escape the download folder.
+  const name = path.basename(typeof assetName === 'string' && assetName ? assetName : 'DOTr-HRIS-Setup-update.exe');
+  const targetDir = path.join(app.getPath('downloads'), 'DOTr-HRIS');
+  try { fs.mkdirSync(targetDir, { recursive: true }); } catch {}
+  const targetPath = path.join(targetDir, name);
+  const expected = typeof expectedDigest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(expectedDigest.trim())
+    ? expectedDigest.trim().toLowerCase().slice('sha256:'.length)
+    : null;
+  try {
+    const res = await fetch(downloadUrl, { redirect: 'follow' });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const total = Number(res.headers.get('content-length') || 0);
+    const fileStream = fs.createWriteStream(targetPath);
+    const hash = crypto.createHash('sha256');
+    const reader = res.body.getReader();
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      hash.update(chunk);
+      fileStream.write(chunk);
+      received += chunk.length;
+      try { event.sender.send('updates:progress', { received, total }); } catch {}
+    }
+    await new Promise((resolve, reject) => {
+      fileStream.end(() => resolve());
+      fileStream.on('error', reject);
+    });
+    if (expected) {
+      const actual = hash.digest('hex');
+      if (actual !== expected) {
+        try { fs.unlinkSync(targetPath); } catch {}
+        return { ok: false, error: 'The downloaded installer failed its SHA-256 check and was deleted. Download it from the release page instead.' };
+      }
+    }
+    pendingInstallerPath = targetPath;
+    return { ok: true, path: targetPath, verified: Boolean(expected) };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+});
+
+ipcMain.handle('updates:install', async (_event, filePath) => {
+  if (typeof filePath !== 'string') return { ok: false, error: 'invalid path' };
+  if (!pendingInstallerPath || filePath !== pendingInstallerPath) {
+    return { ok: false, error: 'Download the update from this window before installing it.' };
+  }
+  const fs = require('node:fs');
+  if (!fs.existsSync(filePath)) return { ok: false, error: 'file not found' };
+  try {
+    const { spawn } = require('node:child_process');
+    const child = spawn(filePath, [], { detached: true, stdio: 'ignore', shell: true });
+    child.unref();
+    // Give the installer a moment to start, then quit so files can be replaced.
+    setTimeout(() => app.quit(), 500);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+});
+
+async function runStartupAttempt() {
+  // Returns { ok, reason, canceled }.
+  if (isClientMode) {
+    if (!resolvedServerUrl) {
+      sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
+      const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
+      if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
+      if (found) {
+        resolvedServerUrl = found;
+        sendSplashStatus({ message: `Found server at ${found}` });
+      } else {
+        return { ok: false, reason: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.' };
+      }
+    } else {
+      sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
+    }
+  } else {
+    // Admin/server mode: broadcast our URL so clients can auto-discover us.
+    const localIp = getLocalIPv4();
+    if (localIp) {
+      const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
+      startDiscoveryBroadcast(serverUrl);
+    }
+    const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
+    if (shouldAbortStartup()) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return { ok: false, reason: 'Startup canceled.', canceled: true };
+    }
+    if (!backend.ok) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return { ok: false, reason: backend.reason || 'Startup failed.' };
+    }
+  }
+
+  const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
+  if (shouldAbortStartup()) {
+    if (backendStartedByApp) await stopBackendProcess();
+    return { ok: false, reason: 'Startup canceled.', canceled: true };
+  }
+  if (!frontend.ok) {
+    if (backendStartedByApp) await stopBackendProcess();
+    return { ok: false, reason: frontend.reason || 'Startup failed.' };
+  }
+  return { ok: true };
+}
+
 async function runStartupSequence() {
   if (startupInProgress || isShuttingDown) return;
   startupInProgress = true;
@@ -846,59 +1014,40 @@ async function runStartupSequence() {
     createSplashWindow();
     sendSplashStatus({ message: 'Initializing application…' });
 
-    if (isClientMode) {
-      if (!resolvedServerUrl) {
-        sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
-        const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
-        if (shouldAbortStartup()) return;
-        if (found) {
-          resolvedServerUrl = found;
-          sendSplashStatus({ message: `Found server at ${found}` });
-        } else {
-          sendSplashStatus({ message: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.', error: true });
-          return;
+    let lastReason = '';
+    for (let attempt = 1; attempt <= STARTUP_MAX_ATTEMPTS; attempt++) {
+      if (shouldAbortStartup()) return;
+      if (attempt > 1) {
+        // Clean up any partial state from the previous attempt before retrying.
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          try { mainWindow.destroy(); } catch {}
+          mainWindow = null;
         }
-      } else {
-        sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
-      }
-    } else {
-      // Admin/server mode: broadcast our URL so clients can auto-discover us.
-      const localIp = getLocalIPv4();
-      if (localIp) {
-        const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
-        startDiscoveryBroadcast(serverUrl);
-      }
-      const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
-      if (shouldAbortStartup()) {
         if (backendStartedByApp) await stopBackendProcess();
+        sendSplashStatus({ message: `Retrying startup (attempt ${attempt} of ${STARTUP_MAX_ATTEMPTS})…` });
+        await new Promise((r) => setTimeout(r, STARTUP_RETRY_DELAY_MS));
+        if (shouldAbortStartup()) return;
+        sendSplashStatus({ message: 'Initializing application…' });
+      }
+
+      const result = await runStartupAttempt();
+      if (result.canceled) return;
+      if (result.ok) {
+        await transitionToMainWindow();
+        if (pendingProtocolUrl) {
+          const url = pendingProtocolUrl;
+          pendingProtocolUrl = null;
+          handleProtocolUrl(url);
+        }
         return;
       }
-      if (!backend.ok) {
-        sendSplashStatus({ message: backend.reason || 'Startup failed.', error: true });
-        if (backendStartedByApp) await stopBackendProcess();
-        return;
-      }
+      lastReason = result.reason || lastReason;
+      // Auto-retry: do not surface the manual Retry button until all attempts fail.
     }
 
-    const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
-    if (shouldAbortStartup()) {
-      if (backendStartedByApp) await stopBackendProcess();
-      return;
-    }
-    if (!frontend.ok) {
-      sendSplashStatus({ message: frontend.reason || 'Startup failed.', error: true });
-      if (backendStartedByApp) await stopBackendProcess();
-      return;
-    }
-
-    await transitionToMainWindow();
-
-    // Handle a deep-link (hris://...) that launched or re-focused the app.
-    if (pendingProtocolUrl) {
-      const url = pendingProtocolUrl;
-      pendingProtocolUrl = null;
-      handleProtocolUrl(url);
-    }
+    // All automatic attempts failed: surface the error (and the manual Retry button).
+    sendSplashStatus({ message: lastReason || 'Startup failed.', error: true });
+    if (backendStartedByApp) await stopBackendProcess();
   } finally {
     startupInProgress = false;
   }

@@ -137,6 +137,7 @@ node migrations/migrate_organizational_units.js
 node migrations/migrate_notifications.js
 node migrations/migrate_user_notifications.js
 node migrations/migrate_retirement_settings.js
+node migrations/migrate_export_settings.js
 node migrations/migrate_mandatory_retirement.js
 node migrations/migrate_contract_service_record.js
 node migrations/migrate_service_record_corrections.js

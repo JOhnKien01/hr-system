@@ -19,6 +19,7 @@ import NotificationCenterPage from "../pages/NotificationCenterPage";
 import SettingsSecurity from "../pages/SettingsSecurity";
 import SettingsAbout from "../pages/SettingsAbout";
 import SettingsRetirement from "../pages/SettingsRetirement";
+import SettingsAutoFill from "../pages/SettingsAutoFill";
 import SettingsLeaveEntitlements from "../pages/SettingsLeaveEntitlements";
 import DisplaySettings from "../components/account/DisplaySettings";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
@@ -223,6 +224,10 @@ export const router = createBrowserRouter([
               {
                 path: "retirement",
                 element: <SettingsRetirement />,
+              },
+              {
+                path: "auto-fill",
+                element: <SettingsAutoFill />,
               },
               {
                 path: "leave-entitlements",

@@ -60,6 +60,34 @@ router.delete('/:id', async (req, res, next) => {
   }
 });
 
+router.post('/bulk-delete', async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ error: 'No backup ids provided.' });
+    const results = [];
+    for (const id of ids) {
+      try {
+        backupService.deleteBackup(id);
+        results.push({ id, ok: true });
+      } catch (err) {
+        results.push({ id, ok: false, error: err.message || 'Delete failed.' });
+      }
+    }
+    return res.json({ ok: true, results });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Bulk delete failed.' });
+  }
+});
+
+router.post('/:id/restore', async (req, res, next) => {
+  try {
+    const result = await backupService.restoreLocalBackup(req.params.id);
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Restore failed.' });
+  }
+});
+
 // ── Google Drive cloud backups ──────────────────────────────────────────────
 router.get('/cloud/status', async (_req, res) => {
   return res.json({
@@ -127,12 +155,59 @@ router.post('/cloud/upload', async (req, res, next) => {
   }
 });
 
+router.post('/cloud/bulk-delete', async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
+    const results = [];
+    for (const id of ids) {
+      try {
+        await driveService.deleteCloudBackup(id);
+        results.push({ id, ok: true });
+      } catch (err) {
+        results.push({ id, ok: false, error: err.message || 'Delete failed.' });
+      }
+    }
+    return res.json({ ok: true, results });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Bulk cloud delete failed.' });
+  }
+});
+
+router.post('/cloud/bulk-retrieve', async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
+    const results = [];
+    for (const id of ids) {
+      try {
+        const backup = await backupService.retrieveCloudBackup(id);
+        results.push({ id, ok: true, backup });
+      } catch (err) {
+        results.push({ id, ok: false, error: err.message || 'Retrieve failed.' });
+      }
+    }
+    return res.json({ ok: true, results });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Bulk cloud retrieve failed.' });
+  }
+});
+
 router.delete('/cloud/:fileId', async (req, res, next) => {
   try {
     await driveService.deleteCloudBackup(req.params.fileId);
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Cloud delete failed.' });
+  }
+});
+
+router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
+  try {
+    const backup = await backupService.retrieveCloudBackup(req.params.fileId);
+    return res.status(201).json({ backup });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Retrieve failed.' });
   }
 });
 

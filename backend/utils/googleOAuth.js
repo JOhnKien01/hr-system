@@ -22,7 +22,16 @@ function getDerivedRedirectUris() {
   // Derive the standard loopback redirect URIs from the configured port so a
   // redirect is not rejected just because the installed .env is stale. Google
   // Console registration is still required for the chosen host.
-  const port = String(process.env.APP_FRONTEND_PORT || process.env.PORT || '5000').trim();
+  // Packaged builds serve the frontend from the backend origin (PORT), while
+  // dev builds use the Vite dev server (APP_FRONTEND_PORT). Derive redirect
+  // URIs for BOTH ports so an installed app whose .env still says 5173 (or a
+  // dev machine) is not rejected with "Invalid Google redirect URI".
+  const ports = new Set();
+  const frontendPort = String(process.env.APP_FRONTEND_PORT || '').trim();
+  const backendPort = String(process.env.PORT || process.env.BACKEND_PORT || '').trim();
+  if (frontendPort) ports.add(frontendPort);
+  if (backendPort) ports.add(backendPort);
+  if (!ports.size) ports.add('5000');
   const hosts = new Set(['localhost', '127.0.0.1']);
   const appBaseUrl = String(process.env.APP_BASE_URL || '').trim();
   if (appBaseUrl) {
@@ -31,8 +40,10 @@ function getDerivedRedirectUris() {
   const paths = ['/api/auth/google/callback', '/auth/google/callback', '/api/backups/cloud/callback'];
   const uris = [];
   for (const host of hosts) {
-    for (const p of paths) {
-      uris.push(`http://${host}:${port}${p}`);
+    for (const port of ports) {
+      for (const p of paths) {
+        uris.push(`http://${host}:${port}${p}`);
+      }
     }
   }
   return uris;

@@ -448,6 +448,17 @@ export default function EmployeeLogin() {
               onDismiss={() => setGoogleStatus(null)}
             />
           )}
+
+          {/* First-run install: the account registered first is the system
+              administrator, activated without an email PIN. */}
+          {searchParams.get("setup") === "admin" && (
+            <AccountStatusNotice
+              tone={TONE.success}
+              title="Administrator account created"
+              message="Sign in with the email and password you just registered. This account administers the system."
+              onDismiss={() => navigate("/login", { replace: true })}
+            />
+          )}
           </div>
 
           {/* Backend-down notice from the route; every other error has one

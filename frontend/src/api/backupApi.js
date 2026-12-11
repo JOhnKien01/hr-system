@@ -30,6 +30,26 @@ export async function deleteBackup(id) {
   return true;
 }
 
+export async function deleteBackups(ids) {
+  const response = await fetch(`${BASE}/bulk-delete`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await readError(response, "Could not delete backups.");
+  return response.json();
+}
+
+export async function restoreLocalBackup(id) {
+  const response = await fetch(`${BASE}/${encodeURIComponent(id)}/restore`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!response.ok) throw await readError(response, "Restore failed.");
+  return response.json();
+}
+
 export async function getCloudStatus() {
   const response = await fetch(`${BASE}/cloud/status`, { credentials: "include" });
   if (!response.ok) throw await readError(response, "Could not get cloud status.");
@@ -73,4 +93,36 @@ export async function deleteCloudBackup(fileId) {
   });
   if (!response.ok) throw await readError(response, "Could not delete cloud backup.");
   return true;
+}
+
+export async function deleteCloudBackups(ids) {
+  const response = await fetch(`${BASE}/cloud/bulk-delete`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await readError(response, "Could not delete cloud backups.");
+  return response.json();
+}
+
+export async function retrieveCloudBackups(ids) {
+  const response = await fetch(`${BASE}/cloud/bulk-retrieve`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await readError(response, "Could not retrieve cloud backups.");
+  return response.json();
+}
+
+export async function retrieveCloudBackup(fileId) {
+  const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/retrieve`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!response.ok) throw await readError(response, "Retrieve failed.");
+  const data = await response.json();
+  return data.backup;
 }
