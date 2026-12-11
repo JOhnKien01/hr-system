@@ -27,6 +27,8 @@ import { getExportDefaults } from "./exportDefaults.js";
 //   names row: y 467.86 (value sits on the line, label below)
 //   table top: y 411.91 · template body ends at y 375.43
 //   columns: A 18.984, then every boundary through P 986.16
+//   output: A4 landscape, scaled uniformly from the template; the header is
+//   pinned near the top and the table grows into the remaining height
 //
 // XLSX geometry:
 //   names row 8 · labels row 9
@@ -41,14 +43,48 @@ const PDF_COLUMNS = [
 ];
 const PDF_TABLE_TOP = 411.91;
 const PDF_TEMPLATE_BODY_BOTTOM = 375.43;
-const PDF_TABLE_BOTTOM = 46;
-const PDF_RECORD_ROW_HEIGHT = 13.2;
-const PDF_YEAR_ROW_HEIGHT = 16;
+const PDF_RECORD_ROW_HEIGHT = 16.04;
+const PDF_YEAR_ROW_HEIGHT = 16.04;
 const PDF_TABLE_GAP = 12;
 const PDF_BLUE = rgb(159 / 255, 197 / 255, 232 / 255);
-const PDF_CELL_SIZE = 6.6;
+const PDF_CELL_SIZE = 7.2;
 const PDF_DATE_COLUMN_WIDTH = PDF_COLUMNS[16] - PDF_COLUMNS[15] - 5;
 const PDF_NAME_BASELINE = 470.2;
+const PDF_CERT_HEIGHT = 62;
+const PDF_CERT_GAP = 28;
+
+// The official form is 1008 x 612 points (landscape) and is scaled uniformly
+// to A4 landscape so the exported PDF prints on A4 bond paper. The scale is
+// limited by width; the leftover height is spent on the table, never above the
+// letterhead. The template's topmost logo sits at y 554.1 in form space.
+const PDF_A4_PAGE = {
+  width: 841.89,
+  height: 595.28,
+  sourceWidth: 1008,
+  sourceHeight: 612,
+  headerTop: 554.1,
+  headerMargin: 20, // header sits inside the 1 inch top margin
+  sideMargin: 36, // 0.5 inch on each side
+  bottomMargin: 72, // 1 inch footer
+};
+PDF_A4_PAGE.scale = Math.min(
+  (PDF_A4_PAGE.width - 2 * PDF_A4_PAGE.sideMargin) / PDF_A4_PAGE.sourceWidth,
+  PDF_A4_PAGE.height / PDF_A4_PAGE.sourceHeight
+);
+PDF_A4_PAGE.offsetX =
+  (PDF_A4_PAGE.width - PDF_A4_PAGE.sourceWidth * PDF_A4_PAGE.scale) / 2;
+PDF_A4_PAGE.offsetY =
+  PDF_A4_PAGE.height -
+  PDF_A4_PAGE.scale * PDF_A4_PAGE.headerTop -
+  PDF_A4_PAGE.headerMargin;
+
+// The printable bottom of the A4 page, expressed in the template's coordinate
+// space. The certification sits below the table on the final page, so that
+// page's last row stops one certification block earlier.
+const a4ToFormY = (y) => (y - PDF_A4_PAGE.offsetY) / PDF_A4_PAGE.scale;
+const PDF_TABLE_BOTTOM = a4ToFormY(PDF_A4_PAGE.bottomMargin);
+const PDF_CERT_TABLE_BOTTOM =
+  PDF_TABLE_BOTTOM + PDF_CERT_GAP + PDF_CERT_HEIGHT;
 
 const XLSX_SHEET_PATH = "xl/worksheets/sheet1.xml";
 const XLSX_STYLES_PATH = "xl/styles.xml";
@@ -259,11 +295,11 @@ export const LEAVE_RECORD_DETAIL_FIELDS = [
   },
   {
     key: "certificationDate",
-    label: "Date Certified",
+    label: "Date Prepared",
     group: "Certification",
     type: "date",
   },
-  { key: "signatoryName", label: "Certified Correct By", group: "Certification" },
+  { key: "signatoryName", label: "Prepared By", group: "Certification" },
   { key: "signatoryPosition", label: "Signatory Position", group: "Certification" },
 ];
 
@@ -395,7 +431,7 @@ const rowValues = (entry, dateAction = null) => {
     { number: numberValue(record?.vlDays) },
     { number: numberValue(record?.splDays) },
     { number: numberValue(record?.utDays) },
-    { text: safe(record?.othersDays).trim(), others: true },
+    { text: safe(record?.othersDays).trim().toUpperCase(), others: true },
     monetizedType === "SL" ? blank() : { number: numberValue(record?.vlEarned) },
     monetizedType === "SL" ? blank() : absence(record?.vlAbsWithPay),
     monetizedType === "SL" ? blank() : { number: vlBalance },
@@ -428,7 +464,12 @@ const fitSize = (font, text, width, size, minSize = 4.4) => {
   return next;
 };
 
-const drawCentered = (page, font, text, { left, right, y, size = 6.6, minSize = 4.4 }) => {
+const drawCentered = (
+  page,
+  font,
+  text,
+  { left, right, y, size = PDF_CELL_SIZE, minSize = 4.8 }
+) => {
   const value = safe(text).trim();
   if (!value) return;
   const width = right - left - 3;
@@ -464,10 +505,6 @@ const drawNames = (page, font, employee, details = null) => {
   });
 };
 
-// Walks the year tables onto pages. A table starts on the next page when its
-// year row would not fit together with its first entry; otherwise the table
-// simply keeps adding rows below the template's own three, down to the page's
-// bottom margin, and continues on a fresh copy of the page after that.
 // Date & Action lines, one per entered item, wrapped when an item is wider than
 // the column so the text always stays inside the table.
 function dateActionLines(font, record) {
@@ -490,49 +527,73 @@ function dateActionLines(font, record) {
   return lines;
 }
 
-const recordRowHeight = (lines) =>
-  Math.max(PDF_RECORD_ROW_HEIGHT, lines.length * (PDF_CELL_SIZE + 1.4) + 2.6);
 
+// Walks the year tables onto pages. Row heights stay consistent by default
+// (16.04pt). A record row grows only when its Date & Action needs more lines,
+// so text stays readable instead of shrinking. No page-fill stretching.
 function layoutLeavePages(tables, font) {
-  const pages = [];
-  let rows = [];
-  let cursor = PDF_TABLE_TOP;
-
-  const flush = () => {
-    if (rows.length) pages.push(rows);
-    rows = [];
-    cursor = PDF_TABLE_TOP;
-  };
-
-  for (const table of tables) {
-    const block = [
-      { kind: "year", year: table.year, height: PDF_YEAR_ROW_HEIGHT },
-      { kind: "opening", balances: table.opening, height: PDF_RECORD_ROW_HEIGHT },
+  const flat = [];
+  tables.forEach((table, index) => {
+    flat.push(
+      {
+        kind: "year",
+        year: table.year,
+        baseHeight: PDF_YEAR_ROW_HEIGHT,
+        gap: index ? PDF_TABLE_GAP : 0,
+      },
+      {
+        kind: "opening",
+        balances: table.opening,
+        baseHeight: PDF_RECORD_ROW_HEIGHT,
+        gap: 0,
+      },
       ...table.entries.map((entry) => {
         const lines = dateActionLines(font, entry.record);
-        return { kind: "record", entry, lines, height: recordRowHeight(lines) };
+        const lineHeight = PDF_CELL_SIZE + 1.4;
+        const needed = lines.length > 1 ? lines.length * lineHeight + 3 : PDF_RECORD_ROW_HEIGHT;
+        return {
+          kind: "record",
+          entry,
+          lines,
+          baseHeight: Math.max(PDF_RECORD_ROW_HEIGHT, needed),
+          gap: 0,
+        };
       }),
-      { kind: "total", balances: table.closing, height: PDF_RECORD_ROW_HEIGHT },
-    ];
+      {
+        kind: "total",
+        balances: table.closing,
+        baseHeight: PDF_RECORD_ROW_HEIGHT,
+        gap: 0,
+      },
+    );
+  });
 
-    if (rows.length) {
-      const head = PDF_TABLE_GAP + block[0].height + (block[1]?.height || 0);
-      if (cursor - head < PDF_TABLE_BOTTOM) flush();
+  const usedHeight = (rows) =>
+    rows.reduce((sum, row) => sum + row.baseHeight + row.gap, 0);
+  const pages = [];
+  let current = [];
+
+  for (const row of flat) {
+    const next = [...current, current.length ? row : { ...row, gap: 0 }];
+    if (current.length && usedHeight(next) > PDF_TABLE_TOP - PDF_CERT_TABLE_BOTTOM) {
+      pages.push(current);
+      current = [{ ...row, gap: 0 }];
+    } else {
+      current = next;
     }
-
-    block.forEach((row, index) => {
-      if (rows.length && index === 0) cursor -= PDF_TABLE_GAP;
-      if (rows.length && cursor - row.height < PDF_TABLE_BOTTOM) flush();
-
-      const top = cursor;
-      const bottom = cursor - row.height;
-      rows.push({ ...row, top, bottom });
-      cursor = bottom;
-    });
   }
+  if (current.length) pages.push(current);
 
-  flush();
-  return pages;
+  return pages.map((rows) => {
+    let cursor = PDF_TABLE_TOP;
+    return rows.map((row) => {
+      cursor -= row.gap;
+      const height = row.baseHeight;
+      const laid = { ...row, top: cursor, bottom: cursor - height };
+      cursor = laid.bottom;
+      return laid;
+    });
+  });
 }
 
 // A label that owns the whole particulars block (MONETIZATION, BALANCE) clears
@@ -567,14 +628,24 @@ const mergeParticulars = (page, row) => {
   }
 };
 
+const cellSizeFor = () => PDF_CELL_SIZE;
+
+// Column boundaries kept on the total row; the others are collapsed into the
+// label and spacer cells (same layout as the on-screen ledger footer).
+const PDF_TOTAL_BOUNDARIES = new Set([0, 9, 10, 13, 14, PDF_COLUMNS.length - 1]);
+
 const drawRecord = (page, font, boldFont, entry, row) => {
   const values = rowValues(entry);
   const y = row.top - (row.top - row.bottom) / 2 - 2.3;
+  const size = cellSizeFor(row);
+  const actionLines =
+    row.lines?.length ? row.lines : dateActionLines(font, entry.record);
 
   drawCentered(page, font, values[0].text, {
     left: PDF_COLUMNS[0],
     right: PDF_COLUMNS[1],
     y,
+    size,
   });
 
   if (values[1].span === "particulars") {
@@ -583,7 +654,7 @@ const drawRecord = (page, font, boldFont, entry, row) => {
       left: PDF_COLUMNS[1],
       right: PDF_COLUMNS[7],
       y,
-      size: 7,
+      size: Math.max(7, size),
     });
   } else {
     for (let index = 1; index <= 6; index += 1) {
@@ -591,6 +662,7 @@ const drawRecord = (page, font, boldFont, entry, row) => {
         left: PDF_COLUMNS[index],
         right: PDF_COLUMNS[index + 1],
         y,
+        size,
       });
     }
   }
@@ -600,25 +672,31 @@ const drawRecord = (page, font, boldFont, entry, row) => {
       left: PDF_COLUMNS[index],
       right: PDF_COLUMNS[index + 1],
       y,
+      size,
     });
   }
 
-  if (row.lines?.length > 1) {
-    const lineHeight = PDF_CELL_SIZE + 1.4;
-    let lineY = (row.top + row.bottom) / 2 + (row.lines.length * lineHeight) / 2 - PDF_CELL_SIZE + 1;
-    for (const line of row.lines) {
+  if (actionLines.length > 1) {
+    const available = row.top - row.bottom - 2;
+    const lineHeight = Math.min(PDF_CELL_SIZE + 1.4, available / actionLines.length);
+    const lineSize = Math.min(size, lineHeight - 0.6);
+    let lineY = row.top - 2 - lineSize;
+    for (const line of actionLines) {
       drawCentered(page, font, line, {
         left: PDF_COLUMNS[15],
         right: PDF_COLUMNS[16],
         y: lineY,
+        size: lineSize,
       });
       lineY -= lineHeight;
     }
   } else {
-    drawCentered(page, font, cellText(values[15]), {
+    const actionText = actionLines[0] || cellText(values[15]);
+    drawCentered(page, font, actionText, {
       left: PDF_COLUMNS[15],
       right: PDF_COLUMNS[16],
       y,
+      size,
     });
   }
 };
@@ -628,45 +706,51 @@ const rowBaseline = (row) => row.top - (row.top - row.bottom) / 2 - 2.3;
 // The shaded row's BALANCE line: the balance brought in from earlier years.
 const drawOpeningRow = (page, font, boldFont, row) => {
   const y = rowBaseline(row);
+  const size = cellSizeFor(row);
 
   mergeParticulars(page, row);
   drawCentered(page, boldFont, "BALANCE", {
     left: PDF_COLUMNS[1],
     right: PDF_COLUMNS[7],
     y,
+    size,
   });
   drawCentered(page, font, numberText(row.balances.vl), {
     left: PDF_COLUMNS[9],
     right: PDF_COLUMNS[10],
     y,
+    size,
   });
   drawCentered(page, font, numberText(row.balances.sl), {
     left: PDF_COLUMNS[13],
     right: PDF_COLUMNS[14],
     y,
+    size,
   });
 };
 
 // The closing line, labelled across the row like the ledger table's footer.
 const drawTotalRow = (page, font, boldFont, row) => {
   const y = rowBaseline(row);
+  const size = cellSizeFor(row);
 
-  page.drawText("Total Balance for the year", {
-    x: PDF_COLUMNS[0] + 2,
+  drawCentered(page, boldFont, "TOTAL BALANCE", {
+    left: PDF_COLUMNS[0],
+    right: PDF_COLUMNS[9],
     y,
-    size: 6.6,
-    font: boldFont,
-    color: rgb(0, 0, 0),
+    size,
   });
   drawCentered(page, font, numberText(row.balances.vl), {
     left: PDF_COLUMNS[9],
     right: PDF_COLUMNS[10],
     y,
+    size,
   });
   drawCentered(page, font, numberText(row.balances.sl), {
     left: PDF_COLUMNS[13],
     right: PDF_COLUMNS[14],
     y,
+    size,
   });
 };
 
@@ -677,7 +761,7 @@ const drawYearRow = (page, boldFont, row) => {
     left: PDF_COLUMNS[0],
     right: PDF_COLUMNS[1],
     y: row.top - (row.top - row.bottom) / 2 - 2.6,
-    size: 7.6,
+    size: 8.2,
   });
 };
 
@@ -710,7 +794,10 @@ const drawRows = (page, font, boldFont, rows) => {
   }
 
   for (const row of rows) {
-    for (const x of PDF_COLUMNS) {
+    // The total row collapses its blank runs the way the on-screen footer
+    // does: label A:I, VL balance J, spacer K:M, SL balance N, spacer O:P.
+    for (const [index, x] of PDF_COLUMNS.entries()) {
+      if (row.kind === "total" && !PDF_TOTAL_BOUNDARIES.has(index)) continue;
       page.drawLine({
         start: { x, y: row.bottom },
         end: { x, y: row.top },
@@ -748,16 +835,13 @@ const drawRows = (page, font, boldFont, rows) => {
 // The certification the Service Record form carries, repeated at the foot of
 // the leave record: the date certified on the left, the signatory above their
 // position on the right.
-const PDF_CERT_HEIGHT = 62;
-const PDF_CERT_GAP = 28;
-
 function drawCertification(page, font, boldFont, values, top) {
   const black = rgb(0, 0, 0);
   const size = 7.4;
   const left = PDF_COLUMNS[0];
   const right = PDF_COLUMNS[PDF_COLUMNS.length - 1];
 
-  const dateLabel = "Date Certified:";
+  const dateLabel = "Date Prepared:";
   page.drawText(dateLabel, { x: left + 2, y: top, size, font, color: black });
 
   const dateLeft = left + 2 + font.widthOfTextAtSize(dateLabel, size) + 8;
@@ -780,7 +864,7 @@ function drawCertification(page, font, boldFont, values, top) {
   const signLeft = signRight - signWidth;
   const nameY = top - 34;
 
-  drawCentered(page, font, "Certified correct by:", {
+  drawCentered(page, font, "Prepared by:", {
     left: signLeft,
     right: signRight,
     y: top,
@@ -806,6 +890,50 @@ function drawCertification(page, font, boldFont, values, top) {
   });
 }
 
+// The same agency address/contact footer the Personal Information export
+// carries on the official letterhead, drawn inside the 1 inch footer margin.
+// The first line is three aligned parts: address left, office centre, phone
+// right — the way the letterhead lays them out.
+const PDF_FOOTER_SIZE = 8.04;
+// Use the ledger's own edges, not the page margins: the footer must line up
+// with the table above it even though the form's border sits inside the margin.
+const PDF_FOOTER_LEFT =
+  PDF_A4_PAGE.offsetX + PDF_A4_PAGE.scale * PDF_COLUMNS[0];
+const PDF_FOOTER_RIGHT =
+  PDF_A4_PAGE.offsetX + PDF_A4_PAGE.scale * PDF_COLUMNS.at(-1);
+const a4ToFormX = (x) => (x - PDF_A4_PAGE.offsetX) / PDF_A4_PAGE.scale;
+
+const drawFooter = (page, font) => {
+  const size = PDF_FOOTER_SIZE / PDF_A4_PAGE.scale;
+  const place = (text, align, y) => {
+    const width = font.widthOfTextAtSize(text, PDF_FOOTER_SIZE);
+    const maxX = PDF_FOOTER_RIGHT - width;
+    const x = Math.min(
+      maxX,
+      Math.max(
+        PDF_FOOTER_LEFT,
+        align === "center"
+          ? (PDF_FOOTER_LEFT + PDF_FOOTER_RIGHT - width) / 2
+          : align === "right"
+            ? maxX
+            : PDF_FOOTER_LEFT
+      )
+    );
+    page.drawText(text, {
+      x: a4ToFormX(x),
+      y: a4ToFormY(y),
+      size,
+      font,
+      color: rgb(0, 0, 0),
+    });
+  };
+
+  place("A7 Swamp, 3K Building", "left", 47.4);
+  place("Regional Director", "center", 47.4);
+  place("(074) 661 1481", "right", 47.4);
+  place("Betag, La Trinidad, Benguet", "left", 38.28);
+};
+
 export async function buildLeaveRecordPDF(
   templateBuffer,
   employee,
@@ -819,10 +947,12 @@ export async function buildLeaveRecordPDF(
   const values = { ...createLeaveRecordDetails(employee, records), ...(details || {}) };
   const pageRows = layoutLeavePages(leaveRecordTables(records), font);
 
-  // The certification sits under the last table; when the table already runs
-  // down to the bottom margin it gets a page of its own.
+  // The certification follows the last table, with one gap between them. It
+  // only gets a page of its own when the table already reaches the printable
+  // bottom and there is no room for the signature block underneath it.
   let certPage = pageRows.length - 1;
-  let certTop = (pageRows[certPage]?.at(-1)?.bottom ?? PDF_TABLE_TOP) - PDF_CERT_GAP;
+  let certTop =
+    (pageRows[certPage]?.at(-1)?.bottom ?? PDF_TABLE_TOP) - PDF_CERT_GAP;
   if (certTop - PDF_CERT_HEIGHT < PDF_TABLE_BOTTOM) {
     pageRows.push([]);
     certPage = pageRows.length - 1;
@@ -844,19 +974,10 @@ export async function buildLeaveRecordPDF(
   pdfDoc.getPages().forEach((page, pageIndex) => {
     // The employee's name and assignment are printed once, on the first page;
     // the continuation pages drop the template's blank name row entirely.
-    if (pageIndex === 0) {
-      drawNames(page, font, employee, values);
-    } else {
-      page.drawRectangle({
-        x: 8,
-        y: PDF_NAME_BASELINE - 16,
-        width: 992,
-        height: 22,
-        color: rgb(1, 1, 1),
-      });
-    }
+    drawNames(page, font, employee, values);
     const rows = pageRows[pageIndex];
     if (rows?.length) drawRows(page, font, boldFont, rows);
+    drawFooter(page, font);
 
     if (pageIndex === certPage) {
       // A page that carries only the certification does not keep the
@@ -872,6 +993,12 @@ export async function buildLeaveRecordPDF(
       }
       drawCertification(page, font, boldFont, values, certTop);
     }
+  });
+
+  pdfDoc.getPages().forEach((page) => {
+    page.setSize(PDF_A4_PAGE.width, PDF_A4_PAGE.height);
+    page.scaleContent(PDF_A4_PAGE.scale, PDF_A4_PAGE.scale);
+    page.translateContent(PDF_A4_PAGE.offsetX, PDF_A4_PAGE.offsetY);
   });
 
   const bytes = await pdfDoc.save();
@@ -934,16 +1061,33 @@ function recordRowXml(
 
 // The BALANCE line (carried in) and the closing total: only the label and the
 // two balance columns carry anything.
-function balanceRowXml(rowNumber, label, balances, styles, centeredStyle = null) {
+function balanceRowXml(
+  rowNumber,
+  label,
+  balances,
+  styles,
+  centeredStyle = null,
+  labelStyle = null,
+  merges = null
+) {
   const labelColumn = centeredStyle !== null ? "B" : "A";
+  const labelFormat = centeredStyle ?? labelStyle;
+
+  // The total row collapses its blank runs like the on-screen footer:
+  // label A:I, VL balance J, spacer K:M, SL balance N, spacer O:P.
+  if (merges && labelFormat !== null && labelColumn === "A") {
+    merges.push(`A${rowNumber}:I${rowNumber}`);
+    merges.push(`K${rowNumber}:M${rowNumber}`);
+    merges.push(`O${rowNumber}:P${rowNumber}`);
+  }
   const cells = XLSX_COLUMNS.map((column, index) => {
     let value = "";
     if (column === labelColumn) value = label;
     if (index === 9) value = balances.vl;
     if (index === 13) value = balances.sl;
     const style =
-      column === labelColumn && centeredStyle !== null
-        ? centeredStyle
+      column === labelColumn && labelFormat !== null
+        ? labelFormat
         : styles[column] || "0";
     return recordCell(`${column}${rowNumber}`, style, value);
   }).join("");
@@ -1120,6 +1264,8 @@ export async function buildLeaveRecordXLSX(
   const dataStyles = rowStyles(xml, XLSX_DATA_STYLE_ROW);
   const centered = addCenteredStyle(nextStyles, Number(dataStyles.B ?? 0));
   if (centered.index !== null) nextStyles = centered.xml;
+  const centeredTotal = addCenteredStyle(nextStyles, Number(dataStyles.A ?? 0));
+  if (centeredTotal.index !== null) nextStyles = centeredTotal.xml;
   const wrapped = addWrappedStyle(nextStyles, Number(dataStyles[XLSX_DATE_ACTION_COLUMN] ?? 1));
   if (wrapped.index !== null) nextStyles = wrapped.xml;
   const signature = addSignatureStyle(
@@ -1162,7 +1308,15 @@ export async function buildLeaveRecordXLSX(
     }
 
     rows.push(
-      balanceRowXml(rowNumber, "Total Balance for the year", table.closing, dataStyles)
+      balanceRowXml(
+        rowNumber,
+        "TOTAL BALANCE",
+        table.closing,
+        dataStyles,
+        null,
+        centeredTotal.index,
+        merges
+      )
     );
     rowNumber += 1;
   }
@@ -1175,9 +1329,9 @@ export async function buildLeaveRecordXLSX(
       plainRowXml(
         certRow,
         [
-          recordCell(`A${certRow}`, "0", "Date Certified:"),
+          recordCell(`A${certRow}`, "0", "Date Prepared:"),
           recordCell(`D${certRow}`, "0", formatDisplayDate(values.certificationDate)),
-          recordCell(`${SIGNATORY_FIRST_COLUMN}${certRow}`, "0", "Certified correct by:"),
+          recordCell(`${SIGNATORY_FIRST_COLUMN}${certRow}`, "0", "Prepared by:"),
         ].join("")
       )
     );

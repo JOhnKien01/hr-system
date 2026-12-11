@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 import JSZip from "jszip";
 import { downloadCSVFile, savePDFBlob } from "./exportFile.js";
 import { mergePDFBlobs } from "./mergePDF.js";
@@ -11,6 +11,7 @@ import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
 import { buildServiceRecordPDF } from "./serviceRecordForm.js";
+import { exportEmployeeLeaveRecordsPDF } from "./leaveRecordExport.js";
 import { showError } from "./toast.js";
 
 // ─────────────────────────────────────────────────────────────
@@ -273,18 +274,44 @@ export function exportEmployeeListCSV(employees = [], variant = "core") {
   downloadCSVFile(employeeListFileName(variant, "csv"), content.headers, content.rows);
 }
 
-// One employee's three profile documents, in print order — Personal
-// Information, the official Service Record form, then the Suspension Records
-// document. This is the single composition the Employee Profile's "All Data"
-// export and the Employees page's Full Employee Data export both join, so the
-// per-employee report and the list export can never drift apart.
+// One employee's four profile documents, in print order — Personal
+// Information, the official Service Record form, the Leave Records
+// document, then the Suspension Records document. This is the single composition
+// the Employee Profile's "All Data" export and the Employees page's Full
+// Employee Data export both join, so the per-employee report and the list
+// export can never drift apart.
 //
 // The employee id is not printed in any of them: a document identifies the
 // person by name.
+//
+// The Leave Record form stays landscape; for the merged profile it is
+// placed on portrait A4 paper with the landscape content rotated so the
+// paper follows portrait mode while the information remains landscape.
+const toPortraitLeavePdf = async (blob) => {
+  const src = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()));
+  const out = await PDFDocument.create();
+  const indices = src.getPageIndices();
+  const embedded = await out.embedPdf(src, indices);
+
+  embedded.forEach((page) => {
+    const { width, height } = page; // landscape
+    const portrait = out.addPage([height, width]);
+    portrait.drawPage(page, {
+      x: height,
+      y: 0,
+      width,
+      height,
+      rotate: degrees(90),
+    });
+  });
+
+  return new Blob([await out.save()], { type: "application/pdf" });
+};
+
 async function buildProfileDocumentPDFs(
   employee,
   related = {},
-  { details = null, templateBytes = {} } = {},
+  { details = null, leaveDetails = null, templateBytes = {} } = {},
 ) {
   const personal = await exportEmployeePersonalPDF(employee, {
     save: false,
@@ -310,7 +337,24 @@ async function buildProfileDocumentPDFs(
     },
   );
 
-  return [personal, serviceRecord, suspension];
+  // The Leave Record closes the combined profile, like the standalone
+  // Leave Records export.
+  const leaveRecord = await exportEmployeeLeaveRecordsPDF(
+    employee,
+    related.leaveRecords || [],
+    {
+      save: false,
+      templateBytes: templateBytes.leave ?? null,
+      details: leaveDetails ?? details,
+    },
+  );
+
+  const parts = [personal, serviceRecord].filter(Boolean);
+  if (leaveRecord) {
+    parts.push(await toPortraitLeavePdf(leaveRecord));
+  }
+  if (suspension) parts.push(suspension);
+  return parts;
 }
 
 const employeeName = (employee) =>
@@ -328,6 +372,8 @@ export async function exportEmployeeListPDF(
     serviceTemplateBytes = null,
     suspensions = null,
     suspensionTemplateBytes = null,
+    leaveRecords = null,
+    leaveTemplateBytes = null,
   } = {},
 ) {
   if (!employees || employees.length === 0) {
@@ -363,10 +409,11 @@ export async function exportEmployeeListPDF(
     });
   }
 
-  // Full Details: one employee's complete profile at a time — the same three
+  // Full Details: one employee's complete profile at a time — the same four
   // documents the Employee Profile's "All Data" export joins, in the same
-  // order: Personal Information, the official Service Record form, then the
-  // Suspension Records document. Each keeps its own layout.
+  // order: Personal Information, the official Service Record form,
+  // Leave Records document, then the Suspension Records document. Each
+  // keeps its own layout.
   const fileName = employeeListFileName("full", "pdf");
   const letterhead = templateBytes ?? (await fetchExportTemplateBytes());
   const parts = [];
@@ -386,12 +433,14 @@ export async function exportEmployeeListPDF(
         {
           serviceRecords: serviceRecords?.[employee.employee_id] ?? [],
           suspensions: employeeSuspensions,
+          leaveRecords: leaveRecords?.[employee.employee_id] ?? [],
         },
         {
           templateBytes: {
             personal: letterhead,
             service: serviceTemplateBytes,
             suspension: suspensionTemplateBytes ?? letterhead,
+            leave: leaveTemplateBytes ?? null,
           },
         },
       )),
@@ -415,17 +464,19 @@ export async function exportEmployeeListPDF(
 // EMPLOYEE PROFILE EXPORT (single employee)
 // ─────────────────────────────────────────────────────────────
 
-// All Data, PDF: the three profile documents joined in order — Personal
-// Information, the official Service Record form, then the Suspension
-// Records document. Each keeps its own layout, so the file opens as that
-// document's pages back to back rather than as one re-flowed report.
+// All Data, PDF: the four profile documents joined in order — Personal
+// Information, the official Service Record form, the Leave Records
+// document, then the Suspension Records document. Each keeps its own layout,
+// so the file opens as that document's pages back to back rather than as
+// one re-flowed report.
 export async function exportEmployeeProfileAllDataPDF(
   employee,
   related = {},
-  { save = true, details = null, templateBytes = {} } = {},
+  { save = true, details = null, leaveDetails = null, templateBytes = {} } = {},
 ) {
   const parts = await buildProfileDocumentPDFs(employee, related, {
     details,
+    leaveDetails,
     templateBytes,
   });
 

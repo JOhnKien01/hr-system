@@ -38,12 +38,19 @@ const XLSX_TEMPLATE_BYTES = fs.readFileSync(
 const SERVICE_RECORD_XLSX_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "service-record-template.xlsx")
 );
+const LEAVE_RECORD_XLSX_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Leave record template.xlsx")
+);
+const LEAVE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Leave record template.pdf")
+);
 
 // Node cannot fetch, so the workbook builders are handed the templates.
 const XLSX_OPTIONS = {
   templateBytes: {
     personal: XLSX_TEMPLATE_BYTES,
     service: SERVICE_RECORD_XLSX_TEMPLATE_BYTES,
+    leave: LEAVE_RECORD_XLSX_TEMPLATE_BYTES,
   },
 };
 
@@ -90,7 +97,11 @@ const SUSPENSIONS = {
   2844: [],
 };
 
-const RELATED = { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS };
+const RELATED = {
+  serviceRecords: SERVICE_RECORDS,
+  suspensions: SUSPENSIONS,
+  leaveRecords: {},
+};
 
 // One sheet of a workbook, as its own text — the documents print cells, not
 // table columns, so their values are read back cell by cell.
@@ -410,6 +421,7 @@ test("the Full Employee Data PDF is the profile's documents per employee", async
     save: false,
     templateBytes: TEMPLATE_BYTES,
     serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
     suspensions,
   });
   const doc = await PDFDocument.load(await bytesOf(blob));
@@ -443,12 +455,14 @@ test("the Full Employee Data XLSX is the profile's documents per employee", asyn
     [
       "1. Personal Information",
       "1. Service Record",
+      "1. Leave Records",
       "1. Suspension Records",
       "2. Personal Information",
       "2. Service Record",
+      "2. Leave Records",
       "2. Suspension Records",
     ],
-    "every employee gets the profile's three documents, in the order they print",
+    "every employee gets the profile's four documents, in the order they print",
   );
 });
 
@@ -513,6 +527,7 @@ test("the exports cover only the employees that were picked", async () => {
     save: false,
     templateBytes: TEMPLATE_BYTES,
     serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
   });
   const doc = await PDFDocument.load(await bytesOf(blob));
   let text = "";
@@ -528,7 +543,7 @@ test("the exports cover only the employees that were picked", async () => {
 
   assert.deepEqual(
     workbook.SheetNames,
-    ["Personal Information", "Service Record", "Suspension Records"],
+    ["Personal Information", "Service Record", "Leave Records", "Suspension Records"],
     "one employee keeps the documents' own sheet names",
   );
 
@@ -570,6 +585,7 @@ const PROFILE_OPTIONS = {
     personal: TEMPLATE_BYTES,
     service: SERVICE_RECORD_TEMPLATE_BYTES,
     suspension: TEMPLATE_BYTES,
+    leave: LEAVE_RECORD_TEMPLATE_BYTES,
   },
 };
 
@@ -598,6 +614,7 @@ test("the Full Employee Data documents are the profile's All Data documents", as
     save: false,
     templateBytes: TEMPLATE_BYTES,
     serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
     serviceRecords: SERVICE_RECORDS,
     suspensions: SUSPENSIONS,
   });
@@ -620,6 +637,7 @@ test("the Full Employee Data documents print no internal system fields", async (
       save: false,
       templateBytes: TEMPLATE_BYTES,
       serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+      leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
       ...related,
     }),
   );

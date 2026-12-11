@@ -236,9 +236,14 @@ function draftFrom(record, leaveType) {
     endDate: values.endDate,
     daysPresent: values.daysPresent,
     period: (values.startDate || record?.period || "").slice(0, 7),
-    // A saved row carries the folded total in its VL absence, not a separate
-    // Others number, so the second box starts blank on reopen.
-    othersNumber: "",
+    // The Others number is folded into the stored label ("1 CTO"), so split
+    // it back out so it can be edited in its own box.
+    othersNumber: (() => {
+      const match = /^\s*(\d+(?:\.\d+)?)\s+/.exec(
+        String(record?.othersDays ?? ""),
+      );
+      return match ? match[1] : "";
+    })(),
     // Per-particular selected leave dates and remarks (restored on edit).
     particularDates:
       record?.particularDates ||
@@ -251,10 +256,17 @@ function draftFrom(record, leaveType) {
       record?.particular_dates?.particularRemarks ||
       {},
     ...Object.fromEntries(
-      PARTICULARS_FIELDS.map(({ key }) => [
-        key,
-        record?.[key] === null || record?.[key] === undefined ? "" : String(record[key]),
-      ])
+      PARTICULARS_FIELDS.map(({ key }) => {
+        if (key === "othersDays") {
+          const value = record?.[key] === null || record?.[key] === undefined ? "" : String(record[key]);
+          const stripped = value.replace(/^\s*\d+(?:\.\d+)?\s+/, "");
+          return [key, stripped || value];
+        }
+        return [
+          key,
+          record?.[key] === null || record?.[key] === undefined ? "" : String(record[key]),
+        ];
+      })
     ),
   };
 }
@@ -747,7 +759,19 @@ export default function LeaveLedgerTable({
             [`${prefix}AbsWithPay`]: draft.absenceWithPay,
             [`${prefix}AbsWithoutPay`]: draft.absenceWithoutPay,
             ...Object.fromEntries(
-              PARTICULARS_FIELDS.map(({ key }) => [key, draft[key]])
+              PARTICULARS_FIELDS.map(({ key }) => {
+                if (key === "othersDays") {
+                  const label = remarksText(draft[key]);
+                  if (!label) return [key, null];
+                  const number = draft.othersNumber;
+                  const prefix =
+                    number === "" || number === null || number === undefined
+                      ? ""
+                      : `${Number(number).toFixed(3).replace(/\.0+$/, "")} `;
+                  return [key, `${prefix}${label}`.trim().toUpperCase()];
+                }
+                return [key, draft[key]];
+              })
             ),
           }
     );
@@ -1115,14 +1139,26 @@ export default function LeaveLedgerTable({
         ? ATTENDANCE_REFERENCE
         : null,
           ...Object.fromEntries(
-      PARTICULARS_FIELDS.map(({ key, text }) => [
-        key,
-        text
-          ? remarksText(draft[key])
-          : draft[key] === ""
-            ? null
-            : toNum(draft[key]),
-      ])
+      PARTICULARS_FIELDS.map(({ key, text }) => {
+        if (key === "othersDays") {
+          const label = remarksText(draft[key]);
+          if (!label) return [key, null];
+          const number = draft.othersNumber;
+          const prefix =
+            number === "" || number === null || number === undefined
+              ? ""
+              : `${Number(number).toFixed(3).replace(/\.0+$/, "")} `;
+          return [key, `${prefix}${label}`.trim().toUpperCase()];
+        }
+        return [
+          key,
+          text
+            ? remarksText(draft[key])
+            : draft[key] === ""
+              ? null
+              : toNum(draft[key]),
+        ];
+      })
     ),
       particularDates: draft.particularDates || {},
       particularRemarks: draft.particularRemarks || {},
@@ -1444,14 +1480,26 @@ export default function LeaveLedgerTable({
         reason: particulars,
         lines,
         ...Object.fromEntries(
-          PARTICULARS_FIELDS.map(({ key, text }) => [
-            key,
-            text
-              ? remarksText(newDraft[key])
-              : newDraft[key] === ""
-                ? null
-                : toNum(newDraft[key]),
-          ])
+          PARTICULARS_FIELDS.map(({ key, text }) => {
+            if (key === "othersDays") {
+              const label = remarksText(newDraft[key]);
+              if (!label) return [key, null];
+              const number = newDraft.othersNumber;
+              const prefix =
+                number === "" || number === null || number === undefined
+                  ? ""
+                  : `${Number(number).toFixed(3).replace(/\.0+$/, "")} `;
+              return [key, `${prefix}${label}`.trim().toUpperCase()];
+            }
+            return [
+              key,
+              text
+                ? remarksText(newDraft[key])
+                : newDraft[key] === ""
+                  ? null
+                  : toNum(newDraft[key]),
+            ];
+          })
         ),
         particularDates: newDraft.particularDates || {},
         particularRemarks: newDraft.particularRemarks || {},
@@ -1707,7 +1755,7 @@ export default function LeaveLedgerTable({
                                 value={draft[key]}
                                 disabled={saving}
                                 aria-label={`${label} name`}
-                                onChange={(event) => updateField(key, event.target.value)}
+                                onChange={(event) => updateField(key, event.target.value.toUpperCase())}
                               />
                               
                             </>
@@ -1733,7 +1781,7 @@ export default function LeaveLedgerTable({
                       ) : record[key] === null || record[key] === undefined ? (
                         ""
                       ) : text ? (
-                        String(record[key])
+                        String(record[key]).toUpperCase()
                       ) : (
                         Number(record[key]).toFixed(3).replace(/\.0+$/, "")
                       )}
@@ -1895,24 +1943,21 @@ export default function LeaveLedgerTable({
         <tfoot>
           <tr className="leave-total-row">
             <td colSpan={10} className="leave-total-label">
-              Total Balance for the year
+              TOTAL BALANCE
             </td>
             <td className="leave-num leave-balance leave-balance--vl">
               {Number(totalSummary?.vl ?? runningSummary?.vl ?? summary?.vl ?? 0)
                 .toFixed(3)
                 .replace(/\.0+$/, "")}
             </td>
-            <td />
-            <td />
-            <td />
+            {/* Keep the SL figure under its own Balance column, not ABS UND W/O PAY. */}
+            <td colSpan={3} />
             <td className="leave-num leave-balance leave-balance--sl">
               {Number(totalSummary?.sl ?? runningSummary?.sl ?? summary?.sl ?? 0)
                 .toFixed(3)
                 .replace(/\.0+$/, "")}
             </td>
-            <td />
-            <td />
-            <td />
+            <td colSpan={3} />
           </tr>
         </tfoot>
       </table>
@@ -2010,6 +2055,12 @@ export default function LeaveLedgerTable({
             onChange={(event) => {
               setSaveReason(event.target.value);
               if (saveError) setSaveError("");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                confirmSave();
+              }
             }}
             autoFocus
           />

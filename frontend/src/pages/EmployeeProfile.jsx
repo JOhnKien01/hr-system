@@ -1313,8 +1313,9 @@ const [promoting, setPromoting] = useState(false);
         {
           serviceRecords: serviceRecords || [],
           suspensions: suspensionHistory,
+          leaveRecords: leaveRecords || [],
         },
-        { save: false, details: serviceRecordDetails },
+        { save: false, details: serviceRecordDetails, leaveDetails: leaveRecordDetails },
       );
     }
 
@@ -1360,7 +1361,9 @@ const [promoting, setPromoting] = useState(false);
       return profileAllDataXlsxPreview(employeeData, {
         serviceRecords: serviceRecords || [],
         suspensions: suspensionHistory,
+        leaveRecords: leaveRecords || [],
         details: serviceRecordDetails,
+        leaveDetails: leaveRecordDetails,
       });
     }
 
@@ -1639,8 +1642,9 @@ const [promoting, setPromoting] = useState(false);
       {
         serviceRecords: serviceRecords || [],
         suspensions: suspensionHistory,
+        leaveRecords: leaveRecords || [],
       },
-      { details: serviceRecordDetails },
+      { details: serviceRecordDetails, leaveDetails: leaveRecordDetails },
     );
     if (!blob) return null;
 
@@ -1651,7 +1655,9 @@ const [promoting, setPromoting] = useState(false);
     const result = await exportEmployeeProfileXLSX(employeeData, {
       serviceRecords: serviceRecords || [],
       suspensions: suspensionHistory,
+      leaveRecords: leaveRecords || [],
       details: serviceRecordDetails,
+      leaveDetails: leaveRecordDetails,
     });
 
     if (!result) return null;
@@ -1755,7 +1761,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const handleExportServicePDF = async () => {
-    const blob = await exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
+    const blob = await exportEmployeeServiceRecordsPDF(employeeData, serviceRecords || [], {
       details: serviceRecordDetails,
     });
     if (!blob) return null;
@@ -1766,7 +1772,7 @@ const [promoting, setPromoting] = useState(false);
   const handleExportServiceXLSX = async () => {
     const result = await exportEmployeeServiceRecordsXLSX(
       employeeData,
-      serviceRecords,
+      serviceRecords || [],
       { details: serviceRecordDetails },
     );
     if (!result) return null;

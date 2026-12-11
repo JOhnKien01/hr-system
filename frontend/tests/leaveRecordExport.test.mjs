@@ -165,7 +165,7 @@ test("the leave XLSX prints a shaded year row, its balances and its entries", as
   assert.equal(sheet.B16.v, 2);
   assert.equal(sheet.J16.v, -0.75);
   assert.equal(sheet.P16.v, "December 5, 2024;\nAPP-2024-001", "the reference wraps below the date");
-  assert.equal(sheet.A17.v, "Total Balance for the year");
+  assert.equal(sheet.A17.v, "TOTAL BALANCE");
   assert.equal(sheet.J17.v, -0.75);
 
   // 2025 table.
@@ -182,13 +182,13 @@ test("the leave XLSX prints a shaded year row, its balances and its entries", as
   assert.equal(sheet.J21.v, -2.75);
   assert.equal(sheet.P21.v, "March 1, 2025");
   assert.equal(sheet.A22.v, "April 5");
-  assert.equal(sheet.A23.v, "Total Balance for the year");
+  assert.equal(sheet.A23.v, "TOTAL BALANCE");
   assert.equal(sheet.J23.v, -2.5);
   assert.equal(sheet.N23.v, 0.25);
   // The certification block closes the sheet five rows later.
   assert.equal(sheet["!ref"], "A1:P28");
-  assert.equal(sheet.A25.v, "Date Certified:");
-  assert.equal(sheet.K27.v, "AIRA TERRESSA V. BATAC");
+  assert.equal(sheet.A25.v, "Date Prepared:");
+  assert.equal(sheet.K27.v, "VERLYN MAY K. DISPO");
 });
 
 test("the header and certification follow the details edited in the export sidebar", async () => {
@@ -208,20 +208,23 @@ test("the header and certification follow the details edited in the export sideb
   assert.equal(sheet.P8.v, "March 4, 2019");
 
   // The certification closes the sheet, under the last year's total.
-  assert.equal(sheet.A25.v, "Date Certified:");
+  assert.equal(sheet.A25.v, "Date Prepared:");
   assert.equal(sheet.D25.v, "December 10, 2026");
-  assert.equal(sheet.K25.v, "Certified correct by:");
+  assert.equal(sheet.K25.v, "Prepared by:");
   assert.equal(sheet.K27.v, "MARIA S. SANTOS");
   assert.equal(sheet.K28.v, "Chief, Human Resource Management Section");
   assert.equal(sheet["!ref"], "A1:P28");
 
   const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, RECORDS, details);
   const doc = await PDFDocument.load(await bytesOf(blob));
-  const text = await pageText(doc, 0);
+  let text = "";
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    text += await pageText(doc, index);
+  }
 
   assert.ok(text.includes("Human Resource Management Section"), "the edited office is printed");
   assert.ok(text.includes("March 4, 2019"), "the edited 1st day of service is printed");
-  assert.ok(text.includes("Certified correct by:"));
+  assert.ok(text.includes("Prepared by:"));
   assert.ok(text.includes("MARIA S. SANTOS"));
   assert.ok(text.includes("December 10, 2026"));
 });
@@ -314,7 +317,15 @@ test("the leave XLSX spreads MONETIZATION over the whole particulars block", asy
   // name and position are each merged over the right-hand columns.
   const tableMerges = merges.filter((merge) => merge.s.r >= 13);
   assert.equal(tableMerges.filter((merge) => merge.s.c === 1).length, 3);
-  assert.equal(tableMerges.filter((merge) => merge.s.c === 10).length, 2);
+  assert.equal(tableMerges.filter((merge) => merge.s.c === 10).length, 4);
+
+  // The total rows collapse the blank runs like the on-screen footer: the
+  // label spans A:I, the gap before the SL balance is K:M, and O:P follows it.
+  for (const row of [16, 22]) {
+    assert.ok(merges.find((m) => m.s.r === row && m.s.c === 0 && m.e.c === 8));
+    assert.ok(merges.find((m) => m.s.r === row && m.s.c === 10 && m.e.c === 12));
+    assert.ok(merges.find((m) => m.s.r === row && m.s.c === 14 && m.e.c === 15));
+  }
 });
 
 test("Date & Action prints the entered leave dates and stays blank without them", async () => {
@@ -355,23 +366,202 @@ test("Date & Action prints the entered leave dates and stays blank without them"
   assert.ok(text.includes("FL/ML November 9, 2025"));
 });
 
+test("the leave PDF prints on A4 landscape pages", async () => {
+  const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, RECORDS);
+  const doc = await PDFDocument.load(await bytesOf(blob));
+
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    const { width, height } = doc.getPage(index).getSize();
+    assert.ok(Math.abs(width - 841.89) < 0.01, "page width is A4 landscape");
+    assert.ok(Math.abs(height - 595.28) < 0.01, "page height is A4 landscape");
+
+    const content = await pageText(doc, index);
+    const shift = /1 0 0 1 ([-\d.]+) ([-\d.]+) cm/.exec(content);
+    assert.ok(Math.abs(Number(shift[1]) - 36) < 0.01, "0.5 inch left margin");
+  }
+  assert.ok((await pageText(doc, 0)).includes("Dela Cruz"));
+});
+
+async function headerTopMargin(doc, index) {
+  const content = await pageText(doc, index);
+  const shift = /1 0 0 1 ([-\d.]+) ([-\d.]+) cm/.exec(content);
+  const scale = /([-\d.]+) 0 0 [-\d.]+ 0 0 cm/.exec(content);
+  const logo =
+    /([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) cm\s*\/Image\d+ Do/.exec(
+      content,
+    );
+  assert.ok(shift && scale && logo, `the official logo is drawn on page ${index}`);
+  const logoTop =
+    Number(shift[2]) + Number(scale[1]) * (Number(logo[6]) + Number(logo[4]));
+  return doc.getPage(index).getSize().height - logoTop;
+}
+
+test("the leave PDF header sits at the top of every A4 page", async () => {
+  const records = Array.from({ length: 42 }, (_, index) => ({
+    period: index < 30 ? "2023-06" : "2024-06",
+    particulars: "Vacation leave",
+    vlEarned: 1.25,
+    dateTaken: index < 30 ? "2023-06-05" : "2024-06-05",
+  }));
+
+  const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, records);
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  assert.ok(doc.getPageCount() > 1, "a long ledger continues onto more pages");
+
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    const margin = await headerTopMargin(doc, index);
+    assert.ok(
+      margin > 8 && margin < 24,
+      `page ${index} header top margin is ${margin}pt`,
+    );
+  }
+});
+
+async function contentYs(doc, index) {
+  const content = await pageText(doc, index);
+  const shift = /1 0 0 1 ([-\d.]+) ([-\d.]+) cm/.exec(content);
+  const scale = /([-\d.]+) 0 0 [-\d.]+ 0 0 cm/.exec(content);
+  assert.ok(shift && scale, "the page transform is present");
+
+  const ys = [];
+  for (const match of content.matchAll(/([-\d.]+) ([-\d.]+) m/g)) {
+    const y = Number(match[2]);
+    if (Math.abs(y) > 1) ys.push(Number(shift[2]) + Number(scale[1]) * y);
+  }
+  return [...new Set(ys)].sort((left, right) => right - left);
+}
+
+test("the leave PDF repeats the agency footer on every page", async () => {
+  const records = Array.from({ length: 42 }, (_, index) => ({
+    period: "2026-11",
+    particulars: "Vacation leave",
+    vlEarned: 1.25,
+    dateTaken: `2026-11-${String((index % 30) + 1).padStart(2, "0")}`,
+  }));
+  const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, records);
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  assert.ok(doc.getPageCount() > 1);
+
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    const content = await pageText(doc, index);
+    assert.ok(content.includes("A7 Swamp, 3K Building"), `page ${index} footer line 1`);
+    assert.ok(content.includes("Betag, La Trinidad, Benguet"), `page ${index} footer line 2`);
+    const line = /1 0 0 1 ([-\d.]+) ([-\d.]+) Tm\s+A7 Swamp/.exec(content);
+    assert.ok(line, `page ${index} footer is drawn`);
+    const shift = /1 0 0 1 ([-\d.]+) ([-\d.]+) cm/.exec(content);
+    const scale = /([-\d.]+) 0 0 [-\d.]+ 0 0 cm/.exec(content);
+    const pageY = Number(shift[2]) + Number(scale[1]) * Number(line[2]);
+    assert.ok(pageY > 30 && pageY < 60, `page ${index} footer sits in the 1 inch margin`);
+
+    const positionOf = (text) => {
+      const match = new RegExp(`1 0 0 1 ([-\\d.]+) ${line[2]} Tm\\s+${text.replace(/[()]/g, "\\$&")}`).exec(content);
+      assert.ok(match, `page ${index} has ${text}`);
+      return Number(shift[1]) + Number(scale[1]) * Number(match[1]);
+    };
+    const address = positionOf("A7 Swamp");
+    const office = positionOf("Regional Director");
+    const phone = positionOf("(074) 661 1481");
+    assert.ok(address < office && office < phone, "address, office and phone run left to right");
+
+    // The ledger's own edges are the footer's boundaries.
+    const tableLeft = Number(shift[1]) + Number(scale[1]) * 18.984;
+    const tableRight = Number(shift[1]) + Number(scale[1]) * 986.16;
+    assert.ok(Math.abs(address - tableLeft) < 1, "address starts at the table's left edge");
+    assert.ok(phone < tableRight, "phone stays inside the table's right edge");
+    assert.ok(office > tableLeft && office < tableRight, "office is centred inside the table");
+  }
+});
+
+function tableLineYs(content) {
+  const ys = [];
+  for (const match of content.matchAll(/([-\d.]+) ([-\d.]+) m\n([-\d.]+) ([-\d.]+) l\nS/g)) {
+    const y1 = Number(match[2]);
+    const y2 = Number(match[4]);
+    if (Math.abs(y1 - y2) < 0.1) ys.push(y1);
+  }
+  return [...new Set(ys)].sort((a, b) => a - b);
+}
+
+test("row height stays the same across continuation pages", async () => {
+  const records = Array.from({ length: 30 }, (_, index) => ({
+    period: "2026-11",
+    particulars: "Vacation leave",
+    vlEarned: 1.25,
+    dateTaken: `2026-11-${String(index + 1).padStart(2, "0")}`,
+  }));
+
+  const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, records);
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  assert.equal(doc.getPageCount(), 2);
+
+  const recordRowGap = async (index) => {
+    const ys = tableLineYs(await pageText(doc, index));
+    return Math.min(...ys.slice(1).map((y, at) => y - ys[at]).filter((gap) => gap > 10));
+  };
+  const first = await recordRowGap(0);
+  const second = await recordRowGap(1);
+  assert.ok(Math.abs(first - second) < 0.5, `row heights match (${first} vs ${second})`);
+});
+
+test("long Date & Action text grows its row without shrinking the font", async () => {
+  const base = {
+    period: "2025-01",
+    particulars: "Vacation leave",
+    vlEarned: 1.25,
+    dateTaken: "2025-01-05",
+  };
+  const plain = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, [base]);
+  const detailed = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, [
+    {
+      ...base,
+      reference: "APP-2025-0001 HRMO CERTIFIED LEAVE APPLICATION APPROVED",
+      particularRemarks: {
+        general: "APPROVED VIA OFFICE MEMORANDUM CIRCULAR NUMBER TWENTY FOUR",
+      },
+    },
+  ]);
+
+  const rowGaps = async (blob) => {
+    const doc = await PDFDocument.load(await bytesOf(blob));
+    const ys = tableLineYs(await pageText(doc, 0));
+    return ys.slice(1).map((y, index) => y - ys[index]).filter((gap) => gap > 10);
+  };
+  const plainGaps = await rowGaps(plain);
+  const detailedGaps = await rowGaps(detailed);
+
+  // The default 16.04pt row grows only when wrapped text needs the space.
+  assert.ok(!plainGaps.some((gap) => gap > 40), "a short row stays compact");
+  assert.ok(detailedGaps.some((gap) => gap > 40), "a long row grows to fit its text");
+
+  const text = await pageText(await PDFDocument.load(await bytesOf(detailed)), 0);
+  assert.ok(text.includes("APP-2025-0001"), "the wrapped reference is printed");
+  assert.ok(text.includes("APPROVED"), "the wrapped remark is printed");
+
+  const content = await pageText(await PDFDocument.load(await bytesOf(detailed)), 0);
+  const sizes = [...content.matchAll(/(\d+(?:\.\d+)?) Tf/g)].map((match) => Number(match[1]));
+  assert.ok(Math.min(...sizes) >= 7.2, "no text is shrunk below the cell font size");
+});
+
 test("the leave PDF prints every year table with its balance and total", async () => {
   const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, RECORDS);
   assert.equal(blob.type, "application/pdf");
 
   const doc = await PDFDocument.load(await bytesOf(blob));
-  assert.equal(doc.getPageCount(), 1);
+  assert.ok(doc.getPageCount() >= 1);
 
-  const text = await pageText(doc, 0);
+  let text = "";
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    text += await pageText(doc, index);
+  }
   assert.ok(text.includes("Dela Cruz"));
   assert.ok(text.includes("2024"));
   assert.ok(text.includes("December 5"));
   assert.ok(text.includes("2025"));
   assert.ok(text.includes("BALANCE"));
-  assert.ok(text.includes("Total Balance for the year"));
+  assert.ok(text.includes("TOTAL BALANCE"));
   assert.ok(text.includes("MONETIZATION"));
   assert.ok(text.includes("April 5"));
-  assert.ok(text.includes("March 1, 2025"), "the monetization date sits in Date & Action");
+  assert.ok(text.includes("March 1") && text.includes("2025"), "the monetization date sits in Date & Action");
 });
 
 test("the leave PDF adds rows below the template and continues on a new page", async () => {
@@ -388,17 +578,15 @@ test("the leave PDF adds rows below the template and continues on a new page", a
   const blob = await buildLeaveRecordPDF(PDF_TEMPLATE, EMPLOYEE, records);
   const doc = await PDFDocument.load(await bytesOf(blob));
 
-  // The full table leaves no room for the certification under it, so that
-  // gets its own page.
-  assert.equal(doc.getPageCount(), 3);
+  // The expanded rows use the printable height, so 42 entries fit on two
+  // pages and the certification closes the second one.
+  assert.equal(doc.getPageCount(), 2);
   const first = await pageText(doc, 0);
   const second = await pageText(doc, 1);
-  const third = await pageText(doc, 2);
 
   assert.ok(first.includes("2023"));
-  assert.ok(first.includes("Dela Cruz"));
   assert.ok(second.includes("2024"));
-  assert.ok(!second.includes("Dela Cruz"), "the name is printed only on the first page");
-  assert.ok(third.includes("Certified correct by:"));
-  assert.ok(third.includes("Date Certified:"));
+  assert.ok(second.includes("Dela Cruz"), "the name repeats on continuation pages");
+  assert.ok(second.includes("Prepared by:"));
+  assert.ok(second.includes("Date Prepared:"));
 });

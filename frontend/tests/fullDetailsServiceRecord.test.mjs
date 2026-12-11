@@ -20,6 +20,9 @@ const TEMPLATE_BYTES = fs.readFileSync(
 const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf"),
 );
+const LEAVE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Leave record template.pdf"),
+);
 
 const EMPLOYEE = {
   employee_id: 2843,
@@ -109,6 +112,7 @@ async function build(employees, serviceRecords) {
     templateBytes: TEMPLATE_BYTES,
     serviceRecords,
     serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
   });
 
   const doc = await PDFDocument.load(await bytesOf(blob));
