@@ -35,6 +35,17 @@ async function api(path, { method = 'GET', body } = {}) {
 
 (async () => {
   try {
+    // The suite needs the normal verified flow; without an active account the
+    // first-run bootstrap would activate this registration instead of leaving
+    // it pending.
+    const [activeRows] = await pool.execute("SELECT id FROM users WHERE status = 'active' LIMIT 1");
+    if (activeRows.length === 0) {
+      await pool.execute(
+        "INSERT INTO users (email, name, password_hash, role, status, email_verified) VALUES (?, 'E2E Guard', NULL, 'user', 'active', 1)",
+        [`e2e-mailfail-guard-${Date.now()}@example.com`]
+      );
+    }
+
     // 1. registration with a broken mail service → 503, account preserved
     let r = await api('/register', { method: 'POST', body: { firstName: 'E2E', lastName: 'Fail', email: EMAIL, password: 'Str0ng!Pass', confirmPassword: 'Str0ng!Pass' } });
     check('register with a failing mail service → 503', r.status === 503, `got ${r.status} ${JSON.stringify(r.data)}`);

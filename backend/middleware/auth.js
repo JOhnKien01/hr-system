@@ -340,6 +340,35 @@ async function registerForAddress({ normalizedEmail, name, password, firstName =
 
   const userId = created.insertId;
 
+  // First-run bootstrap: a database with no active account and no admin has
+  // nobody who could approve accounts, and a standalone install has no SMTP
+  // configured yet, so a PIN could never be delivered. The first registration
+  // therefore becomes an active administrator without the email step. The
+  // conditional UPDATE is the claim: once any account is active (an existing
+  // installation, or another registration that won a race), it changes
+  // nothing and the normal verified flow continues.
+  const [promoted] = await pool.execute(
+    `UPDATE users SET role = 'admin', status = 'active', email_verified = 1
+      WHERE id = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM (SELECT id FROM users WHERE status = 'active') AS active_users
+        )`,
+    [userId]
+  );
+  if (promoted.affectedRows === 1) {
+    const admin = sanitizeUser({ id: userId, email: normalizedEmail, name, role: 'admin' });
+    log.info('first_admin_created', { id: userId });
+    return {
+      status: 201,
+      body: {
+        message: 'Administrator account created. Sign in with the email and password you just registered.',
+        bootstrapAdmin: true,
+        email: normalizedEmail,
+        user: admin,
+      },
+    };
+  }
+
   const pin = createVerificationPin();
   await pool.execute(
     "UPDATE users SET verification_code_hash = ?, verification_code_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), verification_attempts = 0 WHERE id = ?",

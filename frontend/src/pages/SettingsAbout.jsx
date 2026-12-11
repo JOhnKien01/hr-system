@@ -29,6 +29,7 @@ export default function SettingsAbout() {
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadedPath, setDownloadedPath] = useState(null);
+  const [downloadVerified, setDownloadVerified] = useState(null);
   const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export default function SettingsAbout() {
     setCheckError("");
     setUpdateResult(null);
     setDownloadedPath(null);
+    setDownloadVerified(null);
     setDownloadError("");
     setDownloadProgress(0);
     try {
@@ -77,6 +79,7 @@ export default function SettingsAbout() {
     const api = window.desktopAPI;
     setDownloadError("");
     setDownloadedPath(null);
+    setDownloadVerified(null);
     if (!api || typeof api.downloadUpdate !== "function" || !updateResult?.downloadUrl) {
       const url = updateResult?.url;
       if (!url) return;
@@ -96,9 +99,11 @@ export default function SettingsAbout() {
         })
       : null;
     try {
-      const res = await api.downloadUpdate(updateResult.downloadUrl, updateResult.assetName);
-      if (res && res.ok) setDownloadedPath(res.path);
-      else setDownloadError((res && res.error) || "Download failed.");
+      const res = await api.downloadUpdate(updateResult.downloadUrl, updateResult.assetName, updateResult.assetDigest);
+      if (res && res.ok) {
+        setDownloadedPath(res.path);
+        setDownloadVerified(Boolean(res.verified));
+      } else setDownloadError((res && res.error) || "Download failed.");
     } catch (e) {
       setDownloadError(e?.message || "Download failed.");
     } finally {
@@ -317,6 +322,14 @@ export default function SettingsAbout() {
                 )}
                 {downloadedPath && (
                   <p style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)", margin: 0 }}>Downloaded to {downloadedPath}</p>
+                )}
+                {downloadedPath && downloadVerified === true && (
+                  <p style={{ fontSize: "12px", color: "#15803d", margin: 0 }}>SHA-256 checksum verified.</p>
+                )}
+                {downloadedPath && downloadVerified === false && (
+                  <p style={{ fontSize: "12px", color: "#b45309", margin: 0 }}>
+                    This release published no checksum; install only if you trust the source.
+                  </p>
                 )}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
                   {updateResult.updateAvailable && !downloadedPath && (

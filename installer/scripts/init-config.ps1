@@ -38,7 +38,38 @@ foreach ($d in @($ConfigDir, $LogsDir, $BackupsDir)) {
 
 $envPath = Join-Path $ConfigDir '.env'
 if (Test-Path $envPath) {
-    Write-Host "Existing .env found; keeping it untouched."
+    # Upgrade: keep every existing value, but add plain keys a newer release
+    # introduced. Placeholder values are skipped - they need a real secret.
+    if (-not (Test-Path $TemplatePath)) { throw "Env template not found: $TemplatePath" }
+    $known = @{}
+    foreach ($line in (Get-Content $envPath)) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=') { $known[$matches[1]] = $true }
+    }
+    $added = @()
+    $needsValue = @()
+    foreach ($line in (Get-Content $TemplatePath)) {
+        if ($line -notmatch '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { continue }
+        $key = $matches[1]
+        $value = $matches[2]
+        if ($known.ContainsKey($key)) { continue }
+        if ($value -match '__[A-Z0-9_]+__') { $needsValue += $key; continue }
+        $added += $line.TrimEnd()
+        $known[$key] = $true
+    }
+    if ($added.Count -gt 0) {
+        Add-Content -Path $envPath -Value '' -Encoding ASCII
+        Add-Content -Path $envPath -Value "# Added by setup $(Get-Date -Format yyyy-MM-dd): new keys in this release." -Encoding ASCII
+        foreach ($line in $added) { Add-Content -Path $envPath -Value $line -Encoding ASCII }
+        Write-Host "Added $($added.Count) new key(s) to the existing .env."
+    }
+    if ($needsValue.Count -gt 0) {
+        $warning = "# WARNING: new keys need a value: $($needsValue -join ', ')"
+        if (-not (Get-Content $envPath -Raw).Contains($warning)) {
+            Add-Content -Path $envPath -Value $warning -Encoding ASCII
+        }
+        Write-Host "New keys that need a value (not added automatically): $($needsValue -join ', ')"
+    }
+    Write-Host "Existing .env found; kept its values."
     exit 0
 }
 

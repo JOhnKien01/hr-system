@@ -50,7 +50,7 @@ port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTIO
 | `backend/utils/backupService.js` | `BACKUP_DIR` env override (install dir is read-only) |
 | `installer/hris.iss` | Inno Setup script (install/uninstall) |
 | `installer/scripts/setup-database.ps1` | detects MySQL; installs/initializes/creates the DB when none exists |
-| `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once |
+| `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once; on later runs appends new plain template keys to an existing `.env` |
 | `installer/scripts/install-service.ps1` | registers/restarts the NSSM service, waits for `/api/health` |
 | `installer/scripts/uninstall-service.ps1` | stops + removes the service before files are deleted |
 | `installer/config/.env.template` | production env template with `__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__` placeholders |
@@ -161,34 +161,42 @@ What it does is detailed in § 4. The install is complete only when:
 curl.exe -s http://127.0.0.1:5000/api/health       # {"ok":true}
 ```
 
-If health never comes up, the installer opens `.env` in Notepad — the usual cause is an empty
-`DB_PASSWORD` (an existing MySQL was detected, so nothing was provisioned).
+If health never comes up, read `C:\ProgramData\HRIS\config\setup-database.log` (warnings about the
+database step) and `Logs\backend-err.log` (the backend's own error; usually an empty or wrong
+`DB_PASSWORD` in `.env` when an existing MySQL was reused).
 
 ### 3.6 Phase 6 — database
 
-Automatic during phase 5 and **only on a first install** (an existing `.env` short-circuits it):
+Automatic during phase 5. `setup-database.ps1` runs on every install/upgrade, but reuses the
+password from `db-settings.json`/`.env` and skips the schema import when `hris` already has a
+`users` table; `init-config.ps1` writes `.env` only when it does not exist yet, and when it does
+exist it appends any new plain keys from `config\.env.template` without touching existing values.
 
-- **No `MySQL*` service** → silent MSI, data dir `C:\ProgramData\HRIS\MySQL\Data`, `MySQL84`
-  service from a generated `my.ini`, random root password, `hris` database created, settings
-  written into `.env`.
-- **A `MySQL*` service exists** → untouched. `.env` gets host/port/name/user and an empty
-  `DB_PASSWORD` that the operator must fill in.
+- **No `MySQL*` service** → silent MSI (binaries only), data dir `C:\ProgramData\HRIS\MySQL\Data`,
+  service `MySQL84` registered as `mysqld --install --datadir=...` (no `my.ini` is generated —
+  the server runs on its compiled defaults), random root password, `hris` database created,
+  settings written into `.env`. If anything already answers on `127.0.0.1:3306`, setup stops
+  *before* running the MSI: the readiness probe and the `ALTER USER` would otherwise hit that
+  other server.
+- **A `MySQL*` service exists** → left untouched (no password change, no datadir change). The
+  script locates `mysql.exe` (default install dirs, the service's own binary path, then `PATH`),
+  verifies root login with the password from `db-settings.json`/`.env`, and imports `schema.sql`
+  and `seed.sql` only when the `hris` `users` table is missing. When login fails, the reason is
+  appended to `config\setup-database.log`, the stored password is kept in `.env`, and the install
+  continues — the backend health check is what surfaces the problem to the operator.
 
-The created database is **empty**. Import the schema and reference data before the first login —
-this is the blocking gap (§ 8.1). On the source machine (`hris` is populated):
+`setup-database.ps1` imports the bundled `mysql\schema.sql` and `mysql\seed.sql` into the new
+`hris` database (idempotently — a present `users` table stops the import), so the first start has
+the full schema and reference data. **First login:** on a database with no active account and no
+administrator, the first registration becomes an active administrator without the email PIN —
+a standalone install has no `EMAIL_USER`/`EMAIL_APP_PASSWORD` yet. Every later registration uses
+the normal emailed 6-digit PIN, so set the mail credentials in `.env` before adding staff accounts.
+If an existing database has active accounts but no administrator (an upgrade from a build that
+only wrote `role='user'`), promote one account once:
 
 ```powershell
-$dump = 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe'   # or 8.4
-& $dump -u root -p --no-data --routines --triggers hris  > hris-schema.sql
-& $dump -u root -p --no-create-info --complete-insert hris positions plantilla_information > hris-reference-data.sql
-```
-
-On the new server:
-
-```powershell
-$mysql = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
-& $mysql -u root -p hris < hris-schema.sql
-& $mysql -u root -p hris < hris-reference-data.sql
+$env:ELECTRON_RUN_AS_NODE=1; $env:ENV_FILE='C:\ProgramData\HRIS\config\.env'
+& 'C:\Program Files\DOTr HRIS\DOTr HRIS.exe' resources\backend\scripts\promoteAdmin.js user@example.com
 ```
 
 ### 3.7 Phase 7 — verify
@@ -221,13 +229,17 @@ database. See § 5.
 - **After** copying (`[Run]`, post-install):
   1. `init-config.ps1` → `setup-database.ps1`:
      - **MySQL already present** (any service named `MySQL*`) → it is left completely alone: no
-       second copy, no password change, no database creation (the installer does not know its
-       credentials). `.env` gets an empty `DB_PASSWORD` and the operator fills it in.
+       second copy, no password change, no datadir change. The script verifies root login with the
+       stored password and imports the bundled schema only when `hris` has no `users` table. If the
+       login fails, the reason goes to `config\setup-database.log`, `.env` keeps the stored value
+       to correct, and the backend health check fails visibly.
      - **No MySQL** → the bundled MSI is installed silently (`/qn`, binaries only), a data
        directory is initialized under `C:\ProgramData\HRIS\MySQL\Data`, the `MySQL84` service is
-       created from a generated `my.ini`, a random 24-character root password is set, and the
-       `hris` database is created. The generated password goes into `.env`, so app and database
-       agree from the first start.
+       registered with `mysqld --install --datadir=...` (no `my.ini`; compiled server defaults), a
+       random 24-character root password is set, and the `hris` database is created. The generated
+       password goes into `.env`, so app and database agree from the first start. A server already
+       answering on `127.0.0.1:3306` aborts setup before the MSI runs, because the checks that
+       follow would otherwise target that foreign instance.
   2. `init-config.ps1` — creates `C:\ProgramData\HRIS\{config,Logs,Backups}` and, **only if
      `.env` is absent**, writes it from the template with the database settings from step 1, a
      random 32-byte `SESSION_SECRET` (64 hex chars), a random 32-byte `BACKUP_ENCRYPTION_KEY`
@@ -247,7 +259,9 @@ database. See § 5.
 - **Operator feedback:** the scripts run hidden. The wizard status line names each step
   ("Preparing the database...", "Starting the backend service..."); `Logs\install-service.log` is
   the service-install transcript, `Logs\backend-out.log` / `backend-err.log` are the service
-  output, and `config\mysql-install.log` is the MySQL MSI log. There is no install-summary file.
+  output, `config\mysql-install.log` is the MySQL MSI log, and `config\setup-database.log` is
+  written only when the database step aborts or warns (e.g. an existing MySQL rejected the stored
+  root password). There is no install-summary file.
 - **Uninstall** (`[UninstallRun]`, before file removal): runs `uninstall-service.ps1` (stop +
   `nssm remove`, wait, force-close the app), then deletes `{app}` and removes shortcuts.
   `C:\ProgramData\HRIS` and the MySQL database are kept, silently.
@@ -263,8 +277,11 @@ Installing and uninstalling both require administrator rights (`PrivilegesRequir
 ```
 
 Upgrades keep `ProgramData\HRIS\config\.env`, logs and backups. The running app is force-closed
-during an upgrade, so save any in-progress form before running setup. If a release changes the
-config format, the operator edits `.env` by hand — there is no automatic merge.
+during an upgrade, so save any in-progress form before running setup. Plain keys added to
+`config\.env.template` by a release are appended to the existing `.env`; existing values are never
+changed, and a key whose template value is a `__PLACEHOLDER__` is skipped and flagged with a
+`# WARNING` comment for the operator. Downgrades are refused: the setup reads the installed
+executable's version and stops before touching files if the installed version is newer.
 
 **Remove** — any of:
 
@@ -287,7 +304,7 @@ the database manually. The uninstaller never touches application data.
 | App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (rotated at 10 MB) |
 | Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`) |
 | Configuration | `C:\ProgramData\HRIS\config\.env` — edit, then **restart the service** |
-| Install log (what the setup did about MySQL) | `C:\ProgramData\HRIS\Logs\install.log` + `install-summary.txt` — written on every install, including silent ones |
+| Install logs | `Logs\install-service.log` (service), `config\setup-database.log` (database warnings/aborts), `config\mysql-install.log` (MSI), `Logs\backend-out.log` / `backend-err.log` (backend) |
 | Backups | `C:\ProgramData\HRIS\Backups` (via `BACKUP_DIR`) |
 | Port | `PORT=` in `.env`; clients learn the URL from the UDP broadcast, but the firewall rule and the installer assume 5000 |
 
@@ -327,28 +344,26 @@ compile, not re-run).
 
 ## 8. Known gaps (in priority order)
 
-1. **No schema/reference-data bootstrap.** The installer creates an **empty** `hris` database;
-   nothing imports the 42 tables, triggers, routines or the reference rows (`positions`,
-   `plantilla_information`, organizational units, statuses, ...). A fresh machine therefore gets a
-   running backend whose queries fail. This is the blocking item for a real deployment.
-2. **MySQL provisioning is unverified end to end.** Detection and config generation were exercised
+1. **MySQL provisioning is unverified end to end.** Detection and config generation were exercised
    against an existing MySQL 8.0, and the MSI's behaviour was inspected (binaries only, no
    property-driven configuration), but the "install 8.4 → initialize → service → password →
    database" branch has never actually run — it would install a second MySQL on the dev machine.
    Validate it on the clean VM first.
-3. **Uninstall keeps MySQL.** The uninstaller removes only `HRIS-Backend`; a `MySQL84` service and
+2. **Uninstall keeps MySQL.** The uninstaller removes only `HRIS-Backend`; a `MySQL84` service and
    its data directory under `C:\ProgramData\HRIS\MySQL` stay behind on purpose (data safety). There
    is no option to remove them.
-4. **No clean-VM run** — the current evidence is same-machine.
-5. **Package version is manual** — bump `#define AppVersion` in `installer/hris.iss` together
+3. **No clean-VM run** — the current evidence is same-machine.
+4. **Package version is manual** — bump `#define AppVersion` in `installer/hris.iss` together
    with `package.json`.
-6. **No update feed** — upgrades are "run the new setup over the old one". Do not implement
+5. **No update feed** — upgrades are "run the new setup over the old one". Do not implement
    `git pull` on a production machine.
 
 ## 9. Troubleshooting (failures seen while building this)
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
+| Setup stops at "Preparing the database": something is already listening on 127.0.0.1:3306 | A MySQL/MariaDB server runs without a `MySQL*` service, so the installer cannot tell it apart from the instance it would provision | Stop that server, or register it as a service named `MySQL84`; nothing was installed |
+| Backend health fails after setup; `backend-err.log` shows access denied | An existing MySQL was reused with an empty or wrong `DB_PASSWORD` (reason recorded in `config\setup-database.log`) | Set the correct `DB_PASSWORD` in `C:\ProgramData\HRIS\config\.env`, then restart `HRIS-Backend` |
 | `Cannot find module '../../shared/tableIII.json'` | `shared/` not packaged | keep the `extraResources` entry for `shared` |
 | Backend child exits with `Cannot find module 'express'` | `backend/node_modules` not packaged | keep the separate `extraResources` entry for `backend/node_modules` |
 | Blank window / requests to `file:///api` / CORS `Origin: null` | UI loaded with `loadFile()` | load `http://127.0.0.1:<PORT>`; Express serves `frontend/dist` |

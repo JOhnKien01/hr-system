@@ -35,6 +35,11 @@ const fakePool = {
       updates.push({ sql, params });
       return [{ affectedRows: 1 }];
     }
+    // First-run bootstrap claim: the fixture always has an existing account,
+    // so it must never promote.
+    if (sql.includes("SET role = 'admin'")) {
+      return [{ affectedRows: 0 }];
+    }
     return [{ affectedRows: 1 }];
   },
 };
