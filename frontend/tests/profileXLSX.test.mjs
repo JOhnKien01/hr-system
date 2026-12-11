@@ -27,11 +27,15 @@ const TEMPLATE_BYTES = fs.readFileSync(
 const SERVICE_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "service-record-template.xlsx"),
 );
+const LEAVE_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Leave record template.xlsx"),
+);
 
 const OPTIONS = {
   templateBytes: {
     personal: TEMPLATE_BYTES,
     service: SERVICE_TEMPLATE_BYTES,
+    leave: LEAVE_TEMPLATE_BYTES,
   },
 };
 
@@ -79,7 +83,16 @@ const SUSPENSIONS = [
   },
 ];
 
-const RELATED = { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS };
+const LEAVE_RECORDS = [
+  {
+    period: "2025-01",
+    particulars: "Vacation leave",
+    vlEarned: 1.25,
+    dateTaken: "2025-01-05",
+  },
+];
+
+const RELATED = { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS, leaveRecords: LEAVE_RECORDS };
 
 const grid = (bytes, name) => {
   const workbook = XLSX.read(bytes, { type: "array" });
@@ -100,6 +113,7 @@ test("the All Data workbook is one sheet per profile document", async () => {
   assert.deepEqual(workbook.SheetNames, [
     "Personal Information",
     "Service Record",
+    "Leave Records",
     "Suspension Records",
   ]);
 });
@@ -437,15 +451,16 @@ test("each sheet keeps its own letterhead, merges and styles", async () => {
   const zip = await JSZip.loadAsync(bytes);
   const parts = Object.keys(zip.files).filter((path) => !zip.files[path].dir);
 
-  // Every document's letterhead comes with it: 3 drawings and their images
-  // (4 Personal Information + 2 Service Record + 4 Suspension Records).
+  // Every document's letterhead comes with it: 4 drawings and their images
+  // (4 Personal Information + 2 Service Record + 4 Suspension Records + 1
+  // Leave Records).
   assert.deepEqual(
     parts.filter((path) => /^xl\/drawings\/drawing\d+\.xml$/.test(path)).length,
-    3,
+    4,
   );
   assert.deepEqual(
     parts.filter((path) => /^xl\/media\/image\d+\.png$/.test(path)).length,
-    10,
+    12,
   );
 
   const styles = await zip.file("xl/styles.xml").async("string");
@@ -453,7 +468,7 @@ test("each sheet keeps its own letterhead, merges and styles", async () => {
     /<cellXfs\b[^>]*count="(\d+)"/.exec(styles)[1],
   );
 
-  for (const sheet of ["sheet1.xml", "sheet2.xml", "sheet3.xml"]) {
+  for (const sheet of ["sheet1.xml", "sheet2.xml", "sheet3.xml", "sheet4.xml"]) {
     const xml = await zip.file(`xl/worksheets/${sheet}`).async("string");
     const used = [...xml.matchAll(/\ss="(\d+)"/g)].map(([, index]) => Number(index));
 
@@ -467,25 +482,27 @@ test("each sheet keeps its own letterhead, merges and styles", async () => {
   }
 
   const workbook = await zip.file("xl/workbook.xml").async("string");
-  assert.equal((workbook.match(/<sheet\b/g) || []).length, 3);
+  assert.equal((workbook.match(/<sheet\b/g) || []).length, 4);
 
   const contentTypes = await zip.file("[Content_Types].xml").async("string");
   for (const part of [
     "/xl/worksheets/sheet2.xml",
     "/xl/worksheets/sheet3.xml",
+    "/xl/worksheets/sheet4.xml",
     "/xl/drawings/drawing2.xml",
     "/xl/drawings/drawing3.xml",
+    "/xl/drawings/drawing4.xml",
   ]) {
     assert.ok(contentTypes.includes(`PartName="${part}"`), `${part} is registered`);
   }
 });
 
-test("the preview shows the three documents, tab by tab", async () => {
+test("the preview shows the four documents, tab by tab", async () => {
   const preview = await profileAllDataXlsxPreview(EMPLOYEE, RELATED, OPTIONS);
 
   assert.deepEqual(
     preview.sheets.map((sheet) => sheet.name),
-    ["Personal Information", "Service Record", "Suspension Records"],
+    ["Personal Information", "Service Record", "Leave Records", "Suspension Records"],
   );
 
   for (const sheet of preview.sheets) {
@@ -493,7 +510,7 @@ test("the preview shows the three documents, tab by tab", async () => {
     assert.equal(sheet.startRow, 1);
   }
 
-  const [personal, service, suspension] = preview.sheets;
+  const [personal, service, leave, suspension] = preview.sheets;
   assert.ok(personal.rows.some((row) => row.includes("PERSONAL INFORMATION")));
   assert.ok(
     service.rows.some((row) => row.includes("Administrative Assistant")),
@@ -502,5 +519,9 @@ test("the preview shows the three documents, tab by tab", async () => {
   assert.ok(
     suspension.rows.some((row) => row.includes("Under investigation")),
     "the suspension rows must be in the preview",
+  );
+  assert.ok(
+    leave.rows.some((row) => row.includes("TOTAL BALANCE")),
+    "the leave record rows must be in the preview",
   );
 });

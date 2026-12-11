@@ -238,6 +238,20 @@ test("both balance columns are highlighted blue with black bold values", () => {
   assert.match(table, /Number\(record\.slBalance \|\| 0\)\.toFixed\(3\)/);
 });
 
+test("the total balance footer keeps SL under its own balance column", () => {
+  const footer = /<tfoot>([\s\S]*?)<\/tfoot>/.exec(table)?.[1] ?? "";
+  const cells = [...footer.matchAll(/<td\b[^>]*>/g)].map((match) => match[0]);
+  assert.equal(cells.length, 5);
+  assert.match(footer, /TOTAL BALANCE/);
+  // Period + 7 particulars + VL Earned + VL Abs w/ Pay = 10 columns.
+  assert.match(cells[0], /colSpan=\{10\}/);
+  assert.match(cells[1], /leave-balance--vl/); // column 11
+  assert.match(cells[2], /colSpan=\{3\}/); // columns 12-14
+  assert.match(cells[3], /leave-balance--sl/); // column 15
+  assert.match(cells[4], /colSpan=\{3\}/); // columns 16-18
+  assert.doesNotMatch(footer, /<td \/>/);
+});
+
 test("the tab uses the same panel and header band as the other profile tabs", () => {
   assert.match(tab, /className="leave-ledger-panel"/);
   assert.match(tab, /className="leave-ledger-header"/);

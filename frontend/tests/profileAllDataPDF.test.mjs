@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 import {
   PDFArray,
+  PDFDict,
   PDFDocument,
+  PDFName,
   PDFRawStream,
   decodePDFRawStream,
 } from "pdf-lib";
@@ -17,6 +19,7 @@ import {
   exportEmployeeServiceRecordsPDF,
   exportEmployeeSuspensionRecordsPDF,
 } from "../src/utils/employeeExport.js";
+import { exportEmployeeLeaveRecordsPDF } from "../src/utils/leaveRecordExport.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_BYTES = fs.readFileSync(
@@ -24,6 +27,9 @@ const TEMPLATE_BYTES = fs.readFileSync(
 );
 const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf"),
+);
+const LEAVE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Leave record template.pdf"),
 );
 
 const EMPLOYEE = {
@@ -60,6 +66,15 @@ const SUSPENSIONS = [
   },
 ];
 
+const LEAVE_RECORDS = [
+  {
+    period: "2025-01",
+    particulars: "Vacation leave",
+    vlEarned: 1.25,
+    dateTaken: "2025-01-05",
+  },
+];
+
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 
 // Every page text of a PDF, decoded from its content streams. pdf-lib writes
@@ -71,11 +86,31 @@ async function pageText(doc, index) {
 
   let text = "";
 
+  const decode = (stream) =>
+    Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+
   for (const ref of refs) {
     const stream = doc.context.lookup(ref);
     if (!(stream instanceof PDFRawStream)) continue;
+    text += decode(stream);
+  }
 
-    text += Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+  // Embedded pages (leave record placed on portrait paper) keep their text
+  // inside Form XObject streams.
+  const resources = page.node.Resources?.();
+  const xobj = resources?.lookup?.(PDFName.of("XObject"), PDFDict);
+  if (xobj?.entries) {
+    for (const [, value] of xobj.entries()) {
+      const stream = doc.context.lookup(value);
+      if (!(stream instanceof PDFRawStream)) continue;
+      const subtype = stream.dict?.lookup?.(PDFName.of("Subtype"))?.toString?.();
+      if (subtype && subtype !== "/Form") continue;
+      try {
+        text += decode(stream);
+      } catch {
+        // Ignore undecodable embedded assets.
+      }
+    }
   }
 
   return text.replace(/<([0-9A-Fa-f\s]+)>\s*Tj/g, (_, hex) => {
@@ -210,7 +245,7 @@ test("the personal PDF shows one full name and an optional maiden name", async (
   assert.ok(!noMaidenText.includes("Maiden Name"), "empty maiden name is omitted");
 });
 
-test("the All Data PDF is the three profile documents, page for page", async () => {
+test("the All Data PDF is the four profile documents, page for page", async () => {
   const personal = await exportEmployeePersonalPDF(EMPLOYEE, {
     save: false,
     templateBytes: TEMPLATE_BYTES,
@@ -225,6 +260,11 @@ test("the All Data PDF is the three profile documents, page for page", async () 
     SUSPENSIONS,
     { save: false, templateBytes: TEMPLATE_BYTES },
   );
+  const leave = await exportEmployeeLeaveRecordsPDF(
+    EMPLOYEE,
+    LEAVE_RECORDS,
+    { save: false, templateBytes: LEAVE_RECORD_TEMPLATE_BYTES },
+  );
 
   const personalPages = (await PDFDocument.load(await bytesOf(personal)))
     .getPageCount();
@@ -232,16 +272,18 @@ test("the All Data PDF is the three profile documents, page for page", async () 
     .getPageCount();
   const suspensionPages = (await PDFDocument.load(await bytesOf(suspension)))
     .getPageCount();
+  const leavePages = (await PDFDocument.load(await bytesOf(leave))).getPageCount();
 
   const combined = await exportEmployeeProfileAllDataPDF(
     EMPLOYEE,
-    { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS },
+    { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS, leaveRecords: LEAVE_RECORDS },
     {
       save: false,
       templateBytes: {
         personal: TEMPLATE_BYTES,
         service: SERVICE_RECORD_TEMPLATE_BYTES,
         suspension: TEMPLATE_BYTES,
+        leave: LEAVE_RECORD_TEMPLATE_BYTES,
       },
     },
   );
@@ -255,7 +297,7 @@ test("the All Data PDF is the three profile documents, page for page", async () 
   const doc = await PDFDocument.load(await bytesOf(combined));
   assert.equal(
     doc.getPageCount(),
-    personalPages + servicePages + suspensionPages,
+    personalPages + servicePages + suspensionPages + leavePages,
     "no page may be dropped or duplicated",
   );
 
@@ -274,14 +316,31 @@ test("the All Data PDF is the three profile documents, page for page", async () 
   );
   assert.ok(pages[serviceStart].includes("Assistant"));
 
-  // 3) The suspension document closes the file.
+  // 3) The Leave Records document follows the service record.
+  const leaveStart = pages.findIndex((text) => text.includes("TOTAL BALANCE"));
+  assert.equal(
+    leaveStart,
+    personalPages + servicePages,
+    "the leave record must start right after the service pages",
+  );
+  assert.ok(pages[leaveStart].includes("TOTAL BALANCE"));
+
+  // The leave record sits on portrait A4 paper in the merged document,
+  // while its content remains the landscape leave form.
+  for (let index = leaveStart; index < leaveStart + leavePages; index += 1) {
+    const { width, height } = doc.getPage(index).getSize();
+    assert.ok(Math.abs(width - 595.28) < 0.01, `leave page ${index} is portrait width`);
+    assert.ok(Math.abs(height - 841.89) < 0.01, `leave page ${index} is portrait height`);
+  }
+
+  // 4) The suspension document closes the file.
   const suspensionStart = pages.findIndex((text) =>
     text.includes("Under investigation"),
   );
   assert.equal(
     suspensionStart,
-    personalPages + servicePages,
-    "the suspension records must start right after the service pages",
+    personalPages + servicePages + leavePages,
+    "the suspension records must start right after the leave pages",
   );
   assert.ok(pages[suspensionStart].includes("SUSPENSION HISTORY"));
 
@@ -292,16 +351,17 @@ test("the All Data PDF is the three profile documents, page for page", async () 
   assert.ok(!suspensionText.includes(EMPLOYEE.employee_id));
 });
 
-test("an employee with no history still gets the service and suspension documents", async () => {
+test("an employee with no history still gets all four profile documents", async () => {
   const combined = await exportEmployeeProfileAllDataPDF(
     EMPLOYEE,
-    { serviceRecords: [], suspensions: [] },
+    { serviceRecords: [], suspensions: [], leaveRecords: [] },
     {
       save: false,
       templateBytes: {
         personal: TEMPLATE_BYTES,
         service: SERVICE_RECORD_TEMPLATE_BYTES,
         suspension: TEMPLATE_BYTES,
+        leave: LEAVE_RECORD_TEMPLATE_BYTES,
       },
     },
   );
@@ -309,7 +369,7 @@ test("an employee with no history still gets the service and suspension document
   const doc = await PDFDocument.load(await bytesOf(combined));
   const pages = await allPageText(doc);
 
-  assert.ok(doc.getPageCount() >= 3, "each document still takes a page");
+  assert.ok(doc.getPageCount() >= 4, "each document still takes a page");
   assert.ok(pages[0].includes("PERSONAL INFORMATION"));
   assert.ok(pages.some((text) => text.includes("Date/Cause")));
   assert.ok(

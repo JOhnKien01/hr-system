@@ -25,12 +25,64 @@ const TEMPLATE_NAME = "Export-template.pdf";
 // The header's lowest ink is the e-mail line at y≈735 (its rule at 733);
 // the body starts at 710, so the content sits just under the letterhead
 // instead of leaving a blank band above it.
-const PAGE = { width: 595.32, height: 841.92 };
+// Exact A4 portrait dimensions; the template's own box is a fraction larger.
+const A4 = { width: 595.28, height: 841.89 };
+const PAGE = { width: A4.width, height: A4.height };
 const MARGIN = { left: 72.024, right: 72.024, top: 710, bottom: 76 };
 const CONTENT_WIDTH = PAGE.width - MARGIN.left - MARGIN.right;
 
-// Bottom-right corner of the letterhead's footer — free of its own text.
-const PAGE_STAMP_Y = 29.16;
+// The letterhead already carries this agency contact block, but its three
+// parts are not aligned to the report's table edges. Cover that strip and
+// redraw the same text on the same boundaries the Leave Record PDF uses.
+const AGENCY_FOOTER = {
+  size: 8.04,
+  firstY: 47.4,
+  secondY: 38.28,
+  left: "A7 Swamp, 3K Building",
+  center: "Regional Director",
+  right: "(074) 661 1481",
+  second: "Betag, La Trinidad, Benguet",
+};
+
+function drawAgencyFooter(page, font) {
+  page.drawRectangle({
+    x: 0,
+    y: 33,
+    width: PAGE.width,
+    height: 27,
+    color: rgb(1, 1, 1),
+  });
+
+  const left = MARGIN.left;
+  const right = PAGE.width - MARGIN.right;
+  const place = (text, align, y) => {
+    const width = font.widthOfTextAtSize(text, AGENCY_FOOTER.size);
+    const maxX = right - width;
+    const x = Math.min(
+      maxX,
+      Math.max(
+        left,
+        align === "center"
+          ? (left + right - width) / 2
+          : align === "right"
+            ? maxX
+            : left
+      )
+    );
+    page.drawText(text, {
+      x,
+      y,
+      size: AGENCY_FOOTER.size,
+      font,
+      color: rgb(0, 0, 0),
+    });
+  };
+
+  place(AGENCY_FOOTER.left, "left", AGENCY_FOOTER.firstY);
+  place(AGENCY_FOOTER.center, "center", AGENCY_FOOTER.firstY);
+  place(AGENCY_FOOTER.right, "right", AGENCY_FOOTER.firstY);
+  place(AGENCY_FOOTER.second, "left", AGENCY_FOOTER.secondY);
+}
 
 // A #rrggbb colour as a pdf-lib colour; anything else falls back to gray.
 function hexColor(hex, fallback = [107, 114, 128]) {
@@ -71,7 +123,6 @@ const DENSITY = {
     section: 10,
     field: 9,
     cell: 7.5,
-    stamp: 8,
     lineHeight: 10.5,
     cellLineHeight: 9,
     rowPad: 6,
@@ -85,7 +136,6 @@ const DENSITY = {
     section: 7.5,
     field: 7,
     cell: 6,
-    stamp: 6.5,
     lineHeight: 8.4,
     cellLineHeight: 6.8,
     rowPad: 1,
@@ -875,17 +925,9 @@ export async function buildExportPDF(
     }
   }
 
-  // Page stamp, bottom right — the letterhead's own footer stays intact.
-  pages.forEach((current, index) => {
-    const stamp = `Page ${index + 1} of ${pages.length}`;
-
-    current.drawText(stamp, {
-      x: PAGE.width - MARGIN.right - font.widthOfTextAtSize(stamp, density.stamp),
-      y: PAGE_STAMP_Y,
-      size: density.stamp,
-      font,
-      color: COLORS.muted,
-    });
+  pages.forEach((current) => {
+    current.setSize(A4.width, A4.height);
+    drawAgencyFooter(current, font);
   });
 
   const pdfBytes = await pdfDoc.save();

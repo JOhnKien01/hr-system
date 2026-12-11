@@ -9,19 +9,25 @@ const build = (overrides = {}) =>
   buildExportCategories({
     scopeNote: "48 active employees",
     serviceRecordAvailable: true,
+    leaveRecordAvailable: true,
     ...overrides,
   });
 
-test("the export menu has exactly three categories", () => {
+test("the export menu has exactly four categories", () => {
   const categories = build();
 
   assert.deepEqual(
     categories.map((category) => category.id),
-    ["core", "full", "service"],
+    ["core", "full", "service", "leave"],
   );
   assert.deepEqual(
     categories.map((category) => category.label),
-    ["Employee Data Only", "Full Employee Data", "Service Records"],
+    [
+      "Employee Data Only",
+      "Full Employee Data",
+      "Service Records",
+      "Leave Records",
+    ],
   );
 });
 
@@ -62,7 +68,20 @@ test("Service Records need a single employee in scope", () => {
 
   const unavailable = build({ serviceRecordAvailable: false });
   assert.equal(unavailable[2].disabled, true);
-  assert.match(unavailable[2].description, /Select a single employee/);
+  assert.match(unavailable[2].description, /Tick one employee/);
+});
+
+test("Leave Records sit below Service Records and need one employee", () => {
+  const available = build({ leaveRecordAvailable: true });
+  assert.equal(available[3].disabled, false);
+  assert.equal(
+    available[3].description,
+    "Official Leave Record form for the selected employee only",
+  );
+
+  const unavailable = build({ leaveRecordAvailable: false });
+  assert.equal(unavailable[3].disabled, true);
+  assert.match(unavailable[3].description, /Tick one employee/);
 });
 
 test("the menu offers no formats of its own — the preview card does", () => {
