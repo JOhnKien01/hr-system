@@ -453,14 +453,15 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 8px 0 16px;
+  /* Same 24px side padding as .admin-main, so the title lines up with
+     the left edge of the users table card below it. */
+  padding: 8px 24px 16px;
   background: transparent;
   border-bottom: none;
   box-shadow: none;
 }
 
 .admin-title { margin: 0; font-size: var(--font-size-page-title, 1.6rem); line-height: 1.2; font-weight: var(--font-weight-bold, 700); }
-.admin-subtitle { margin: 2px 0 0; color: var(--text-secondary, #64748b); font-size: 0.92rem; }
 
 .admin-header-right { display: flex; align-items: center; gap: 12px; }
 .admin-actor { color: var(--text-secondary, #64748b); font-size: 0.9rem; }
@@ -603,12 +604,16 @@
   border-color: var(--border-color, #dbe3ee);
   box-shadow: none;
 }
+/* The wrapper already draws the box, so the inner input keeps no box of its
+   own — including the 40px min-height .admin-filter-field input sets, which
+   would otherwise make the search field taller than the dropdowns. */
 .admin-search-wrap input {
   border: 0;
   outline: none;
   background: transparent;
   color: var(--text-primary, #1f2937);
   padding: 0;
+  min-height: 0;
   width: 100%;
   font: inherit;
   box-shadow: none;

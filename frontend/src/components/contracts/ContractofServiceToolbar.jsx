@@ -141,7 +141,7 @@ export default function ContractofServiceToolbar({
       <div className="contract-service-toolbar search-filter-row">
         <SearchBar
           className="search-bar--uppercase"
-          placeholder="Search by Name "
+          placeholder="Search by Name or Position Title"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

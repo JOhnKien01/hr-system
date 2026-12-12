@@ -199,14 +199,13 @@ export default function AdminUsersPage() {
   return (
     <>
       <Helmet>
-        <title>Administrator | HRIS</title>
+        <title>User Account Management | HRIS</title>
       </Helmet>
 
       <div className="admin-page">
         <header className="admin-header">
           <div>
-            <h1 className="admin-title">Administrator</h1>
-            <p className="admin-subtitle">User account management</p>
+            <h1 className="admin-title">User Account Management</h1>
           </div>
         </header>
 

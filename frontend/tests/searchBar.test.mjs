@@ -20,8 +20,8 @@ const callSites = [
   ["pages/TrashBin.jsx", 1],
   ["pages/Dashboard.jsx", 2],
   ["pages/History.jsx", 1],
-  ["pages/PositionHistory.jsx", 1],
-  ["pages/PlantillaPositions.jsx", 1],
+  ["pages/PositionHistory.jsx", 2],
+  ["pages/PlantillaPositions.jsx", 2],
 ].map(([path, count]) => [read(path), count]);
 
 const toolbarFiles = [

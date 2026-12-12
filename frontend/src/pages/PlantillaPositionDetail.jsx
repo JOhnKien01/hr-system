@@ -401,15 +401,6 @@ export default function PlantillaPositionDetail() {
       ) : (
         <div className={`ppd-page${editing ? " ppd-page--editing" : ""}`}>
           <header className="ppd-header">
-            <button
-              type="button"
-              className="ppd-back"
-              onClick={() => navigate(listUrl)}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              Back to Positions
-            </button>
-
             <div className="ppd-header-main">
               <span className="ppd-header-icon" aria-hidden="true">
                 <BriefcaseBusiness size={22} />
@@ -426,6 +417,15 @@ export default function PlantillaPositionDetail() {
                 <span className="ppd-edit-badge">Editing</span>
               ) : null}
             </div>
+
+            <button
+              type="button"
+              className="ppd-back"
+              onClick={() => navigate(listUrl)}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back to Positions
+            </button>
           </header>
 
           {SECTIONS.map((section) => {
