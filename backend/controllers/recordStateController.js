@@ -1,7 +1,12 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
-const { contractQuery, currentServiceRecordJoin } = require('./employeeController');
+const {
+  contractQuery,
+  currentServiceRecordJoin,
+  readListParam,
+} = require('./employeeController');
+const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
 const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 const { archivePersonnelRecord } = require('../utils/personnelArchive');
 const { resolveAuditActor } = require('../utils/auditActor');
@@ -102,6 +107,54 @@ function stateSearchClause(query, scope) {
   };
 }
 
+// ── Advanced filters for the Archive lists ────────────────────────────────
+// Same idea as employeeFilterClause on the active lists: each facet becomes a
+// bound-parameter predicate applied to the page query AND its COUNT, so
+// `total` describes the filtered set (the lists are paginated).
+const ARCHIVED_BUCKET_SQL = {
+  this_week: `YEARWEEK(p.archived_at, 3) = YEARWEEK(CURDATE(), 3)`,
+  last_week: `YEARWEEK(p.archived_at, 3) = YEARWEEK(CURDATE() - INTERVAL 1 WEEK, 3)`,
+  this_month: `DATE_FORMAT(p.archived_at, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')`,
+  last_month: `DATE_FORMAT(p.archived_at, '%Y-%m') = DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m')`,
+  this_year: `YEAR(p.archived_at) = YEAR(CURDATE())`,
+  last_year: `YEAR(p.archived_at) = YEAR(CURDATE()) - 1`,
+};
+
+function stateFilterClause(query, scope) {
+  const clauses = [];
+  const params = [];
+
+  const inList = (column, values) => {
+    if (!values.length) return;
+    clauses.push(`${column} IN (${values.map(() => '?').join(', ')})`);
+    params.push(...values);
+  };
+
+  if (scope === 'employee') {
+    inList('ou.operating_unit_name', readListParam(query?.operatingUnit));
+    inList('pa.place_name', readListParam(query?.placeOfAssignment));
+  } else {
+    inList('cet.type_name', readListParam(query?.contractType, { max: 10, maxLength: 60 }));
+  }
+
+  inList('p.sex', readListParam(query?.sex, { max: 10, maxLength: 40 }));
+  inList('p.civil_status', readListParam(query?.civilStatus, { max: 20, maxLength: 40 }));
+
+  const buckets = readListParam(query?.archivedDate).filter(
+    (value) => ARCHIVED_BUCKET_SQL[value]
+  );
+  if (buckets.length) {
+    clauses.push(
+      `(${buckets.map((bucket) => `(${ARCHIVED_BUCKET_SQL[bucket]})`).join(' OR ')})`
+    );
+  }
+
+  return {
+    clause: clauses.length ? `AND ${clauses.join('\n       AND ')}` : '',
+    params,
+  };
+}
+
 // Whitelisted sort columns per list: the client sends a key, never SQL.
 const STATE_LIST_SORT = {
   employee: {
@@ -160,6 +213,7 @@ function stateOrderBy(scope, query, defaultOrder) {
 function employeeStateListQuery(state, query, limit, offset) {
   const isArchive = state === 'archived';
   const search = stateSearchClause(query, isArchive ? 'employee-archived' : 'employee-trash');
+  const filters = stateFilterClause(query, 'employee');
   const stateClause = isArchive
     ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
     : trashedStateClause('p');
@@ -172,9 +226,10 @@ function employeeStateListQuery(state, query, limit, offset) {
      WHERE oe.official_employment_id IS NOT NULL
        AND ${stateClause}
        ${search.clause}
+       ${filters.clause}
      ${stateOrderBy('employee', query, defaultOrder)}
      LIMIT ? OFFSET ?`,
-    [...search.params, limit, offset]
+    [...search.params, ...filters.params, limit, offset]
   );
 }
 
@@ -183,6 +238,7 @@ function employeeStateListQuery(state, query, limit, offset) {
 function employeeStateCount(state, query) {
   const isArchive = state === 'archived';
   const search = stateSearchClause(query, isArchive ? 'employee-archived' : 'employee-trash');
+  const filters = stateFilterClause(query, 'employee');
   const stateClause = isArchive
     ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
     : trashedStateClause('p');
@@ -193,11 +249,14 @@ function employeeStateCount(state, query) {
      JOIN official_employment oe ON oe.personnel_id = p.personnel_id
      LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
      LEFT JOIN positions pos ON pos.position_id = pl.position_id
+     LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+     LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
      ${currentServiceRecordJoin}
      LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
      WHERE ${stateClause}
-       ${search.clause}`,
-    search.params
+       ${search.clause}
+       ${filters.clause}`,
+    [...search.params, ...filters.params]
   );
 }
 
@@ -1381,6 +1440,7 @@ exports.purgeTrash = async (req, res) => {
 function contractStateListQuery(state, query, limit, offset) {
   const isArchive = state === 'archived';
   const search = stateSearchClause(query, 'contract');
+  const filters = stateFilterClause(query, 'contract');
   const stateClause = isArchive
     ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
     : trashedStateClause('p');
@@ -1393,15 +1453,17 @@ function contractStateListQuery(state, query, limit, offset) {
      WHERE ce.contract_employment_id IS NOT NULL
        AND ${stateClause}
        ${search.clause}
+       ${filters.clause}
      ${stateOrderBy('contract', query, defaultOrder)}
      LIMIT ? OFFSET ?`,
-    [...search.params, limit, offset]
+    [...search.params, ...filters.params, limit, offset]
   );
 }
 
 function contractStateCount(state, query) {
   const isArchive = state === 'archived';
   const search = stateSearchClause(query, 'contract');
+  const filters = stateFilterClause(query, 'contract');
   const stateClause = isArchive
     ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
     : trashedStateClause('p');
@@ -1410,9 +1472,13 @@ function contractStateCount(state, query) {
     `SELECT COUNT(*) AS total
      FROM personnel p
      JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+     ${LATEST_CSR_JOIN}
+     LEFT JOIN contract_employment_types cet
+       ON cet.contract_employment_type_id = COALESCE(cur.contract_employment_type_id, ce.contract_employment_type_id)
      WHERE ${stateClause}
-       ${search.clause}`,
-    search.params
+       ${search.clause}
+       ${filters.clause}`,
+    [...search.params, ...filters.params]
   );
 }
 

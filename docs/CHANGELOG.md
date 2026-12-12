@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-12 - Archive: advanced filters on both archived lists
+
+- **Module:** frontend — `pages/Archive.jsx`, `components/archive/ArchiveFilterPanel.jsx` (new), `api/recordStateApi.js`, `api/contractApi.js`, `styles/pages/Archive.css`; backend — `controllers/recordStateController.js`, `controllers/employeeController.js`.
+- **Summary:** The Archive page now has a **Filters** panel on both tabs. Plantilla Employees filters by Operating Unit, Place of Assignment, Sex, Civil Status and Date Archived (an Employment Status facet was dropped: it is not a useful filter for a former employee); Contract of Service / Job Order filters by Contract Type, Sex, Civil Status and Date Archived. The panel is a Filters button with a count badge, removable chips plus Clear all, and a popover with a filter search and checkbox options that apply on change; switching tabs clears the picks. Picks are sent to the server with the page request, so the `total`, the rows and "Load more" all describe the filtered set. `stateFilterClause` in `recordStateController` applies the facets to the list query and its COUNT; the employee count query gained the `operating_unit` / `place_assignment` joins and the contract count query gained the latest-contract-type joins. `readListParam` is now exported from `employeeController` and shared.
+- **Checks:** `npm run build` passes; ESLint clean on the four changed frontend files; `node --check` on both controllers. Ran the archived/trashed list queries against the disposable `hris_test` database (`ENV_FILE=.env.test`, read-only): all facet combinations execute, and the contract facets matched the data (Job Order 16, Contract of Service 0, Male 16, Single 0). The test copy has no archived employees, so the Plantilla facets were only checked to execute, not to filter rows. Not viewed in a browser.
+- **DB/breaking changes:** none. The archived list endpoints accept new optional query parameters; existing calls are unchanged.
+
 ## 2026-12-12 - Administrator page: header title renamed and aligned with the table
 
 - **Module:** frontend — `pages/AdminUsersPage.jsx`, `styles/pages/AdminUsers.css`.

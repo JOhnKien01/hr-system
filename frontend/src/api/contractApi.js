@@ -131,9 +131,24 @@ function unwrapList(result) {
 
 // Query string for a paginated list: page window plus the optional server-side
 // search (`q`) and ordering (`sort`/`dir`), matching recordStateApi's lists.
-function listParams({ offset = 0, limit = 100, q = "", sort = null, dir = "asc" } = {}) {
+function listParams({
+  offset = 0,
+  limit = 100,
+  q = "",
+  sort = null,
+  dir = "asc",
+  filters = null,
+} = {}) {
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (q) params.set("q", q);
+  // Advanced-filter facets ({ key: [values] }) travel as comma-joined lists;
+  // the server applies them to the whole archived set.
+  if (filters && typeof filters === "object") {
+    for (const [key, values] of Object.entries(filters)) {
+      const list = (Array.isArray(values) ? values : [values]).filter(Boolean);
+      if (list.length) params.set(key, list.join(","));
+    }
+  }
   if (sort) {
     params.set("sort", sort);
     params.set("dir", dir === "desc" ? "desc" : "asc");
