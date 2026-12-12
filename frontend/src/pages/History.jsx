@@ -12,20 +12,16 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
-  Filter,
-  X,
   Briefcase,
   FileSignature,
   Trash2,
   ScrollText,
-  ArrowDown,
   Info,
   CheckCircle2,
   AlertTriangle,
   CalendarDays,
   Clock,
   UsersRound,
-  ArrowUp,
 } from "lucide-react";
 
 import HistoryTabs from "../components/archive/HistoryTabs";
@@ -43,6 +39,7 @@ import {
 import { buildHistoryLogColumns } from "../utils/historyLogColumns";
 import { showError, showInfo, showSuccess } from "../utils/toast";
 import "../styles/pages/History.css";
+import "../styles/components/EmployeeToolbar.css";
 
 const PAGE_SIZE = 10;
 
@@ -860,8 +857,8 @@ export default function History() {
     setVisibleCount(PAGE_SIZE);
   };
 
-  const toggleSort = () => {
-    setSortOrder((order) => (order === "newest" ? "oldest" : "newest"));
+  const handleSortChange = (order) => {
+    setSortOrder(order);
     setVisibleCount(PAGE_SIZE);
   };
 
@@ -871,6 +868,36 @@ export default function History() {
     sortOrder !== "newest" ||
     activeTab !== "employee" ||
     (activeTab === "employee" && activeSubTab !== "official");
+
+  // The same removable chips the Employees, COS/JO and Positions pages show.
+  const activeFilterList = useMemo(() => {
+    const list = [];
+    if (searchTerm) {
+      list.push({
+        key: "search",
+        label: `Search: ${searchTerm}`,
+        clear: () => {
+          setSearchTerm("");
+          setSuggestOpen(false);
+        },
+      });
+    }
+    if (severityFilter !== "all") {
+      list.push({
+        key: "severity",
+        label: `Severity: ${SEVERITY_LABELS[severityFilter] || severityFilter}`,
+        clear: () => setSeverityFilter("all"),
+      });
+    }
+    if (sortOrder !== "newest") {
+      list.push({
+        key: "sort",
+        label: "Sort: Oldest First",
+        clear: () => setSortOrder("newest"),
+      });
+    }
+    return list;
+  }, [searchTerm, severityFilter, sortOrder]);
 
   const clearFilters = () => {
     setSearchTerm("");
@@ -898,7 +925,10 @@ export default function History() {
       <div className="history-page archive-page-shell">
         <div className="history-page-header">
           <div className="history-heading">
-            <h1 className="history-page-title">History Logs</h1>
+            <h1 className="history-page-title">
+              History Logs
+              <span className="history-total-number">{logs.length}</span>
+            </h1>
           </div>
 
           <div className="history-page-actions">
@@ -934,7 +964,7 @@ export default function History() {
 
         <MetricStrip logs={logs} />
 
-        <div className="history-filter-panel">
+        <div className="history-tabs-row">
           <HistoryTabs
             activeTab={activeTab}
             setActiveTab={handleTabChange}
@@ -953,83 +983,97 @@ export default function History() {
               ).length,
             }}
           />
+        </div>
 
-          <div className="history-tools search-filter-row">
-            <div
-              className="history-search-wrap"
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) {
-                  setSuggestOpen(false);
-                }
+        <div className="history-toolbar search-filter-row">
+          <div
+            className="history-search-wrap"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) {
+                setSuggestOpen(false);
+              }
+            }}
+          >
+            <SearchBar
+              id="history-search-input"
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="history-suggest-list"
+              autoComplete="off"
+              value={searchTerm}
+              onChange={handleSearchChange}
+              onFocus={() => setSuggestOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setSuggestOpen(false);
               }}
-            >
-              <SearchBar
-                id="history-search-input"
-                role="combobox"
-                aria-expanded={suggestions.length > 0}
-                aria-controls="history-suggest-list"
-                autoComplete="off"
-                value={searchTerm}
-                onChange={handleSearchChange}
-                onFocus={() => setSuggestOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setSuggestOpen(false);
-                }}
-                onClear={() => setSearchTerm("")}
-                placeholder="Search by title, actor, record or date"
-                ariaLabel="Search history entries"
-              />
-
-              {suggestions.length > 0 && (
-                <ul className="history-suggest" id="history-suggest-list" role="listbox">
-                  {suggestions.map(([day, label]) => (
-                    <li key={day}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        className="history-suggest-item"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          selectSuggestion(label);
-                        }}
-                      >
-                        <CalendarDays size={13} />
-                        {label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <span className="history-filter-btn" title="Filter">
-              <Filter size={15} />
-            </span>
-            <FilterDropdown
-              label="Severity"
-              value={severityFilter === "all" ? "" : severityFilter}
-              onChange={(val) => handleSeverityChange(val || "all")}
-              options={[
-                { value: "all", label: "All" },
-                { value: "info", label: "Notice" },
-                { value: "success", label: "Warning" },
-                { value: "warning", label: "Critical" },
-              ]}
+              onClear={() => setSearchTerm("")}
+              placeholder="Search by title, actor, record or date"
+              ariaLabel="Search history entries"
             />
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                className="history-btn history-btn-ghost"
-                onClick={clearFilters}
-              >
-                <X size={13} />
-                Reset
-              </button>
+            {suggestions.length > 0 && (
+              <ul className="history-suggest" id="history-suggest-list" role="listbox">
+                {suggestions.map(([day, label]) => (
+                  <li key={day}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      className="history-suggest-item"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        selectSuggestion(label);
+                      }}
+                    >
+                      <CalendarDays size={13} />
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
+
+          <FilterDropdown
+            label="Severity"
+            allLabel="All severities"
+            value={severityFilter === "all" ? "" : severityFilter}
+            onChange={(val) => handleSeverityChange(val || "all")}
+            options={[
+              { value: "info", label: "Informational" },
+              { value: "success", label: "Successful" },
+              { value: "warning", label: "Warning" },
+              { value: "error", label: "Error" },
+            ]}
+          />
+
+          <FilterDropdown
+            label="Sort"
+            allLabel="Newest first"
+            value={sortOrder === "newest" ? "" : "oldest"}
+            onChange={(val) => handleSortChange(val || "newest")}
+            options={[{ value: "oldest", label: "Oldest first" }]}
+          />
         </div>
+
+        {hasActiveFilters && (
+          <div className="employees-active-chips history-active-chips">
+            {activeFilterList.map((filter) => (
+              <button
+                key={filter.key}
+                type="button"
+                className="employees-chip"
+                onClick={filter.clear}
+              >
+                {filter.label}
+                <span className="employees-chip-x">×</span>
+              </button>
+            ))}
+            <button type="button" className="employees-clear-all" onClick={clearFilters}>
+              Clear all
+            </button>
+          </div>
+        )}
 
         <div className="history-results-bar">
           <span className="history-results-text">
@@ -1041,17 +1085,6 @@ export default function History() {
                     filteredLogs.length === 1 ? "entry" : "entries"
                   }`}
           </span>
-
-          <button
-            type="button"
-            className="history-sort-toggle"
-            onClick={toggleSort}
-            aria-label={`Sort order: ${sortOrder === "newest" ? "Newest First" : "Oldest First"}. Click to switch.`}
-            title="Toggle sort order"
-          >
-            {sortOrder === "newest" ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
-            {sortOrder === "newest" ? "Newest First" : "Oldest First"}
-          </button>
         </div>
 
         {loading ? (

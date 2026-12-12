@@ -6,6 +6,7 @@ import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Trash2 } from "lucide-react";
 
 import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import ArchiveFilterPanel from "../components/archive/ArchiveFilterPanel";
 import SearchBar from "../components/ui/SearchBar";
 import BulkActionBar from "../components/ui/BulkActionBar";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -22,6 +23,8 @@ import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk, trashEmployee, trashEmployeesBulk, friendlyTrashError } from "../api/recordStateApi";
 import { showSuccess, showWarning } from "../utils/toast";
 import { getArchivedContracts } from "../api/contractApi";
+import { getDropdownOptions } from "../api/employeeApi";
+import { CONTRACT_TYPE_OPTIONS } from "../utils/contractDecision";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 import {
   ARCHIVED_CONTRACT_COLUMNS,
@@ -50,6 +53,31 @@ const TABS = [
 // server, which applies them to the whole archived set — never to the rows
 // that happen to be loaded.
 const LIST_PAGE_SIZE = 50;
+
+// Advanced-filter facets offered on each archived list. Each key matches the
+// query parameter the server reads (stateFilterClause in
+// recordStateController); the values are the labels the user picks.
+const ARCHIVED_DATE_OPTIONS = [
+  { value: "this_week", label: "This week" },
+  { value: "last_week", label: "Last week" },
+  { value: "this_month", label: "This month" },
+  { value: "last_month", label: "Last month" },
+  { value: "this_year", label: "This year" },
+  { value: "last_year", label: "Last year" },
+];
+
+const SEX_OPTIONS = [
+  { value: "Male", label: "Male" },
+  { value: "Female", label: "Female" },
+];
+
+const CIVIL_STATUS_OPTIONS = [
+  { value: "Single", label: "Single" },
+  { value: "Married", label: "Married" },
+  { value: "Widowed", label: "Widowed" },
+  { value: "Separated", label: "Separated" },
+  { value: "Divorced", label: "Divorced" },
+];
 
 // What the PDF export can cover: one archived list, or both in one file.
 const EXPORT_SCOPES = {
@@ -98,6 +126,42 @@ export default function ArchivePage() {
   const [contractError, setContractError] = useState(null);
   const [contractTotal, setContractTotal] = useState(0);
   const [contractLoadingMore, setContractLoadingMore] = useState(false);
+
+  // Advanced filters, kept per tab: { facetKey: [picked value, ...] }.
+  const [employeeFilters, setEmployeeFilters] = useState({});
+  const [contractFilters, setContractFilters] = useState({});
+
+  // Options for the filter panel, loaded once from the shared dropdowns.
+  const [filterOptions, setFilterOptions] = useState({
+    operatingUnits: [],
+    placesOfAssignment: [],
+  });
+  // Until the request answers, an empty group must say "Loading", not "No
+  // options yet" — the panel can be opened before the list arrives.
+  const [filterOptionsLoading, setFilterOptionsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getDropdownOptions()
+      .then((data) => {
+        if (cancelled || !data) return;
+        setFilterOptions({
+          operatingUnits: data.operatingUnits || [],
+          placesOfAssignment: data.placesOfAssignment || [],
+        });
+      })
+      .catch(() => {
+        // The panel still opens; it only offers the fixed options.
+      })
+      .finally(() => {
+        if (!cancelled) setFilterOptionsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // The toolbar term is debounced before it reaches the server.
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -207,6 +271,7 @@ export default function ArchivePage() {
           q: debouncedSearch,
           sort: sortConfig.key,
           dir: sortConfig.direction,
+          filters: employeeFilters,
         });
         if (seq !== employeeRequestSeq.current) return;
         setDbEmployees((current) => (append ? [...current, ...data] : data));
@@ -225,7 +290,7 @@ export default function ArchivePage() {
         }
       }
     },
-    [debouncedSearch, sortConfig.key, sortConfig.direction],
+    [debouncedSearch, sortConfig.key, sortConfig.direction, employeeFilters],
   );
 
   useEffect(() => {
@@ -255,6 +320,7 @@ export default function ArchivePage() {
           q: debouncedSearch,
           sort: sortConfig.key,
           dir: sortConfig.direction,
+          filters: contractFilters,
         });
         if (seq !== contractRequestSeq.current) return;
         setDbContracts((current) => (append ? [...current, ...data] : data));
@@ -271,7 +337,7 @@ export default function ArchivePage() {
         }
       }
     },
-    [debouncedSearch, sortConfig.key, sortConfig.direction],
+    [debouncedSearch, sortConfig.key, sortConfig.direction, contractFilters],
   );
 
   useEffect(() => {
@@ -557,6 +623,54 @@ export default function ArchivePage() {
       ];
 
   // =======================================================
+  // ADVANCED FILTERS
+  //
+  // Each tab lists only the facets its table can show. The picked values go
+  // to the server with the page request, so the search, the count and the
+  // export always describe the same filtered set.
+  // =======================================================
+
+  const employeeFilterGroups = [
+    {
+      key: "operatingUnit",
+      title: "Operating Unit",
+      options: filterOptions.operatingUnits.map((option) => ({
+        value: option.operating_unit_name,
+        label: option.operating_unit_name,
+      })),
+    },
+    {
+      key: "placeOfAssignment",
+      title: "Place of Assignment",
+      options: filterOptions.placesOfAssignment.map((option) => ({
+        value: option.place_name,
+        label: option.place_name,
+      })),
+    },
+    { key: "sex", title: "Sex", options: SEX_OPTIONS },
+    { key: "civilStatus", title: "Civil Status", options: CIVIL_STATUS_OPTIONS },
+    { key: "archivedDate", title: "Date Archived", options: ARCHIVED_DATE_OPTIONS },
+  ];
+
+  const contractFilterGroups = [
+    {
+      key: "contractType",
+      title: "Contract Type",
+      options: CONTRACT_TYPE_OPTIONS.map((type) => ({ value: type, label: type })),
+    },
+    { key: "sex", title: "Sex", options: SEX_OPTIONS },
+    { key: "civilStatus", title: "Civil Status", options: CIVIL_STATUS_OPTIONS },
+    { key: "archivedDate", title: "Date Archived", options: ARCHIVED_DATE_OPTIONS },
+  ];
+
+  const activeFilterGroups = isEmployeeTab ? employeeFilterGroups : contractFilterGroups;
+  const activeFiltersState = isEmployeeTab ? employeeFilters : contractFilters;
+
+  const hasActiveFilters = activeFilterGroups.some(
+    (group) => (activeFiltersState[group.key] || []).length > 0,
+  );
+
+  // =======================================================
   // PDF EXPORT
   //
   // The export button offers the two archived lists separately or both in
@@ -723,6 +837,8 @@ export default function ArchivePage() {
                   setActiveTab(tab.key);
                   setSearch("");
                   setSortConfig({ key: null, direction: "asc" });
+                  setEmployeeFilters({});
+                  setContractFilters({});
                 }}
               >
                 <Icon size={16} />
@@ -756,6 +872,13 @@ export default function ArchivePage() {
             sortConfig={sortConfig}
             onSortKeyChange={handleSortKeyChange}
             onSortDirToggle={handleSortDirToggle}
+          />
+
+          <ArchiveFilterPanel
+            groups={activeFilterGroups}
+            value={activeFiltersState}
+            optionsLoading={filterOptionsLoading}
+            onChange={isEmployeeTab ? setEmployeeFilters : setContractFilters}
           />
 
           <BulkActionBar
@@ -833,8 +956,8 @@ export default function ArchivePage() {
               onLoadMore={loadMoreEmployees}
               loadingMore={loadingMore}
               emptyMessage={
-                search
-                  ? "No archived records match your search."
+                search || hasActiveFilters
+                  ? "No archived records match your search or filters."
                   : "No archived records yet."
               }
               variant="archive"
@@ -865,8 +988,8 @@ export default function ArchivePage() {
             onLoadMore={loadMoreContracts}
             loadingMore={loadingMore}
             emptyMessage={
-              search
-                ? "No archived records match your search."
+              search || hasActiveFilters
+                ? "No archived records match your search or filters."
                 : "No archived records yet."
             }
             variant="archive"

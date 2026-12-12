@@ -562,6 +562,10 @@ function readListParam(value, { max = 40, maxLength = 120 } = {}) {
   return values;
 }
 
+// Shared with recordStateController: the Archive lists read their filter
+// facets the same way, so the parsing rules (trim, dedupe, cap) never drift.
+exports.readListParam = readListParam;
+
 function employeeFilterClause(rawQuery) {
   const query = rawQuery || {};
   const clauses = [];

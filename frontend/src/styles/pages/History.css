@@ -40,16 +40,16 @@
   --hp-hover: #f8fafc;
   --hp-input-bg: #f8fafc;
 
+  /* Transparent shell with the same padding as the Employees, COS/JO and
+     Archive pages — the page sits on the app background, not in its own
+     floating card. */
   width: 100%;
 
-  padding: 24px 28px;
+  padding: 10px 15px;
 
-  border: 1px solid var(--hp-border);
-  border-radius: 16px;
+  box-sizing: border-box;
 
-  background: var(--hp-surface);
-
-  box-shadow: 0 2px 10px rgba(16, 38, 74, 0.05);
+  background: transparent;
 
   color: var(--hp-ink);
 }
@@ -106,6 +106,10 @@
 }
 
 .history-page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
   margin: 0;
 
   font-size: var(--font-size-page-title);
@@ -114,6 +118,31 @@
   line-height: 1.2;
 
   color: var(--hp-ink);
+}
+
+/* Same count pill as the Archive and COS/JO page titles. */
+.history-total-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 50px;
+  height: 30px;
+  padding: 0 9px;
+
+  border-radius: 999px;
+
+  background: var(--primary-light);
+  color: var(--primary-color);
+
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Active filter chips sit under the toolbar, like the other list pages. */
+.history-active-chips {
+  margin-top: 12px;
 }
 
 .history-page-subtitle {
@@ -223,21 +252,6 @@
   color: var(--hp-red);
 }
 
-/* Reset-filter ghost link inside the toolbar. */
-.history-btn-ghost {
-  height: 44px;
-  padding: 0 14px;
-
-  background: transparent;
-
-  color: var(--hp-ink-2);
-}
-
-.history-btn-ghost:hover {
-  background: var(--hp-hover);
-  color: var(--hp-ink);
-}
-
 /* =========================================================
    2. SUMMARY STATISTICS CARDS
    ========================================================= */
@@ -340,29 +354,24 @@
    3. TOOLBAR — TABS + SEARCH/FILTERS
    ========================================================= */
 
-.history-filter-panel {
+/* Tabs sit on their own row, then the toolbar row below — the same order
+   the Archive and list pages use. */
+.history-tabs-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-
-  gap: 12px;
-  flex-wrap: nowrap;
 
   margin-top: 20px;
-
-  border-bottom: 1px solid var(--hp-sep);
 }
 
-.history-tools {
+.history-toolbar {
   display: flex;
   align-items: center;
 
-  gap: 8px;
+  gap: 12px;
 
-  flex: 1 1 auto;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
+
+  margin-top: 14px;
 }
 
 .history-search-wrap {
@@ -513,49 +522,16 @@
   background: var(--hp-blue-soft);
 }
 
-/* Standalone square filter icon button. */
-.history-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 44px;
-  height: 44px;
-
-  flex-shrink: 0;
-  border: 1px solid var(--hp-border-soft);
-  border-radius: 10px;
-
-  background: var(--hp-surface);
-
-  color: var(--hp-slate);
-}
-
-.history-tools .filter-dropdown-trigger {
-  min-width: 140px;
-
-  height: 44px;
-  padding: 0 14px;
-
-  border: 1px solid var(--hp-border-soft);
-  border-radius: 10px;
-
-  background: var(--hp-surface);
-
-  color: var(--hp-ink);
-
-  font-family: var(--font-family-base);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.history-tools .filter-dropdown-trigger:hover {
-  border-color: var(--hp-blue);
-  color: var(--hp-blue);
-}
-
-.history-tools .filter-dropdown-menu {
+/* The dropdowns keep the shared pill trigger (Sorting.css) — same height,
+   radius and surface as the Employees and COS/JO toolbars. */
+.history-toolbar .filter-dropdown-menu {
   z-index: 1100;
+}
+
+/* The shared two-column row pins its second child right. History keeps its two
+   dropdowns next to the search field, like the Employees and COS/JO toolbars. */
+.history-toolbar.search-filter-row > :nth-child(2) {
+  margin-left: 0;
 }
 
 /* =========================================================
@@ -568,6 +544,13 @@
   align-items: center;
 
   gap: 4px;
+
+  padding: 4px;
+
+  border: 1px solid var(--hp-border);
+  border-radius: 12px;
+
+  background: var(--hp-input-bg);
 
   flex: 0 0 auto;
   min-width: 0;
@@ -582,58 +565,50 @@
 }
 
 .history-tab {
-  position: relative;
-
   display: inline-flex;
   align-items: center;
 
   gap: 8px;
 
-  height: 42px;
-  padding: 0 14px;
+  padding: 8px 14px;
 
   border: none;
-  border-radius: 10px 10px 0 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 9px;
 
   background: transparent;
 
-  color: var(--hp-slate);
+  color: var(--hp-ink-2);
 
   font-family: var(--font-family-base);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 
   white-space: nowrap;
   cursor: pointer;
 
   transition:
     color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    background-color 0.15s ease;
 }
 
 .history-tab svg {
-  color: var(--hp-ink-2);
+  color: currentColor;
 
   transition: color 0.15s ease;
 }
 
 .history-tab:hover {
+  background: var(--hp-hover);
+
   color: var(--hp-ink);
 }
 
 .history-tab.active {
-  background: var(--hp-blue-soft);
-  border-bottom-color: var(--hp-blue);
+  background: var(--hp-blue);
 
-  font-weight: 600;
+  color: #ffffff;
 
-  color: var(--hp-blue);
-}
-
-.history-tab.active svg {
-  color: var(--hp-blue);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
 }
 
 .history-tab-count,
@@ -658,16 +633,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-.history-tab.active .history-tab-count,
+.history-tab.active .history-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+
+  color: #ffffff;
+}
+
 .history-subtab.active .history-subtab-count {
   background: var(--hp-blue-tint);
 
   color: var(--hp-blue);
 }
 
-/* Sub-scopes sit indented under the active scope. */
+/* Sub-scopes sit after the main tabs, split by a thin rule. */
 .history-subtabs {
-  padding-left: 6px;
+  margin-left: 4px;
+  padding-left: 8px;
+
+  border-left: 1px solid var(--hp-border);
 }
 
 .history-subtab {
@@ -755,50 +738,6 @@
   font-variant-numeric: tabular-nums;
 
   color: var(--hp-ink-2);
-}
-
-.history-results-sort {
-  display: inline-flex;
-  align-items: center;
-
-  gap: 6px;
-
-  font-size: 14px;
-  font-weight: 500;
-
-  white-space: nowrap;
-
-  color: var(--hp-ink-2);
-}
-
-.history-sort-toggle {
-  display: inline-flex;
-  align-items: center;
-
-  gap: 6px;
-
-  font-size: 14px;
-  font-weight: 500;
-
-  white-space: nowrap;
-
-  color: var(--hp-ink-2);
-
-  background: transparent;
-  border: none;
-  padding: 4px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-family: var(--font-family-base);
-}
-
-.history-sort-toggle:hover {
-  background: var(--hp-hover);
-  color: var(--hp-blue);
-}
-
-.history-results-sort svg {
-  flex-shrink: 0;
 }
 
 /* =========================================================
@@ -1564,19 +1503,9 @@
     align-content: flex-start;
   }
 
-  .history-filter-panel {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .history-tabs-wrapper {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .history-tools {
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
 
   .history-search-wrap {

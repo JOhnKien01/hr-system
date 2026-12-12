@@ -30,17 +30,22 @@ const POSITION_HISTORY_LIMITATION =
 const POSITIONS_SQL = `
   SELECT pl.plantilla_id, pl.item_number, pl.plantilla_year, pl.salary_grade,
          pl.position_level_id, pl.organizational_unit_id,
+         pl.area_id, pl.area_type_id,
          pos.position_code, pos.position_title,
          ou.unit_code, ou.unit_name,
          opu.operating_unit_name,
          pa.place_name,
-         plv.position_level_name
+         plv.position_level_name,
+         ac.area_code_number, ac.area_name,
+         atc.area_initial, atc.area_type_name
   FROM plantilla_information pl
   JOIN positions pos ON pos.position_id = pl.position_id
   LEFT JOIN organizational_units ou ON ou.id = pl.organizational_unit_id
   LEFT JOIN operating_unit opu ON opu.operating_unit_id = pl.operating_unit_id
   LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
   LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
+  LEFT JOIN area_code ac ON ac.area_id = pl.area_id
+  LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
   ORDER BY ou.unit_code, pos.position_title, pl.item_number, pl.plantilla_year
 `;
 
@@ -468,11 +473,18 @@ async function loadDataset() {
       salaryGrade: row.salary_grade === null || row.salary_grade === undefined
         ? null
         : Number(row.salary_grade),
+      plantillaYear: row.plantilla_year === null || row.plantilla_year === undefined
+        ? null
+        : Number(row.plantilla_year),
       levelName: row.position_level_name || null,
       operatingUnitName: row.operating_unit_name || null,
       unitCode: row.unit_code || null,
       unitName: row.unit_name || null,
       placeName: row.place_name || null,
+      areaCode: row.area_code_number ?? null,
+      areaName: row.area_name || null,
+      areaTypeCode: row.area_initial || null,
+      areaTypeName: row.area_type_name || null,
       organizationalUnitId: row.organizational_unit_id ?? null,
       titleInfo,
     };
@@ -534,9 +546,15 @@ function serializeListing(position, history) {
     itemNumber: position.itemNumber,
     positionTitle: position.positionTitle,
     salaryGrade: position.salaryGrade,
+    plantillaYear: position.plantillaYear,
     operatingUnit: position.unitName,
     unitCode: position.unitCode,
     levelName: position.levelName,
+    areaCode: position.areaCode,
+    areaName: position.areaName,
+    areaTypeCode: position.areaTypeCode,
+    areaTypeName: position.areaTypeName,
+    placeName: position.placeName,
     currentEmployee: occupant
       ? {
           personnelId: occupant.personnelId,

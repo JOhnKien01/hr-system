@@ -2,6 +2,64 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-12 - Archive: advanced filters on both archived lists
+
+- **Module:** frontend — `pages/Archive.jsx`, `components/archive/ArchiveFilterPanel.jsx` (new), `api/recordStateApi.js`, `api/contractApi.js`, `styles/pages/Archive.css`; backend — `controllers/recordStateController.js`, `controllers/employeeController.js`.
+- **Summary:** The Archive page now has a **Filters** panel on both tabs. Plantilla Employees filters by Operating Unit, Place of Assignment, Sex, Civil Status and Date Archived (an Employment Status facet was dropped: it is not a useful filter for a former employee); Contract of Service / Job Order filters by Contract Type, Sex, Civil Status and Date Archived. The panel is a Filters button with a count badge, removable chips plus Clear all, and a popover with a filter search and checkbox options that apply on change; switching tabs clears the picks. Picks are sent to the server with the page request, so the `total`, the rows and "Load more" all describe the filtered set. `stateFilterClause` in `recordStateController` applies the facets to the list query and its COUNT; the employee count query gained the `operating_unit` / `place_assignment` joins and the contract count query gained the latest-contract-type joins. `readListParam` is now exported from `employeeController` and shared.
+- **Checks:** `npm run build` passes; ESLint clean on the four changed frontend files; `node --check` on both controllers. Ran the archived/trashed list queries against the disposable `hris_test` database (`ENV_FILE=.env.test`, read-only): all facet combinations execute, and the contract facets matched the data (Job Order 16, Contract of Service 0, Male 16, Single 0). The test copy has no archived employees, so the Plantilla facets were only checked to execute, not to filter rows. Not viewed in a browser.
+- **DB/breaking changes:** none. The archived list endpoints accept new optional query parameters; existing calls are unchanged.
+
+## 2026-12-12 - Administrator page: header title renamed and aligned with the table
+
+- **Module:** frontend — `pages/AdminUsersPage.jsx`, `styles/pages/AdminUsers.css`.
+- **Summary:** The page header now reads **User Account Management** instead of **Administrator**; the "User account management" subtitle was removed because the title already says it, and the dead `.admin-subtitle` rule was deleted. The browser tab title follows (`User Account Management | HRIS`). `.admin-header` gained the same 24px side padding as `.admin-main`, so the title lines up with the left edge of the users table card.
+- **Checks:** `npm run build` passes. ESLint on the page shows 8 pre-existing errors (unused imports and `setState` in an effect) in code this change did not touch. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-12 - History Logs: layout aligned with the list pages
+
+- **Module:** frontend — `pages/History.jsx`, `styles/pages/History.css`, `styles/components/SearchBar.css`.
+- **Layout:** The page no longer sits in its own white rounded card — it is a transparent shell with the same `10px 15px` padding as Employees, COS/JO and Archive. The activity tabs left the toolbar and now sit on their own row in a bordered pill group, with the active tab filled `--hp-blue` and white text (the same shape as the Archive tabs). The toolbar is a separate row below: shared `SearchBar`, then the Severity and Sort pill dropdowns (shared trigger style), then the filter chips.
+- **Sort:** The in-feed sort toggle moved into the toolbar as a Sort dropdown (Newest first / Oldest first), so the results bar only shows the count.
+- **Header and filters:** The page title now carries the same count pill as Archive and COS/JO (`history-total-number`, total loaded entries). The toolbar drops the dead square filter icon and the one-off "Reset" ghost button; it keeps the shared `SearchBar` and `FilterDropdown`, and shows the same removable filter chips plus **Clear all** as the Employees, COS/JO and Positions pages (`employees-active-chips` / `employees-chip` / `employees-clear-all`, imported from `EmployeeToolbar.css`). The Severity dropdown labels now match the page's own severity names — Informational, Successful, Warning, Error — instead of the mismatched Notice/Warning/Critical list, and the missing **Error** option is added. Unused `.history-filter-btn` and `.history-btn-ghost` rules were removed.
+- **Checks:** `npm run build` passes; ESLint clean on the page; `tests/historyLogColumns.test.mjs`, `tests/auditHistory.test.mjs` and `tests/searchBar.test.mjs` 16/16. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-12 - Position Management detail: Back to Positions moved to the right
+
+- **Module:** frontend — `pages/PlantillaPositionDetail.jsx`, `styles/pages/PlantillaPositionDetail.css`.
+- **Summary:** The **Back to Positions** button no longer sits above the header card on the left. `.ppd-header` is now a flex row: the position header card takes the left side and the back button sits at the top right, styled as a white pill (12px radius, blue bold label, `ArrowLeft` icon), matching the employee-profile back tab. On narrow screens the button wraps under the card.
+- **Checks:** `npm run build` passes. ESLint on the page shows 6 pre-existing unused-variable errors (`Save`, `TextField`, `DropdownField`, `startEditing`, `handleSave`, `sectionEditing`) in code this change did not touch. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-12 - Position Management: year, area and assignment filters
+
+- **Module:** frontend — `pages/PlantillaPositions.jsx`, `utils/plantillaPositions.js`; backend — `controllers/positionHistoryController.js`.
+- **Summary:** The Position Management filter panel now also filters by **Plantilla Year**, **Area Type**, **Area Code**, **Place of Assignment**, and **Organizational Unit** (the GASS/LTO unit, also shown as Operating Unit in the table). `POSITIONS_SQL` joins `area_code` and `area_type_code`, and each listing row carries `plantillaYear`, `areaCode`/`areaName`, `areaTypeCode`/`areaTypeName` and `placeName`. `filterPlantillaPositions` accepts the new keys and matches them locally, like the existing filters; no new API parameters were added.
+- **Checks:** `npm run build` passes; ESLint clean on both changed frontend files; `node --check` on the controller. `tests/searchBar.test.mjs` 4/4, `tests/positionManagement.test.mjs` 13/15 (same 2 pre-existing failures). Not viewed in a browser.
+- **DB/breaking changes:** none (read-only joins; the listing response gains fields).
+
+## 2026-12-12 - Position Management: advanced filter panel added
+
+- **Module:** frontend — `pages/PlantillaPositions.jsx`, `tests/searchBar.test.mjs`.
+- **Summary:** The Position Management tab now has the same **Filters** panel as Position History and the Employees page: a **Search filters...** field, grouped checkboxes (Organization → Operating Unit, Position → Salary Grade, Position Level) with option checkboxes when ticked, and **Reset** / **Apply Filters**. It only covers the fields this tab shows (no employee, sex or status filters). The panel edits a copy, and the page changes only after Apply Filters. The toolbar dropdowns, Clear all button and the local row filtering stay the same.
+- **Checks:** `npm run build` passes; ESLint clean on the page; `tests/searchBar.test.mjs` 4/4 (one expected count changed from 1 to 2 for the panel's search field). `tests/positionManagement.test.mjs` keeps the same 2 pre-existing failures (PlantillaPositions action column / `colSpan`, PositionEditDrawer `showError`). Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-12 - Position History: advanced filter uses the Employees filter panel
+
+- **Module:** frontend — `pages/PositionHistory.jsx`, `tests/searchBar.test.mjs`.
+- **Summary:** The **Filters** button on the Position History (Position Management → Position History) page opened a popover with three dropdowns and no search. It now uses the same panel as the Employees page: a **Search filters...** field, grouped checkboxes (Organization → Operating Unit, Employment → Employment Status, Position → Position Occupancy) that reveal their option checkboxes when ticked, and **Reset** / **Apply Filters** buttons. The panel edits a copy, and the page (URL filters) changes only when Apply Filters is pressed. Each filter still holds one value because the server matches a single value. The toolbar dropdowns and the filter chips stay as they were.
+- **Checks:** `npm run build` passes; ESLint clean on the page. `tests/searchBar.test.mjs` 4/4. `tests/positionManagement.test.mjs` 9/11 — the two failures (`colSpan={6}` / no action column in PlantillaPositions, and the missing `showError` in PositionEditDrawer) do not involve this change. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-12 - COS/JO page: Position Title added to the search bar
+
+- **Module:** frontend — `pages/ContractofService.jsx`, `components/contracts/ContractofServiceToolbar.jsx`.
+- **Summary:** The COS/JO list search now also matches the record's **Position Title** (`contract.position`, from `contract_information.position`), together with full name, email and TIN digits. The toolbar placeholder reads "Search by Name or Position Title".
+- **Checks:** `npm run build` passes. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
 ## 2026-12-11 - History page: standard export pill, manual Refresh removed
 
 - **Module:** frontend — `pages/History.jsx`, `styles/pages/History.css`.

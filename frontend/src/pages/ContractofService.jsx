@@ -448,7 +448,7 @@ export default function ContractOfService() {
       // no matter how the value is stored.
       const matchesSearch =
         !searchValue ||
-        [contract.full_name, contract.email].some((value) =>
+        [contract.full_name, contract.email, contract.position].some((value) =>
           String(value ?? "").toLowerCase().includes(searchValue),
         ) ||
         matchesTin(contract.tin_id, searchValue);

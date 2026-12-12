@@ -45,6 +45,20 @@ const OCCUPANCY_OPTIONS = [
   { value: "vacant", label: "Vacant" },
 ];
 
+// Layout of the advanced filter panel: one checkbox per filter, and the
+// option list is shown only while that filter is checked (same as Employees).
+const FILTER_GROUPS = [
+  { title: "Organization", keys: ["operatingUnit"] },
+  { title: "Employment", keys: ["employmentStatus"] },
+  { title: "Position", keys: ["occupancy"] },
+];
+
+const EMPTY_MODAL_DRAFT = {
+  operatingUnit: "",
+  employmentStatus: "",
+  occupancy: "",
+};
+
 function readFilters(searchParams) {
   const filters = { ...EMPTY_FILTERS };
   for (const key of FILTER_KEYS) {
@@ -230,6 +244,82 @@ export default function PositionHistory({
   const filtersBtnRef = useRef(null);
   const panelRef = useRef(null);
   const [panelStyle, setPanelStyle] = useState({});
+  const [advancedSearch, setAdvancedSearch] = useState("");
+  const [modalDraft, setModalDraft] = useState({ ...EMPTY_MODAL_DRAFT });
+  const [enabledFilters, setEnabledFilters] = useState(new Set());
+
+  // The panel edits a copy; nothing reaches the page (or the URL) until
+  // "Apply Filters" is pressed.
+  const openAdvanced = () => {
+    const nextEnabled = new Set();
+    const nextDraft = { ...EMPTY_MODAL_DRAFT };
+    for (const key of Object.keys(EMPTY_MODAL_DRAFT)) {
+      if (draft[key]) {
+        nextEnabled.add(key);
+        nextDraft[key] = draft[key];
+      }
+    }
+    setEnabledFilters(nextEnabled);
+    setModalDraft(nextDraft);
+    setAdvancedSearch("");
+    setAdvancedOpen(true);
+  };
+
+  const applyAdvanced = () => {
+    for (const key of Object.keys(EMPTY_MODAL_DRAFT)) {
+      setFilter(key, enabledFilters.has(key) ? modalDraft[key] : "");
+    }
+    setAdvancedOpen(false);
+  };
+
+  const resetAdvanced = () => {
+    setEnabledFilters(new Set());
+    setModalDraft({ ...EMPTY_MODAL_DRAFT });
+  };
+
+  const toggleFilter = (key, checked) => {
+    setEnabledFilters((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+    if (!checked) setModalDraft((previous) => ({ ...previous, [key]: "" }));
+  };
+
+  // Each filter keeps one value (the server matches a single value), so a new
+  // tick in a group replaces the previous value in that group.
+  const toggleValue = (key, value) => {
+    setModalDraft((previous) => ({ ...previous, [key]: previous[key] === value ? "" : value }));
+  };
+
+  const filterItems = {
+    operatingUnit: {
+      label: "Operating Unit",
+      options: filterOptions.operatingUnits || [],
+    },
+    employmentStatus: {
+      label: "Employment Status",
+      options: filterOptions.employmentStatuses || [],
+    },
+    occupancy: {
+      label: "Position Occupancy",
+      options: OCCUPANCY_OPTIONS,
+    },
+  };
+
+  const advancedTerm = advancedSearch.trim().toLowerCase();
+  const visibleFilterGroups = FILTER_GROUPS.map((group) => {
+    const keys = group.keys.filter((key) => {
+      if (!advancedTerm) return true;
+      return (
+        filterItems[key].label.toLowerCase().includes(advancedTerm) ||
+        group.title.toLowerCase().includes(advancedTerm)
+      );
+    });
+    if (keys.length === 0) return null;
+    return { ...group, keys };
+  }).filter(Boolean);
 
   const positionPanel = useCallback(() => {
     if (!filtersBtnRef.current) return;
@@ -384,8 +474,9 @@ export default function PositionHistory({
             <div className="employees-toolbar-actions">
               <button
                 type="button"
+                ref={filtersBtnRef}
                 className={`employees-filters-btn${advancedOpen ? " active" : ""}`}
-                onClick={() => setAdvancedOpen((previous) => !previous)}
+                onClick={() => (advancedOpen ? setAdvancedOpen(false) : openAdvanced())}
                 aria-expanded={advancedOpen}
                 aria-haspopup="dialog"
               >
@@ -437,46 +528,57 @@ export default function PositionHistory({
                 </button>
               </div>
 
+              <SearchBar
+                placeholder="Search filters..."
+                value={advancedSearch}
+                onChange={(event) => setAdvancedSearch(event.target.value)}
+              />
+
               <div className="employees-advanced-body">
-                {[
-                  {
-                    key: "operatingUnit",
-                    label: "Operating Unit",
-                    allLabel: "All operating units",
-                    value: draft.operatingUnit,
-                    onChange: (value) => setFilter("operatingUnit", value),
-                    options: filterOptions.operatingUnits,
-                  },
-                  {
-                    key: "employmentStatus",
-                    label: "Employment Status",
-                    allLabel: "All statuses",
-                    value: draft.employmentStatus,
-                    onChange: (value) => setFilter("employmentStatus", value),
-                    options: filterOptions.employmentStatuses,
-                  },
-                  {
-                    key: "occupancy",
-                    label: "Position Occupancy",
-                    allLabel: "All positions",
-                    value: draft.occupancy,
-                    onChange: (value) => setFilter("occupancy", value),
-                    options: OCCUPANCY_OPTIONS,
-                  },
-                ].map((filter) => (
-                  <div className="employees-advanced-group" key={filter.key}>
-                    <div className="employees-advanced-group-title">{filter.label}</div>
-                    <div className="employees-advanced-options">
-                      <FilterDropdown
-                        label={filter.label}
-                        allLabel={filter.allLabel}
-                        value={filter.value}
-                        onChange={filter.onChange}
-                        options={filter.options}
-                      />
-                    </div>
+                {visibleFilterGroups.map((group) => (
+                  <div className="employees-advanced-group" key={group.title}>
+                    <div className="employees-advanced-group-title">{group.title}</div>
+                    {group.keys.map((key) => {
+                      const item = filterItems[key];
+                      const isChecked = enabledFilters.has(key);
+                      return (
+                        <div className="employees-advanced-field" key={key}>
+                          <label className="employees-advanced-checkbox-label">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(event) => toggleFilter(key, event.target.checked)}
+                            />
+                            <span>{item.label}</span>
+                          </label>
+                          {isChecked && (
+                            <div className="employees-advanced-options">
+                              {item.options.map((option) => (
+                                <label key={option.value} className="employees-advanced-option">
+                                  <input
+                                    type="checkbox"
+                                    checked={modalDraft[key] === option.value}
+                                    onChange={() => toggleValue(key, option.value)}
+                                  />
+                                  <span>{option.label}</span>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 ))}
+              </div>
+
+              <div className="employees-advanced-footer">
+                <button type="button" className="employees-advanced-reset" onClick={resetAdvanced}>
+                  Reset
+                </button>
+                <button type="button" className="employees-advanced-apply" onClick={applyAdvanced}>
+                  Apply Filters
+                </button>
               </div>
             </div>
           )}

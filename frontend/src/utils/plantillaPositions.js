@@ -3,7 +3,29 @@
 
 const normalizeItem = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-export function filterPlantillaPositions(rows, { search = "", operatingUnit = "", salaryGrade = "", positionLevel = "" } = {}) {
+// Display keys for the joined lookup values, so a filter option and its row
+// always compare the same text (e.g. "1 — Region I" or "21 — 2021").
+export const areaTypeKey = (row) =>
+  row.areaTypeCode || row.areaTypeName ? `${row.areaTypeCode ?? ""} — ${row.areaTypeName ?? ""}` : "";
+
+export const areaCodeKey = (row) =>
+  (row.areaCode !== null && row.areaCode !== undefined) || row.areaName
+    ? `${row.areaCode ?? ""} — ${row.areaName ?? ""}`
+    : "";
+
+export function filterPlantillaPositions(
+  rows,
+  {
+    search = "",
+    operatingUnit = "",
+    salaryGrade = "",
+    positionLevel = "",
+    plantillaYear = "",
+    areaType = "",
+    areaCode = "",
+    placeAssignment = "",
+  } = {},
+) {
   const needle = String(search).trim().toLowerCase();
   const itemNeedle = normalizeItem(needle);
 
@@ -17,6 +39,10 @@ export function filterPlantillaPositions(rows, { search = "", operatingUnit = ""
     if (operatingUnit && row.operatingUnit !== operatingUnit) return false;
     if (salaryGrade && String(row.salaryGrade ?? "") !== String(salaryGrade)) return false;
     if (positionLevel && String(row.levelName ?? "") !== String(positionLevel)) return false;
+    if (plantillaYear && String(row.plantillaYear ?? "") !== String(plantillaYear)) return false;
+    if (areaType && areaTypeKey(row) !== areaType) return false;
+    if (areaCode && areaCodeKey(row) !== areaCode) return false;
+    if (placeAssignment && (row.placeName ?? "") !== placeAssignment) return false;
     return true;
   });
 }
