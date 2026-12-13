@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-13 - Version 1.1.6 built; patch count kept, old setup files removed
+
+- **Module:** `package.json`, `installer/hris.iss`, build output `installer/output/`.
+- **Summary:** The patch count continues from 1.1.5, so `package.json` `version` and the `AppVersion` define in `installer/hris.iss` are now **1.1.6** (patch +1, not a restart). The 1.1.0–1.1.5 entries below stay as written; no number is rewritten or removed. The setup file, the Windows Apps entry and the in-app updater all report 1.1.6. The older setup files were deleted from `installer/output/` and `release/`; the only artifact kept is `installer/output/DOTr-HRIS-Setup-1.1.6.exe`. `npm run check:version` passes.
+- **Checks:** `npm run installer:build` succeeded (frontend build, `electron-builder --dir`, ISCC compile, exit 0). The new setup was not installed or launched.
+- **DB/breaking changes:** none in code or schema. A 1.1.x install upgrades in place to 1.1.6 (the setup blocks only a lower number, e.g. a leftover 1.0.0 build). The v1.1.6 GitHub release must be published after the older ones, or the in-app updater compares against the wrong latest tag.
+
 ## 2026-12-12 - Archive: advanced filters on both archived lists
 
 - **Module:** frontend — `pages/Archive.jsx`, `components/archive/ArchiveFilterPanel.jsx` (new), `api/recordStateApi.js`, `api/contractApi.js`, `styles/pages/Archive.css`; backend — `controllers/recordStateController.js`, `controllers/employeeController.js`.
