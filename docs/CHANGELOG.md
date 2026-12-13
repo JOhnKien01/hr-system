@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-13 - Version 1.1.7 built (patch release)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, build output `installer/output/`.
+- **Summary:** The patch count moves from 1.1.6 to **1.1.7** in both places (`version` and `#define AppVersion`). The setup bundle packs everything committed since 1.1.6: the History Logs folding and summary cards, the Admin user card look, the Archive/Trash Bin quiet refetch and Delete labels, the employee and COS/JO table scrollbar, gutter and row-number fixes, the shared row-select tick animation, the Add-form tooltip z-index fix, the crash-page text and the COS/JO select-crash fix. Output: `installer/output/DOTr-HRIS-Setup-1.1.7.exe`. The 1.1.6 setup is left in `installer/output/` untouched.
+- **Checks:** `npm run check:version` passes (1.1.7). `npm run installer:build` succeeded (frontend `vite build`, `electron-builder --dir`, ISCC compile, exit 0). The new setup was not installed or launched.
+- **DB/breaking changes:** none in code or schema. A 1.1.x install upgrades in place to 1.1.7 (the setup only refuses to run over a newer installed version). GitHub release for 1.1.7 was not created; the in-app updater still offers the published 1.1.6 until a `v1.1.7` release is pushed.
+
 ## 2026-12-13 - User Management: no container surface behind the cards and toolbar
 
 - **Module:** `frontend/src/styles/pages/AdminUsers.css`.
@@ -121,7 +128,7 @@
 - **Checks:** ran against local `hris` (`.env.local`); verified 17 `contract_service_record` rows, 18 `certificate_history` rows, 17 contract-history audit rows, stored PDFs on disk, and no leftover temporary user. UI not viewed.
 - **DB/breaking changes:** none — additive synthetic rows only; cleanup is opt-in.
 
-## 2026-12-13 - Version 1.1.6 built; patch count kept, old setup files removed
+## 2026-12-13 - Version 1.1.6 built; patch count kept, old setup files removed (superseded by 1.1.7)
 
 - **Module:** `package.json`, `installer/hris.iss`, build output `installer/output/`.
 - **Summary:** The patch count continues from 1.1.5, so `package.json` `version` and the `AppVersion` define in `installer/hris.iss` are now **1.1.6** (patch +1, not a restart). The 1.1.0–1.1.5 entries below stay as written; no number is rewritten or removed. The setup file, the Windows Apps entry and the in-app updater all report 1.1.6. The older setup files were deleted from `installer/output/` and `release/`; the only artifact kept is `installer/output/DOTr-HRIS-Setup-1.1.6.exe`. `npm run check:version` passes.
