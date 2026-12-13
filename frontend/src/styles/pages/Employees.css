@@ -6,7 +6,7 @@
   height: 100%;
   max-height: 100%;
   min-height: 0;
-  padding: 10px 15px;
+  padding: 5px 10px;
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
@@ -433,7 +433,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding-bottom: 6px;
+  padding-bottom: 0px;
 }
 
 /* ==========================================
@@ -455,7 +455,18 @@
 
   overflow-x: hidden;
 
-  background: var(--bg-secondary);
+  /* Header height: the scrollbar track starts below the sticky header. */
+  --table-scrollbar-top: 36px;
+
+  /* The scrollbar takes 12px of width, so the sticky header cannot reach the
+     right edge. The gutter is reserved even when the table cannot scroll,
+     so paint that strip in the track colour down the full height: the header
+     looks full width, and a short table shows the same empty gutter as a
+     scrolling one instead of a white notch. */
+  background:
+    linear-gradient(var(--bg-tertiary), var(--bg-tertiary)) top right /
+      13px 100% no-repeat,
+    var(--bg-secondary);
 
   border: 1px solid var(--border-color);
 
@@ -689,11 +700,13 @@
      spilling into the next column */
   width: 60px;
 
-  padding-left: 0 !important;
+  padding-left: 11px !important;
 
   padding-right: 0 !important;
 
-  text-align: center;
+  /* Left-aligned: the header has no row number beside the checkbox, so a
+     centred header checkbox sits right of the row checkboxes. */
+  text-align: left;
 
   vertical-align: top;
 }
@@ -845,7 +858,8 @@
 /* Higher specificity than .employees-table th so the header checkbox
    centers exactly like the Contract of Service table header. */
 .employees-table th.employee-select-header {
-  text-align: center;
+  padding-left: 11px !important;
+  text-align: left;
   vertical-align: middle;
 }
 
@@ -859,20 +873,28 @@
   position: absolute;
   inset: 0;
   min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 11px;
+  box-sizing: border-box;
+  gap: 6px;
 }
 
+/* The checkbox and the row number start at the same left offset as the
+   header checkbox, like the COS/JO list. */
+/* Must stay positioned: .checkbox-check-icon is absolute and centres on this
+   wrapper. With position: static it centred on the whole checkbox + number
+   group and the check mark showed outside the circle. */
 .employee-select-cell .employee-select-wrap .employee-checkbox-wrap {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  position: relative;
+  transform: none;
 }
 
 .employee-select-cell .employee-select-wrap .employee-row-number {
-  position: absolute;
-  top: 50%;
-  left: calc(50% + 12px);
-  transform: translateY(-50%);
+  position: static;
+  transform: none;
+  flex-shrink: 0;
 }
 
 .employees-table td.employee-status-cell {
@@ -1107,7 +1129,7 @@
   align-items: center;
   justify-content: flex-start;
 
-  gap: 10px;
+  gap: 10px;
 
   padding: 9px 11px;
 
@@ -1304,6 +1326,9 @@
 
   .employees-table-wrapper {
     border-radius: 10px;
+
+    /* Header is shorter at this width. */
+    --table-scrollbar-top: 33px;
   }
 
   .employees-table th {
@@ -1325,6 +1350,15 @@
     padding-left: 6px !important;
 
     padding-right: 2px !important;
+  }
+
+  /* Keep the header checkbox over the row checkboxes on small screens. */
+  .employees-table th.employee-select-header {
+    padding-left: 6px !important;
+  }
+
+  .employee-select-cell .employee-select-wrap {
+    padding-left: 6px;
   }
 
   .employee-action-header {

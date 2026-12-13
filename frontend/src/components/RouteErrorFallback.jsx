@@ -1,10 +1,22 @@
+import { useEffect } from "react";
 import { useRouteError, isRouteErrorResponse } from "react-router-dom";
 
+// Shown when a route fails to load or render. The text is written for end
+// users, not developers: technical details go to the console only.
 export default function RouteErrorFallback() {
   const error = useRouteError();
-  const message = isRouteErrorResponse(error)
-    ? `${error.status} ${error.statusText}`
-    : error?.message || "Something went wrong.";
+
+  useEffect(() => {
+    if (error) {
+      console.error("Route error:", error);
+    }
+  }, [error]);
+
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const title = notFound ? "Page not found" : "Something went wrong";
+  const message = notFound
+    ? "This page does not exist or is no longer available."
+    : "The page could not be loaded. Reload to try again. If it keeps happening, contact your HRIS administrator.";
 
   return (
     <div
@@ -30,26 +42,10 @@ export default function RouteErrorFallback() {
           textAlign: "center",
         }}
       >
-        <h1 style={{ fontSize: "20px", margin: "0 0 8px" }}>
-          Hey developer — something crashed.
-        </h1>
-        <p style={{ margin: "0 0 12px", color: "#475569", lineHeight: 1.5 }}>
-          We could make a better experience for this. Reload to try again.
-        </p>
-        <pre
-          style={{
-            textAlign: "left",
-            background: "#f1f5f9",
-            padding: "12px",
-            borderRadius: "8px",
-            fontSize: "12px",
-            overflow: "auto",
-            maxHeight: "160px",
-            margin: "0 0 20px",
-          }}
-        >
+        <h1 style={{ fontSize: "20px", margin: "0 0 8px" }}>{title}</h1>
+        <p style={{ margin: "0 0 20px", color: "#475569", lineHeight: 1.5 }}>
           {message}
-        </pre>
+        </p>
         <button
           type="button"
           onClick={() => window.location.reload()}

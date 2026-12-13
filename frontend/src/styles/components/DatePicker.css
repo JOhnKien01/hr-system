@@ -778,7 +778,9 @@
   transform: translateY(4px);
   transition: opacity 0.15s ease, transform 0.15s ease;
   pointer-events: none;
-  z-index: 5;
+  /* The tooltip rises over the field above. Keep it above that field's own
+     parts, e.g. the sex toggle label (30) and thumb (15). */
+  z-index: 40;
 }
 
 .date-picker-field .field-error-tooltip::after {

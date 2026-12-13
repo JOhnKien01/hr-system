@@ -248,12 +248,20 @@ export default function TrashBin() {
   const employeeRequestSeq = useRef(0);
   const contractRequestSeq = useRef(0);
 
+  // Set after the first answer of each list. Later refetches use it to decide
+  // the quiet mode: an empty list keeps its table too, so sorting or filtering
+  // it does not show the page loader again.
+  const trashedEmployeeLoadedRef = useRef(false);
+  const trashedContractLoadedRef = useRef(false);
+
   // Load one page of trashed employees; `append` fetches the next one.
+  // `quiet` refetches without flipping the loading flag, so a sort or search
+  // change keeps the rows on screen and the table does not flash "Loading".
   const fetchTrashedEmployees = useCallback(
-    async ({ offset, append }) => {
+    async ({ offset, append, quiet = false }) => {
       const seq = ++employeeRequestSeq.current;
       if (append) setEmployeeLoadingMore(true);
-      else setEmployeeLoading(true);
+      else if (!quiet) setEmployeeLoading(true);
 
       try {
         const data = await getTrashedEmployees({
@@ -264,6 +272,9 @@ export default function TrashBin() {
           dir: sortConfig.direction,
         });
         if (seq !== employeeRequestSeq.current) return;
+        // The first answer is in: later refetches must not flash the loader,
+        // even when the list is empty.
+        trashedEmployeeLoadedRef.current = true;
         setEmployeeRecords((current) => (append ? [...current, ...data] : data));
         setEmployeeTotal(Number(data.total) || 0);
         setEmployeeError(null);
@@ -276,7 +287,7 @@ export default function TrashBin() {
       } finally {
         if (seq === employeeRequestSeq.current) {
           if (append) setEmployeeLoadingMore(false);
-          else setEmployeeLoading(false);
+          else if (!quiet) setEmployeeLoading(false);
         }
       }
     },
@@ -284,8 +295,11 @@ export default function TrashBin() {
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchTrashedEmployees({ offset: 0, append: false });
+    fetchTrashedEmployees({
+      offset: 0,
+      append: false,
+      quiet: trashedEmployeeLoadedRef.current,
+    });
   }, [fetchTrashedEmployees, refreshKey]);
 
   const loadMoreEmployees = () => {
@@ -295,10 +309,10 @@ export default function TrashBin() {
 
   // Load one page of trashed contracts; `append` fetches the next one.
   const fetchTrashedContracts = useCallback(
-    async ({ offset, append }) => {
+    async ({ offset, append, quiet = false }) => {
       const seq = ++contractRequestSeq.current;
       if (append) setContractLoadingMore(true);
-      else setContractLoading(true);
+      else if (!quiet) setContractLoading(true);
 
       try {
         const data = await getTrashedContracts({
@@ -309,6 +323,7 @@ export default function TrashBin() {
           dir: sortConfig.direction,
         });
         if (seq !== contractRequestSeq.current) return;
+        trashedContractLoadedRef.current = true;
         setContractRecords((current) => (append ? [...current, ...data] : data));
         setContractTotal(Number(data.total) || 0);
         setContractError(null);
@@ -319,7 +334,7 @@ export default function TrashBin() {
       } finally {
         if (seq === contractRequestSeq.current) {
           if (append) setContractLoadingMore(false);
-          else setContractLoading(false);
+          else if (!quiet) setContractLoading(false);
         }
       }
     },
@@ -327,8 +342,11 @@ export default function TrashBin() {
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchTrashedContracts({ offset: 0, append: false });
+    fetchTrashedContracts({
+      offset: 0,
+      append: false,
+      quiet: trashedContractLoadedRef.current,
+    });
   }, [fetchTrashedContracts, refreshKey]);
 
   useRegisterRefresh("trash", useCallback(() => setRefreshKey((n) => n + 1), []));

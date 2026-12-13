@@ -325,7 +325,8 @@ const handleProfileClick = (event) => {
                   event.stopPropagation()
                 }
               >
-                <Trash2 size={17} strokeWidth={2.5} />
+                <Trash2 size={14} strokeWidth={2.5} />
+                <span>Delete</span>
               </button>
             )}
             {isArchive && (
@@ -333,7 +334,6 @@ const handleProfileClick = (event) => {
                 type="button"
                 className="employee-trash-delete-btn"
                 title="Move to Trash"
-                aria-label="Move to Trash"
 
                 disabled={isDeleting}
 
@@ -343,7 +343,8 @@ const handleProfileClick = (event) => {
                   event.stopPropagation()
                 }
               >
-                <Trash2 size={17} strokeWidth={2.5} />
+                <Trash2 size={14} strokeWidth={2.5} />
+                <span>Delete</span>
               </button>
             )}
           </>

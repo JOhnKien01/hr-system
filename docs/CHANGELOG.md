@@ -2,12 +2,131 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-13 - User Management: no container surface behind the cards and toolbar
+
+- **Module:** `frontend/src/styles/pages/AdminUsers.css`.
+- **Summary:** The white wrapper around the whole page is gone. The four summary cards and the search/filter row now sit straight on the page wash, like the Dashboard. The filter row lost its grey band and its bottom line, and the error banner lost its side margin. The table keeps its own white card, with rounded top corners on the header row and rounded bottom corners on the last row.
+- **Checks:** The frontend `vite build` passes. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - History and Admin summary cards match the Dashboard cards
+
+- **Module:** `frontend/src/styles/pages/History.css`, `frontend/src/styles/pages/AdminUsers.css`.
+- **Summary:** The four History Logs metric cards and the four Admin user cards now use the Dashboard statistic card look: white surface, 14px radius, 1px border, soft card shadow, a 4px tone bar across the top, a 40px solid-tone icon tile with a white glyph and a small shadow, the label on the left in 12px muted text, and the figure on the right in 1.45rem semibold. Tones follow the Dashboard palette: blue, purple, green and orange on History; blue, green, red and purple on Admin. The cards keep one row, and the label wraps instead of truncating.
+- **Checks:** The frontend `vite build` passes. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Employee tables: reserved scrollbar gutter no longer leaves a white notch
+
+- **Module:** `frontend/src/styles/pages/Employees.css`, `frontend/src/styles/components/ContractServiceTable.css`.
+- **Summary:** With `scrollbar-gutter: stable`, a short table kept a 12px empty gutter beside the rows, and it showed as a white notch under the full-width header. The wrappers now paint that right strip in the track colour (`--bg-tertiary`) down the full height instead of the header height only, so a non-scrolling table shows the same soft gutter as a scrolling one.
+- **Checks:** The frontend `vite build` passes. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Employee tables: action column keeps its inset without a scrollbar
+
+- **Module:** `frontend/src/styles/global.css`.
+- **Summary:** The employee and contract table wrappers now use `scrollbar-gutter: stable`. A table with too few rows to scroll used to lose the 12px scrollbar width, so the right-aligned Restore / Delete pair sat 12px closer to the card edge than on a scrolling table. The width is now reserved in both cases, so the action pair keeps one inset on every page, including the Plantilla employee table on Archive and Trash Bin.
+- **Checks:** The frontend `vite build` passes. Not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Archive and Trash Bin: Delete button now carries a label
+
+- **Module:** `frontend/src/components/employees/EmployeeRow.jsx`, `frontend/src/components/contracts/ContractofServiceTable.jsx`, `frontend/src/styles/pages/Archive.css`, `frontend/src/styles/components/ContractServiceTable.css`.
+- **Summary:** The icon-only trash button next to Restore is now a red pill with the word "Delete", matching the Restore pill: 30px height, 12px side padding, 7px icon gap, 20px radius, 12px semibold text. The employee and contract tables on both pages use the same box, and each action column grew from 150/170/190px to 200px so the pair still fits on one line. The tooltip still says "Delete forever" in the Trash Bin and "Move to Trash" in Archive; the visible label is the same in both.
+- **Checks:** ESLint passes on both components, the frontend `vite build` passes, and no test uses the old icon-only selectors. The pages were not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - History Logs: entries fold by date, newest date open
+
+- **Module:** `frontend/src/pages/History.jsx`, `frontend/src/styles/pages/History.css`.
+- **Summary:** The fold unit is now the date group, not the single record. Each date header is a button with a chevron, `aria-expanded` and `aria-controls`; the entries of a date show only while that date is open. The newest shown date (by event time, whatever the sort order) opens by itself and every older date stays collapsed. Opening a date collapses the other one, and clicking the open date closes it. A tab, sub-tab, search, severity, sort, filter chip or Clean Up change returns to the default. A record's own details still open and close on their own. `groupByDate` now returns a Manila day key for each group; "Today" and its full date never split.
+- **Checks:** ESLint passes on the page, the frontend `vite build` passes, and no test refers to the old group markup. The page was not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - History Logs: one open record, newest first
+
+- **Module:** `frontend/src/pages/History.jsx`.
+- **Summary:** The entry list now works as a single-open accordion. The page keeps the open record instead of each entry keeping its own flag. The newest shown entry (by event time, whatever the sort order) opens by itself, so a page load or a Refresh shows one open record and all older records collapsed. Opening another record collapses the previous one, and clicking the open record closes it. A tab, sub-tab, search, severity, sort or filter-chip change returns to the default: newest open, rest collapsed.
+- **Checks:** ESLint passes on the page and the frontend `vite build` passes. The page was not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Archive and Trash Bin: empty lists also keep their table when sorting
+
+- **Module:** `frontend/src/pages/Archive.jsx`, `frontend/src/pages/TrashBin.jsx`.
+- **Summary:** The earlier quiet refetch keyed on "rows are on screen", so a list with no rows (empty tab, or a search with no match) fell back to the loader on every sort or filter click: the table was replaced by the page loader and then came back as the empty state. Each list now keeps a `*.LoadedRef` that turns true after the first successful answer, and that ref decides the quiet mode. The first load still shows the loader; every later sort, search, filter and refresh keeps the table, empty or not.
+- **Checks:** ESLint passes on both files and the frontend `vite build` passes. The pages were not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Archive and Trash Bin: no loading flash when sorting, searching or filtering
+
+- **Module:** `frontend/src/pages/Archive.jsx`, `frontend/src/pages/TrashBin.jsx`.
+- **Summary:** Changing the sort, the search text or a filter on these two pages started a refetch with the loading flag on, so the table body swapped to "Loading employees..." and back on every click. The Employee page avoids this by refetching in a quiet mode. Both pages now do the same: each list loader takes a `quiet` option that skips the loading flag, and the effects that refetch after a query change pass `quiet` when rows are already on screen (tracked by a small row-count ref updated in its own effect). The first load, an empty list and the error state still use the normal loader, and "Load more" is unchanged. Hover/focus transitions were not changed.
+- **Checks:** ESLint passes on both files and the frontend `vite build` passes. The pages were not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Add forms: validation tooltip no longer hidden behind the Sex toggle
+
+- **Module:** `frontend/src/styles/components/Addform.css`, `frontend/src/styles/components/DatePicker.css`, `frontend/src/styles/components/ContractServiceAddForm.css`, `frontend/src/styles/components/SexRadio.css`.
+- **Summary:** A field's error tooltip opens upward into the field above it. The Sex toggle paints its floating label at `z-index: 30` and its icon circle at `15`, while every `.field-error-tooltip` used `z-index: 5`, so the sex control covered the red message (seen on the Date of Birth tooltip under Sex in the Add Employee form). All four tooltip rules now use `z-index: 40`, so the message draws above the neighbouring field.
+- **Checks:** CSS-only change; the form was not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Row-select checkbox: one short tick animation, no jumpy pop
+
+- **Module:** `frontend/src/styles/components/EmployeeCheckbox.css` (shared `.employee-checkbox`), `frontend/src/styles/components/ContractServiceTable.css`, `frontend/src/styles/components/ServiceRecordTable.css` (`.service-row-checkbox`).
+- **Summary:** Covers every circle-select control in the app: the Plantilla Employee list, the COS/JO list, the export employee picker and the Service Record table. Ticking a row made the 16px circle and the tick pop at the same time with an overshoot (`scale(0.8 → 1.1 → 1)`), and the circle also transitioned `box-shadow` and `transform`, so every frame painted the area around the circle. The circle now transitions colour only (`background-color` / `border-color`, 120ms ease-out). The tick runs one 140ms ease-out animation (`employee-checkbox-tick-in`) on `opacity` and `transform: scale(0.6 → 1)` only, so the browser composes it on the GPU with no layout or paint work. Both icons are centred with `inset: 0` + flex, so the tick's scale cannot shift it; the COS/JO copy of the checkbox and the old `employee-checkbox-pop` keyframes are gone (the COS file had a second checkbox block that overrode the shared one). The Service Record table's own copy (`service-checkbox-pop`) got the same change with a local `service-checkbox-tick-in` keyframe, because its stylesheet does not load `EmployeeCheckbox.css`. `prefers-reduced-motion: reduce` turns the animations off in all three files.
+- **Checks:** frontend `vite build` passes and `tests/employeeTableLayout.test.mjs` passes (3/3); the animation was not watched in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - COS/JO page: page and table spacing matched to the Plantilla Employee page
+
+- **Module:** `frontend/src/styles/pages/ContractofService.css`, `frontend/src/styles/components/ContractServiceTable.css`.
+- **Summary:** The Plantilla Employee page uses `padding: 5px 10px` on its page shell and no bottom padding under the table (`padding-bottom: 0`), so the table sits closer to the window edge. The COS/JO page now matches: `.contract-service-page-shell` uses `padding: 5px 10px` (was `10px 15px`) and `.contract-service-table-wrapper` uses `margin-bottom: 0` (was `6px`). The inner content padding (`5px 0`) was already the same on both pages.
+- **Checks:** read the rule changes only; the pages were not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Employee and COS/JO tables: pill scrollbar, no arrow buttons, track starts below the header
+
+- **Module:** `frontend/src/styles/global.css` (shared rules), `frontend/src/styles/pages/Employees.css` and `frontend/src/styles/components/ContractServiceTable.css` (header height per table).
+- **Summary:** The vertical scrollbar of both table wrappers had step arrow buttons at the ends and its track ran the full height of the box, so the thumb could sit beside the sticky header row. The scrollbars are now 12px wide with the arrow buttons hidden, one rounded pill thumb (2px inset, `--scrollbar-thumb-hover` — one step darker than the app-wide thumb — and `#64748b` on hover) and a soft track (`--bg-tertiary`, the same tone as the table header) so the bar does not look empty. The track has a top margin equal to the table's header height (`--table-scrollbar-top`, 36px; 33px on screens 600px wide or less), so the thumb starts and ends inside the body area only, below the header. The scrollbar also took 12px of width, so the sticky header stopped short of the card's right edge and left a white notch in the rounded corner. The wrappers now paint that 13px strip in the header colour (`--bg-tertiary`) behind the transparent track, so the header looks full width. The strip is 1px taller than the header, and the track has square corners and no side or bottom margin, so the bar fills its whole column from the header's bottom edge to the card's bottom without a white seam. The app's global `* { scrollbar-color: … }` rule made Chromium switch to its native bar (with arrows) and ignore the `::-webkit-scrollbar` rules, so these two wrappers reset `scrollbar-width` / `scrollbar-color` to `auto`. Firefox keeps `scrollbar-width: thin` and the theme thumb color; it has no track-offset property, so the offset applies to Chromium only.
+- **Checks:** CSS-only change. Screenshot of a test page that loads the three edited stylesheets with both table markups: thumb starts below the header, no arrow buttons. The real pages were not opened; existing layout tests (`tests/employeeTableLayout.test.mjs`, `tests/contractHistoryLayout.test.mjs`) pass.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - COS/JO and Plantilla Employee lists: row number keeps its gap at row 100+, header checkbox aligned
+
+- **Module:** `frontend/src/styles/components/ContractServiceTable.css`, `frontend/src/styles/pages/Employees.css`.
+- **Summary:** The row number was pinned at a fixed offset inside the 60px select column. Three-digit numbers (100+) ran past the column edge and sat against the name text, and smaller numbers left an uneven gap. The select column now left-aligns its header and rows: the header checkbox and every row checkbox start at the same 11px offset (6px on screens 600px wide or less), with a 6px gap before the row number. The header circle therefore sits directly above the row circles, and 1- to 4-digit numbers keep the same spacing in every row. The checkbox wrapper stays `position: relative`, so the absolute check icon still centres inside the circle instead of on the whole checkbox + number group.
+- **Checks:** read the rule changes; frontend build not run and the pages were not viewed in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Crash pages show user-facing text, not a developer placeholder
+
+- **Module:** `frontend/src/components/ui/ErrorBoundary.jsx` (catches render crashes for the whole app, mounted in `main.jsx`), `frontend/src/components/RouteErrorFallback.jsx` (router `errorElement` in `routes/index.jsx`).
+- **Summary:** Both error screens said "Hey developer — something crashed. We could make a better experience for this." — placeholder text visible to any user who hits an error. They now show "Something went wrong" (or "Page not found" for a 404) with a short instruction: reload, and contact the HRIS administrator if it repeats. The route fallback no longer prints the raw error message on screen; the error object is logged to the browser console only, like the boundary already did.
+- **Checks:** ESLint passes on both files; the screens were not triggered in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - COS/JO list: selecting a row no longer crashes the page
+
+- **Module:** `frontend/src/components/contracts/ContractofServiceTable.jsx`.
+- **Summary:** The local select-check icon used `Check` from `lucide-react`, but `Check` was never imported, so ticking a row checkbox threw `Check is not defined` and the page went blank. The local icon copy is gone: the table now imports the shared `ui/CheckboxCheckIcon`, the same component the Plantilla Employee list uses, so the two cannot drift apart again.
+- **Checks:** ESLint passes on the file; the page was not opened in a browser.
+- **DB/breaking changes:** none.
+
+## 2026-12-13 - Visual-test seed script for COS/JO with long contract and certificate history
+
+- **Module:** `backend/scripts/seedVisualContract.js` (developer tool; no schema or API change).
+- **Summary:** Adds a script that creates one synthetic Contract of Service / Job Order employee through the real API — a long name, position, address and file name, 17 contract periods (1 original + 16 renewals alternating COS/JO) and 18 certificate history rows (COE/COS) with stored PDFs and spread-out generated dates — so long lists and wide text can be tested in the UI. A temporary admin account supplies the session and is deleted at the end. `--cleanup <personnelId>` removes the demo employee, its contract periods, its certificate rows and stored files, and its audit rows.
+- **Checks:** ran against local `hris` (`.env.local`); verified 17 `contract_service_record` rows, 18 `certificate_history` rows, 17 contract-history audit rows, stored PDFs on disk, and no leftover temporary user. UI not viewed.
+- **DB/breaking changes:** none — additive synthetic rows only; cleanup is opt-in.
+
 ## 2026-12-13 - Version 1.1.6 built; patch count kept, old setup files removed
 
 - **Module:** `package.json`, `installer/hris.iss`, build output `installer/output/`.
 - **Summary:** The patch count continues from 1.1.5, so `package.json` `version` and the `AppVersion` define in `installer/hris.iss` are now **1.1.6** (patch +1, not a restart). The 1.1.0–1.1.5 entries below stay as written; no number is rewritten or removed. The setup file, the Windows Apps entry and the in-app updater all report 1.1.6. The older setup files were deleted from `installer/output/` and `release/`; the only artifact kept is `installer/output/DOTr-HRIS-Setup-1.1.6.exe`. `npm run check:version` passes.
 - **Checks:** `npm run installer:build` succeeded (frontend build, `electron-builder --dir`, ISCC compile, exit 0). The new setup was not installed or launched.
-- **DB/breaking changes:** none in code or schema. A 1.1.x install upgrades in place to 1.1.6 (the setup blocks only a lower number, e.g. a leftover 1.0.0 build). The v1.1.6 GitHub release must be published after the older ones, or the in-app updater compares against the wrong latest tag.
+- **DB/breaking changes:** none in code or schema. A 1.1.x install upgrades in place to 1.1.6 (the setup blocks only a lower number, e.g. a leftover 1.0.0 build). GitHub: the five old releases (v1.0.0, v1.1.0 "Update Fix", v1.1.1, v1.1.2, v1.1.5) and their tags were deleted, and `v1.1.6` was published with `DOTr-HRIS-Setup-1.1.6.exe` attached (tag target: `backend`). It is the only release and the Latest tag, so `updates:check` now offers 1.1.6.
 
 ## 2026-12-12 - Archive: advanced filters on both archived lists
 

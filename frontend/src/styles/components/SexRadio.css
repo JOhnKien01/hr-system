@@ -464,7 +464,8 @@
   transform: translateY(4px);
   transition: opacity 0.15s ease, transform 0.15s ease;
   pointer-events: none;
-  z-index: 5;
+  /* Above this field's own label (30) and thumb (15). */
+  z-index: 40;
 }
 
 .sex-toggle-field .field-error-tooltip::after {
