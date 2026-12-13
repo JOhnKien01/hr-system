@@ -7,7 +7,7 @@
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, build output `installer/output/`.
 - **Summary:** The patch count moves from 1.1.6 to **1.1.7** in both places (`version` and `#define AppVersion`). The setup bundle packs everything committed since 1.1.6: the History Logs folding and summary cards, the Admin user card look, the Archive/Trash Bin quiet refetch and Delete labels, the employee and COS/JO table scrollbar, gutter and row-number fixes, the shared row-select tick animation, the Add-form tooltip z-index fix, the crash-page text and the COS/JO select-crash fix. Output: `installer/output/DOTr-HRIS-Setup-1.1.7.exe`. The 1.1.6 setup is left in `installer/output/` untouched.
 - **Checks:** `npm run check:version` passes (1.1.7). `npm run installer:build` succeeded (frontend `vite build`, `electron-builder --dir`, ISCC compile, exit 0). The new setup was not installed or launched.
-- **DB/breaking changes:** none in code or schema. A 1.1.x install upgrades in place to 1.1.7 (the setup only refuses to run over a newer installed version). GitHub release for 1.1.7 was not created; the in-app updater still offers the published 1.1.6 until a `v1.1.7` release is pushed.
+- **DB/breaking changes:** none in code or schema. A 1.1.x install upgrades in place to 1.1.7 (the setup only refuses to run over a newer installed version). GitHub: commit `4ba34455` and tag `v1.1.7` are pushed to `backend`, and release `DOTr HRIS 1.1.7` is published with `DOTr-HRIS-Setup-1.1.7.exe` attached (264,603,864 bytes, `sha256:76ec76bd…15d5`, matching the local file). It is the Latest tag, so `updates:check` now offers 1.1.7. The 1.1.6 release is kept.
 
 ## 2026-12-13 - User Management: no container surface behind the cards and toolbar
 
