@@ -18,7 +18,18 @@
     overflow-y: auto;
     overflow-x: hidden;
 
-    background: var(--bg-secondary);
+    /* Header height: the scrollbar track starts below the sticky header. */
+    --table-scrollbar-top: 36px;
+
+    /* The scrollbar takes 12px of width, so the sticky header cannot reach the
+       right edge. The gutter is reserved even when the table cannot scroll,
+       so paint that strip in the track colour down the full height: the header
+       looks full width, and a short table shows the same empty gutter as a
+       scrolling one instead of a white notch. */
+    background:
+        linear-gradient(var(--bg-tertiary), var(--bg-tertiary)) top right /
+            13px 100% no-repeat,
+        var(--bg-secondary);
 
     border: 1px solid var(--border-color);
 
@@ -739,11 +750,11 @@
     background: transparent;
     cursor: pointer;
     vertical-align: middle;
+    /* Colours only, same as EmployeeCheckbox.css: no animated box-shadow and
+       no scale pop, so each frame paints only the 16px circle. */
     transition:
-        background 0.15s ease,
-        border-color 0.15s ease,
-        box-shadow 0.15s ease,
-        transform 0.15s ease;
+        background-color 120ms ease-out,
+        border-color 120ms ease-out;
 }
 
 .employee-checkbox-wrap {
@@ -753,11 +764,14 @@
     justify-content: center;
 }
 
+/* Same centring as EmployeeCheckbox.css: inset + flex, so no transform is used
+   for placement and the tick's scale animation cannot move it off centre. */
 .checkbox-check-icon {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     pointer-events: none;
 }
 
@@ -765,10 +779,6 @@
     background: var(--primary-color, #185fa5);
     border-color: var(--primary-color, #185fa5);
     box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-.employee-checkbox:checked .checkbox-check-icon {
-    animation: employee-checkbox-pop 0.2s ease;
 }
 
 .employee-checkbox:hover:not(:disabled):not(:checked) {
@@ -783,12 +793,6 @@
 .employee-checkbox:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-}
-
-@keyframes employee-checkbox-pop {
-    0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
-    50% { transform: translate(-50%, -50%) scale(1.15); }
-    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
 
 /* Flex wrapper that keeps the checkbox and its row
@@ -909,7 +913,7 @@
    matching the shared table density, container, and selection layout. */
 .contract-service-table-wrapper {
     height: auto;
-    margin-bottom: 6px;
+    margin-bottom: 0;
     box-sizing: border-box;
 }
 
@@ -955,10 +959,13 @@
     width: 60px;
     min-width: 60px;
     max-width: 60px;
-    padding-left: 0 !important;
+    padding-left: 11px !important;
     padding-right: 0 !important;
     box-sizing: border-box;
-    text-align: center;
+    /* Left-aligned, not centred: the header has no row number beside the
+       checkbox, so centring moved it a few pixels right of the row
+       checkboxes. Both header and rows anchor the checkbox at 11px. */
+    text-align: left;
     vertical-align: middle;
 }
 
@@ -976,20 +983,28 @@
     position: absolute;
     inset: 0;
     min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 11px;
+    box-sizing: border-box;
+    gap: 6px;
 }
 
+/* The checkbox and the row number sit side by side, both starting at the same
+   left offset as the header checkbox. A fixed offset for the number let
+   three-digit row numbers touch the name column. */
+/* Keep it positioned: .checkbox-check-icon is absolute and centres on this
+   wrapper, not on the whole checkbox + number group. */
 .contract-service-table .employee-select-wrap .employee-checkbox-wrap {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    position: relative;
+    transform: none;
 }
 
 .contract-service-table .employee-select-wrap .employee-row-number {
-    position: absolute;
-    top: 50%;
-    left: calc(50% + 12px);
-    transform: translateY(-50%);
+    position: static;
+    transform: none;
+    flex-shrink: 0;
 }
 
 .contract-service-table .contract-service-action-col {
@@ -1015,26 +1030,40 @@
 }
 
 .contract-service-table-trash .contract-service-action-col {
-    width: 170px;
-    min-width: 170px;
+    width: 200px;
+    min-width: 200px;
     padding-right: 0 !important;
     text-align: right !important;
 }
 
 .contract-service-table-trash col.col-action {
-    width: 170px;
-    min-width: 170px;
-    max-width: 170px;
+    width: 200px;
+    min-width: 200px;
+    max-width: 200px;
 }
 
+/* Red Delete pill: same height, padding, radius and type as the
+   Restore pill it sits next to, so the pair reads as one group. */
+
 .contract-service-table-trash .contract-service-delete-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: auto;
+    height: 30px;
+    padding: 0 12px;
     margin-left: 8px;
     margin-right: 8px;
-
-    /* Same box as the 30px Restore pill it sits next to: unequal
-       heights leave the icon-only button off-centre on the row. */
-    width: 30px;
-    height: 30px;
+    box-sizing: border-box;
+    border: 1px solid var(--danger-color);
+    border-radius: 20px;
+    background: transparent;
+    color: var(--danger-color);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 /* Belt and braces — centres both boxes on the row line. */

@@ -11,7 +11,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    // Keep the details in the console for debugging; the UI stays friendly.
+    // Technical details stay in the console; the UI shows a user-facing page.
     console.error("App crashed:", error, info?.componentStack);
   }
 
@@ -46,11 +46,11 @@ export default class ErrorBoundary extends Component {
             }}
           >
             <h1 style={{ fontSize: "20px", margin: "0 0 8px" }}>
-              Hey developer — something crashed.
+              Something went wrong
             </h1>
             <p style={{ margin: "0 0 20px", color: "#475569", lineHeight: 1.5 }}>
-              We could make a better experience for this. Reload to try again, or
-              check the console for details.
+              The page could not be shown. Reload to try again. If it keeps
+              happening, contact your HRIS administrator.
             </p>
             <button
               type="button"

@@ -162,11 +162,11 @@
     background: transparent;
     cursor: pointer;
     vertical-align: middle;
+    /* Colours only, same as EmployeeCheckbox.css: no animated box-shadow and
+       no scale pop, so each frame paints only the circle. */
     transition:
-        background 0.15s ease,
-        border-color 0.15s ease,
-        box-shadow 0.15s ease,
-        transform 0.15s ease;
+        background-color 120ms ease-out,
+        border-color 120ms ease-out;
 }
 
 .service-row-checkbox:hover:not(:disabled):not(:checked) {
@@ -185,7 +185,6 @@
     border-color: var(--primary-color);
     background-color: var(--primary-color);
     box-shadow: 0 0 0 3px var(--focus-ring);
-    animation: service-checkbox-pop 0.2s ease;
 }
 
 /* Check mark drawn with the lucide <Check /> icon component
@@ -207,7 +206,10 @@
     justify-content: center;
     pointer-events: none;
     z-index: 1;
-    animation: service-checkbox-pop 0.2s ease;
+    /* Tick fades and grows in: opacity and transform only, so the browser
+       composes it on the GPU with no layout or paint work per frame. */
+    transform-origin: center;
+    animation: service-checkbox-tick-in 140ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 .service-row-checkbox:focus-visible {
@@ -215,10 +217,26 @@
     box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-@keyframes service-checkbox-pop {
-    0% { transform: scale(0.8); }
-    60% { transform: scale(1.1); }
-    100% { transform: scale(1); }
+@keyframes service-checkbox-tick-in {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .service-row-checkbox {
+        transition: none;
+    }
+
+    .service-table .checkbox-check-icon {
+        animation: none;
+    }
 }
 
 .service-row-checkbox:disabled {

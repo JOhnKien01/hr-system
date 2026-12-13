@@ -380,7 +380,7 @@
 .archive-page-shell .employees-table td,
 .archive-page-shell .contract-service-table-archive th,
 .archive-page-shell .contract-service-table-archive td {
-  padding: 14px 16px;
+  padding: 10px 16px;
 
   font-size: 14px;
 }
@@ -577,10 +577,10 @@
 .archive-page-shell .contract-service-table-archive colgroup .col-action,
 .archive-page-shell .contract-service-table-archive th:last-child,
 .archive-page-shell .contract-service-table-archive td:last-child {
-  width: 150px;
+  width: 200px;
 
-  min-width: 150px;
-  max-width: 150px;
+  min-width: 200px;
+  max-width: 200px;
 
   white-space: nowrap;
 }
@@ -895,15 +895,15 @@
 ========================================== */
 
 .archive-page-shell .trash-employees-container colgroup .col-action {
-  width: 190px;
-  min-width: 190px;
-  max-width: 190px;
+  width: 200px;
+  min-width: 200px;
+  max-width: 200px;
 }
 
 .archive-page-shell .trash-employees-container .employee-action-header,
 .archive-page-shell .trash-employees-container .employee-action-cell {
-  width: 190px;
-  min-width: 190px;
+  width: 200px;
+  min-width: 200px;
 
   /* Restore + Delete forever sit on one line. nowrap keeps the
      column's min-content width equal to both buttons, so the
@@ -931,18 +931,24 @@
   align-items: center;
   justify-content: center;
 
-  /* Same box as the 30px Restore pill it sits beside, so the pair
-     shares one row line instead of the icon hanging 4px lower. */
-  width: 30px;
+  /* Same pill shape, height, padding and type as the Restore button
+     it sits beside, so the pair reads as one action group. */
+  gap: 7px;
   height: 30px;
-  padding: 0;
+  padding: 0 12px;
 
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border: 1px solid var(--danger-color);
+  border-radius: 20px;
 
-  background: var(--bg-secondary);
+  background: transparent;
 
   color: var(--danger-color);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
 
   cursor: pointer;
 
@@ -1022,18 +1028,18 @@
 /* ==========================================
    ARCHIVE ROWS NOW CARRY A TRASH ICON TOO
 
-   Restore pill (~92px) + 8px gap + 30px icon = ~130px on one
-   line, so the shared 120px action column is too narrow. 150px
-   leaves room for the pair without the table squeezing them into
-   a stack (no fixed table layout here).
+   Restore pill (~95px) + 8px gap + Delete pill (~84px) = ~187px
+   on one line, so the shared 120px action column is too narrow.
+   200px leaves room for the pair without the table squeezing them
+   into a stack (no fixed table layout here).
 ========================================== */
 
 .archive-page-shell .archive-employees-container colgroup .col-action,
 .archive-page-shell .archive-employees-container .employee-action-header,
 .archive-page-shell .archive-employees-container .employee-action-cell {
-  width: 150px;
+  width: 200px;
 
-  min-width: 150px;
+  min-width: 200px;
 
   /* Keep both buttons on one line and on their vertical centres. */
   white-space: nowrap;
@@ -1044,24 +1050,31 @@
   white-space: nowrap;
 }
 
-/* Same 30x30 bordered red icon as the Trash Bin table, so a row
-   in Archive and the same record in the bin look identical. */
+/* Same red Delete pill as the Trash Bin table, so a row in Archive
+   and the same record in the bin look identical. */
 
 .archive-employees-container .employee-trash-delete-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
-  width: 30px;
+  /* Same pill as the Restore button beside it. */
+  gap: 7px;
   height: 30px;
-  padding: 0;
+  padding: 0 12px;
 
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border: 1px solid var(--danger-color);
+  border-radius: 20px;
 
-  background: var(--bg-secondary);
+  background: transparent;
 
   color: var(--danger-color);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
 
   cursor: pointer;
 
@@ -1090,16 +1103,24 @@
   align-items: center;
   justify-content: center;
 
-  width: 30px;
+  /* Same pill as the Restore button beside it. */
+  gap: 7px;
+  width: auto;
   height: 30px;
-  padding: 0;
+  padding: 0 12px;
 
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border: 1px solid var(--danger-color);
+  border-radius: 20px;
 
-  background: var(--bg-secondary);
+  background: transparent;
 
   color: var(--danger-color);
+
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+
+  white-space: nowrap;
 
   cursor: pointer;
 

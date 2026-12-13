@@ -16,19 +16,15 @@ import {
 
 import EmptyState from "../ui/EmptyState";
 import LoadStateMessage from "../ui/LoadStateMessage";
+import CheckboxCheckIcon from "../ui/CheckboxCheckIcon";
 
 import "../../styles/components/Sorting.css";
 
 import "../../styles/components/ContractServiceTable.css";
 
-// Check icon for selected checkbox (matches EmployeeRow pattern)
-function CheckboxCheckIcon() {
-  return (
-    <span className="checkbox-check-icon" aria-hidden="true">
-      <Check size={10} strokeWidth={4} color="white" />
-    </span>
-  );
-}
+// Check icon for selected checkbox: shared with the Employee and Service
+// Record tables so the check mark always renders inside the circle.
+export { CheckboxCheckIcon };
 
 export default function ContractServiceTable({
     data = [],
@@ -597,7 +593,8 @@ export default function ContractServiceTable({
                                 onDelete?.(employee);
                             }}
                         >
-                            <Trash2 size={17} strokeWidth={2.5} />
+                            <Trash2 size={14} strokeWidth={2.5} />
+                            <span>Delete</span>
                         </button>
                     )}
 
@@ -606,13 +603,13 @@ export default function ContractServiceTable({
                             type="button"
                             className="contract-service-delete-button"
                             title="Move to Trash"
-                            aria-label="Move to Trash"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onDelete?.(employee);
                             }}
                         >
-                            <Trash2 size={17} strokeWidth={2.5} />
+                            <Trash2 size={14} strokeWidth={2.5} />
+                            <span>Delete</span>
                         </button>
                     )}
 

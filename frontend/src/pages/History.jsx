@@ -303,19 +303,29 @@ function groupByDate(logs, now, sortOrder = "newest") {
       : sortNewestFirst(logs).reverse();
 
   const groups = [];
-  let currentLabel = null;
+  let currentKey = null;
 
   ordered.forEach((log) => {
-    const label = formatGroupLabel(parseTimestamp(log.timestamp), now);
-    if (label !== currentLabel) {
-      groups.push({ label, items: [log] });
-      currentLabel = label;
+    const date = parseTimestamp(log.timestamp);
+    // The Manila calendar day is the group key, so "Today" and a full date
+    // with the same entries never split into two groups.
+    const key = date ? DAY_KEY_FORMAT.format(date) : "unknown";
+    const label = formatGroupLabel(date, now);
+    if (key !== currentKey) {
+      groups.push({ key, label, items: [log] });
+      currentKey = key;
     } else {
       groups[groups.length - 1].items.push(log);
     }
   });
 
   return groups;
+}
+
+// The Manila day key of one entry, used to decide the newest date group.
+function getDayKey(log) {
+  const date = parseTimestamp(log.timestamp);
+  return date ? DAY_KEY_FORMAT.format(date) : "unknown";
 }
 
 // The PDF prints the page's filtered results, newest first — the same rows
@@ -388,7 +398,8 @@ function MetricStrip({ logs }) {
 /* ── LOG ENTRY ─────────────────────────────────────────────
    A ruled, table-like record: event icon, narrative block,
    aligned timestamp column, and a disclosure affordance for
-   the structured metadata.                              */
+   the structured metadata. Records fold by date group; a
+   record's own details open on their own.                  */
 
 function LogEntry({ log }) {
   const [expanded, setExpanded] = useState(false);
@@ -580,7 +591,14 @@ function LogEntry({ log }) {
   );
 }
 
-function LogFeed({ logs, emptyText, now, sortOrder = "newest" }) {
+function LogFeed({
+  logs,
+  emptyText,
+  now,
+  sortOrder = "newest",
+  openDayKey,
+  onToggleDay,
+}) {
   const groups = groupByDate(logs, now, sortOrder);
 
   if (groups.length === 0) {
@@ -597,25 +615,44 @@ function LogFeed({ logs, emptyText, now, sortOrder = "newest" }) {
 
   return (
     <div className="history-feed">
-      {groups.map((group) => (
-        <section key={group.label} className="history-group">
-          <div className="history-group-header">
-            <CalendarDays size={15} strokeWidth={1.8} />
-            <h2 className="history-group-label">{group.label}</h2>
-            <span className="history-group-rule" />
-            <span className="history-group-count">
-              {group.items.length}{" "}
-              {group.items.length === 1 ? "entry" : "entries"}
-            </span>
-          </div>
+      {groups.map((group) => {
+        const open = group.key === openDayKey;
+        const listId = `history-group-${group.key}`;
 
-          <div className="history-group-list">
-            {group.items.map((log) => (
-              <LogEntry key={log.id} log={log} />
-            ))}
-          </div>
-        </section>
-      ))}
+        return (
+          <section
+            key={group.key}
+            className={`history-group${open ? " history-group-open" : ""}`}
+          >
+            <button
+              type="button"
+              className="history-group-header"
+              onClick={() => onToggleDay(group.key)}
+              aria-expanded={open}
+              aria-controls={listId}
+            >
+              <CalendarDays size={15} strokeWidth={1.8} />
+              <h2 className="history-group-label">{group.label}</h2>
+              <span className="history-group-rule" />
+              <span className="history-group-count">
+                {group.items.length}{" "}
+                {group.items.length === 1 ? "entry" : "entries"}
+              </span>
+              <span className="history-group-disclosure">
+                {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </span>
+            </button>
+
+            {open && (
+              <div className="history-group-list" id={listId}>
+                {group.items.map((log) => (
+                  <LogEntry key={log.id} log={log} />
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -637,6 +674,9 @@ export default function History() {
   const [sortOrder, setSortOrder] = useState("newest");
   // Infinite scroll: how many of the matching entries are currently shown.
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // Which date group is open. `undefined` means "not chosen yet", so the
+  // newest date opens by itself; null means the user closed every date.
+  const [openDayKey, setOpenDayKey] = useState(undefined);
 
   // Page clock for the relative labels ("8h ago"). Ticks once a minute so
   // those labels stay honest while the page stays open; event timestamps
@@ -678,6 +718,7 @@ export default function History() {
       const result = await purgeHistory(scope, passcode);
       setShowCleanupDialog(false);
       setRefreshKey((key) => key + 1);
+      setOpenDayKey(undefined);
       setLoading(true);
       if (result.purged > 0) {
         showSuccess(
@@ -788,6 +829,20 @@ export default function History() {
   const hasMore = filteredLogs.length > visibleCount;
   const shownCount = Math.min(visibleCount, filteredLogs.length);
 
+  // The newest shown date (by event time, whatever the sort order) opens by
+  // default. Every older date stays collapsed.
+  const newestVisibleDayKey = visibleLogs.length
+    ? getDayKey(sortNewestFirst(visibleLogs)[0])
+    : null;
+  const openGroupKey =
+    openDayKey === undefined ? newestVisibleDayKey : openDayKey;
+  // Opening a date collapses the other one; clicking the open date closes it.
+  const toggleDay = (key) => setOpenDayKey(openGroupKey === key ? null : key);
+
+  // Any change of the shown set returns to the default: newest date open,
+  // older dates collapsed.
+  const resetOpenDay = () => setOpenDayKey(undefined);
+
   // Infinite scroll: a sentinel below the list loads the next page as the
   // user scrolls to it. The effect re-runs on every page so a sentinel
   // still on screen after appending keeps loading until everything shows.
@@ -833,33 +888,39 @@ export default function History() {
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const handleSubTabChange = (sub) => {
     setActiveSubTab(sub);
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const handleSeverityChange = (sev) => {
     setSeverityFilter(sev);
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const handleSearchChange = (e) => {
     setSearchTerm(e.target.value);
     setSuggestOpen(true);
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const selectSuggestion = (label) => {
     setSearchTerm(label);
     setSuggestOpen(false);
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const handleSortChange = (order) => {
     setSortOrder(order);
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const hasActiveFilters =
@@ -907,6 +968,7 @@ export default function History() {
     setActiveTab("employee");
     setActiveSubTab("official");
     setVisibleCount(PAGE_SIZE);
+    resetOpenDay();
   };
 
   const emptyText =
@@ -1063,7 +1125,10 @@ export default function History() {
                 key={filter.key}
                 type="button"
                 className="employees-chip"
-                onClick={filter.clear}
+                onClick={() => {
+                  filter.clear();
+                  resetOpenDay();
+                }}
               >
                 {filter.label}
                 <span className="employees-chip-x">×</span>
@@ -1096,7 +1161,14 @@ export default function History() {
             detail={error}
           />
         ) : (
-          <LogFeed logs={visibleLogs} emptyText={emptyText} now={now} sortOrder={sortOrder} />
+          <LogFeed
+            logs={visibleLogs}
+            emptyText={emptyText}
+            now={now}
+            sortOrder={sortOrder}
+            openDayKey={openGroupKey}
+            onToggleDay={toggleDay}
+          />
         )}
 
         {!loading && !error && filteredLogs.length > 0 && (

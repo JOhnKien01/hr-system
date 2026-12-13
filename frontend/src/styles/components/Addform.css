@@ -413,7 +413,9 @@
   transform: translateY(4px);
   transition: opacity 0.15s ease, transform 0.15s ease;
   pointer-events: none;
-  z-index: 5;
+  /* Above neighbouring fields: the sex toggle label uses 30 and its thumb 15,
+     so a low value lets that field cover the tooltip. */
+  z-index: 40;
 }
 
 .field-error-tooltip::after {

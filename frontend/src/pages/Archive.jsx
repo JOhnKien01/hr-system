@@ -254,15 +254,23 @@ export default function ArchivePage() {
   const employeeRequestSeq = useRef(0);
   const contractRequestSeq = useRef(0);
 
+  // Set after the first answer of each list. Later refetches use it to decide
+  // the quiet mode: an empty list keeps its table too, so sorting or filtering
+  // it does not show the page loader again.
+  const archivedEmployeeLoadedRef = useRef(false);
+  const archivedContractLoadedRef = useRef(false);
+
   // Load one page of archived employees; `append` fetches the next one.
+  // `quiet` refetches without flipping the loading flag, so a sort or search
+  // change keeps the rows on screen and the table does not flash "Loading".
   const fetchArchivedEmployees = useCallback(
-    async ({ offset, append }) => {
+    async ({ offset, append, quiet = false }) => {
       // Defer so setState isn't synchronous with the effect call stack.
       await Promise.resolve();
 
       const seq = ++employeeRequestSeq.current;
       if (append) setEmployeeLoadingMore(true);
-      else setDbLoading(true);
+      else if (!quiet) setDbLoading(true);
 
       try {
         const data = await getArchivedEmployees({
@@ -274,6 +282,9 @@ export default function ArchivePage() {
           filters: employeeFilters,
         });
         if (seq !== employeeRequestSeq.current) return;
+        // The first answer is in: later refetches must not flash the loader,
+        // even when the list is empty.
+        archivedEmployeeLoadedRef.current = true;
         setDbEmployees((current) => (append ? [...current, ...data] : data));
         setEmployeeTotal(Number(data.total) || 0);
         setDbError(null);
@@ -286,7 +297,7 @@ export default function ArchivePage() {
       } finally {
         if (seq === employeeRequestSeq.current) {
           if (append) setEmployeeLoadingMore(false);
-          else setDbLoading(false);
+          else if (!quiet) setDbLoading(false);
         }
       }
     },
@@ -294,8 +305,11 @@ export default function ArchivePage() {
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchArchivedEmployees({ offset: 0, append: false });
+    fetchArchivedEmployees({
+      offset: 0,
+      append: false,
+      quiet: archivedEmployeeLoadedRef.current,
+    });
   }, [fetchArchivedEmployees, refreshKey]);
 
   const loadMoreEmployees = () => {
@@ -304,14 +318,15 @@ export default function ArchivePage() {
   };
 
   // Load one page of archived contracts; `append` fetches the next one.
+  // `quiet` behaves like the employee loader above.
   const fetchArchivedContracts = useCallback(
-    async ({ offset, append }) => {
+    async ({ offset, append, quiet = false }) => {
       // Defer so setState isn't synchronous with the effect call stack.
       await Promise.resolve();
 
       const seq = ++contractRequestSeq.current;
       if (append) setContractLoadingMore(true);
-      else setContractLoading(true);
+      else if (!quiet) setContractLoading(true);
 
       try {
         const data = await getArchivedContracts({
@@ -323,6 +338,7 @@ export default function ArchivePage() {
           filters: contractFilters,
         });
         if (seq !== contractRequestSeq.current) return;
+        archivedContractLoadedRef.current = true;
         setDbContracts((current) => (append ? [...current, ...data] : data));
         setContractTotal(Number(data.total) || 0);
         setContractError(null);
@@ -333,7 +349,7 @@ export default function ArchivePage() {
       } finally {
         if (seq === contractRequestSeq.current) {
           if (append) setContractLoadingMore(false);
-          else setContractLoading(false);
+          else if (!quiet) setContractLoading(false);
         }
       }
     },
@@ -341,8 +357,11 @@ export default function ArchivePage() {
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchArchivedContracts({ offset: 0, append: false });
+    fetchArchivedContracts({
+      offset: 0,
+      append: false,
+      quiet: archivedContractLoadedRef.current,
+    });
   }, [fetchArchivedContracts, refreshKey]);
 
   useRegisterRefresh("archive", useCallback(() => setRefreshKey((n) => n + 1), []));

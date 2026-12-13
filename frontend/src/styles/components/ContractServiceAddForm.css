@@ -873,7 +873,8 @@
   transform: translateY(4px);
   transition: opacity 0.15s ease, transform 0.15s ease;
   pointer-events: none;
-  z-index: 5;
+  /* Above neighbouring fields, e.g. the sex toggle label (30) and thumb (15). */
+  z-index: 40;
 }
 
 .contract-service-field .field-error-tooltip::after {
