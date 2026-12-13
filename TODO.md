@@ -6,6 +6,14 @@
 
 ## Open (severity order)
 
+- [ ] **0. The setup now carries the Google client secret and the mail app password.**
+  `installer/build-env-template.js` reads them from `installer/config/.env.fixed` (or
+  `backend/.env.local`) into the gitignored `installer/config/.env.bundle`, which the setup ships
+  and installs into `C:\ProgramData\HRIS\config\.env`. Anyone with the setup file or the machine
+  can read them. Decide the policy before the build leaves the office: rotate the Google client
+  secret and the mail app password per release, or add a first-run screen that asks the operator
+  for them. Never commit the bundle or the fixed file.
+
 - [ ] **1. Run the fresh-MySQL branch on a clean Windows VM.**
   Every other installer path has been exercised; the "no `MySQL*` service" branch
   (`setup-database.ps1`: MSI → `--initialize-insecure` → `mysqld --install MySQL84` → password →
@@ -39,6 +47,9 @@
   The same check is re-runnable from Start Menu → DOTr HRIS → Check installation. Remaining:
   `setup-database.ps1` and `init-config.ps1` still run in `[Run]`, so their own failures only appear
   indirectly through the check (a broken config or DB shows up in `install-check.txt`).
+  *(2026-12-14: the database case now carries the `setup-database.log` tail into
+  `install-check.txt`; the config case is fixed at the source — see the 1.1.7 fresh-install
+  `.env` bug in `docs/PROJECT_KNOWLEDGE.md`.)*
 
 - [ ] **7. Least-privilege database user (currently `root`).**
   The app, `mysqldump` backups (`backend/utils/backupService.js` dumps only `DB_NAME`) and the

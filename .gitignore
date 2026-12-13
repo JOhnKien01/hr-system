@@ -21,5 +21,12 @@ installer/output/
 installer/tools/*.exe
 !installer/tools/nssm.exe
 
+# Fixed deployment settings for the bundled env template: the values the setup
+# writes into C:\ProgramData\HRIS\config\.env (Google sign-in, SMTP). They are
+# read at build time and must never be committed; the tracked
+# installer/config/.env.template keeps placeholders only.
+installer/config/.env.fixed
+installer/config/.env.bundle
+
 # Packaged app output (electron-builder)
 release/
