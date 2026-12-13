@@ -69,6 +69,35 @@ if (Test-Path $envPath) {
         }
         Write-Host "New keys that need a value (not added automatically): $($needsValue -join ', ')"
     }
+    # The setup now ships fixed deployment settings (Google sign-in, SMTP) in its
+    # template. An existing .env that already lists such a key with no value keeps
+    # it empty forever, so every upgraded machine would need a hand edit; fill only
+    # those empty values and never touch what the operator typed.
+    $fillable = @{}
+    foreach ($line in (Get-Content $TemplatePath)) {
+        if ($line -notmatch '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$') { continue }
+        $key = $matches[1]
+        $value = $matches[2].Trim()
+        if ($value -match '^__[A-Z0-9_]+__$') { continue }
+        $fillable[$key] = $value
+    }
+    if ($fillable.Count -gt 0) {
+        $lines = @(Get-Content $envPath)
+        $filled = @()
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*$') {
+                $key = $matches[1]
+                if ($fillable.ContainsKey($key)) {
+                    $lines[$i] = "$key=$($fillable[$key])"
+                    $filled += $key
+                }
+            }
+        }
+        if ($filled.Count -gt 0) {
+            Set-Content -Path $envPath -Value $lines -Encoding ASCII
+            Write-Host "Filled empty key(s) from the setup template: $($filled -join ', ')"
+        }
+    }
     Write-Host "Existing .env found; kept its values."
     exit 0
 }
@@ -101,9 +130,18 @@ $content = $content.Replace('__DB_PORT__', $MySqlPort)
 $content = $content.Replace('__DB_NAME__', $MySqlName)
 $content = $content.Replace('__DB_USER__', $MySqlUser)
 $content = $content.Replace('__DB_PASSWORD__', $MySqlPassword)
-$content = $content.Replace('__BACKUP_DIR__', ($BackupsDir -replace '\\', '\\\\'))
-$content = $content.Replace('__LOG_FILE__', (Join-Path $LogsDir 'backend.log' -replace '\\', '\\\\'))
-$content = $content.Replace('__MYSQLDUMP_PATH__', ($MySqlDumpPath -replace '\\', '\\\\'))
+# Windows paths go into .env as written (one backslash per separator, the same
+# form a human edits by hand); dotenv keeps them literal and the backend
+# resolves them with path.resolve/fs.
+# The joined path must be built in its own variable: a bare
+# `Join-Path $LogsDir 'backend.log' -replace ...` binds -replace as a Join-Path
+# parameter, so the whole script died with "A parameter cannot be found that
+# matches parameter name 'replace'" before the new .env was written - the cause
+# of a fresh install finishing with no .env and therefore no backend service.
+$logFileValue = Join-Path $LogsDir 'backend.log'
+$content = $content.Replace('__BACKUP_DIR__', $BackupsDir)
+$content = $content.Replace('__LOG_FILE__', $logFileValue)
+$content = $content.Replace('__MYSQLDUMP_PATH__', $MySqlDumpPath)
 
 Set-Content -Path $envPath -Value $content -Encoding ASCII
 Write-Host "Generated new .env at $envPath"

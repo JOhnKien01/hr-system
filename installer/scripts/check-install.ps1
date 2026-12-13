@@ -258,6 +258,9 @@ if ($envMap.Count -gt 0) {
     if (-not $envMap.ContainsKey('DB_PASSWORD') -or -not $envMap['DB_PASSWORD']) {
         Warn "DB_PASSWORD is empty in $envPath. This is only correct for a MySQL root account with no password."
     }
+    if (-not $envMap['GOOGLE_CLIENT_ID'] -or -not $envMap['GOOGLE_CLIENT_SECRET']) {
+        Warn "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are empty in $envPath. Google sign-in stays unavailable on this install (the backend answers not_configured)."
+    }
     $placeholderWarnings = @(Get-Content $envPath -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*#\s*WARNING: new keys need a value' })
     if ($placeholderWarnings.Count -gt 0) {
         Warn "New configuration keys still need values: $($placeholderWarnings -join ' ')"
@@ -279,6 +282,15 @@ if (Test-TcpPort -TargetHost $dbHost -TargetPort $dbPort) {
     Pass "Database server reachable at ${dbHost}:$dbPort."
 } else {
     Fail "No database server answers at ${dbHost}:$dbPort. Start the MySQL service (e.g. MySQL84) and run this check again."
+    # Setup's own database step records why it stopped; without it the operator
+    # only sees "nothing answers on 3306" and has to guess.
+    $dbSetupLog = Join-Path $ConfigDir 'setup-database.log'
+    $dbSetupTail = Get-LogTail -Path $dbSetupLog -Lines 15
+    if ($dbSetupTail) {
+        Write-Report "       setup-database.log (tail):`r`n$dbSetupTail"
+    } else {
+        Write-Report "       No $dbSetupLog was written, so the database step did not reach its first error handler."
+    }
 }
 
 if ($isLocalDb) {

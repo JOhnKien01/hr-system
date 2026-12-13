@@ -209,18 +209,34 @@ if ($portInUse) {
 
 $msiLog = Join-Path $ConfigDir 'mysql-install.log'
 $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$MsiPath`" /qn /norestart /l*v `"$msiLog`"" -Wait -PassThru
-if ($proc.ExitCode -ne 0) {
+# 3010 (success, restart required) and 1641 (success, restart started) are not
+# failures; MySQL's MSI returns them on a fresh machine, and treating them as
+# errors aborted the database step before the server was initialized.
+if ($proc.ExitCode -notin @(0, 3010, 1641)) {
     throw "msiexec failed with code $($proc.ExitCode). See $msiLog"
 }
-
-$mysqlBin = $null
-foreach ($candidate in @(
-    'C:\Program Files\MySQL\MySQL Server 8.4\bin',
-    'C:\Program Files\MySQL\MySQL Server 8.0\bin'
-)) {
-    if (Test-Path (Join-Path $candidate 'mysqld.exe')) { $mysqlBin = $candidate; break }
+if ($proc.ExitCode -in @(3010, 1641)) {
+    Write-Host "MySQL MSI reported success and requests a restart (code $($proc.ExitCode)); continuing."
 }
-if (-not $mysqlBin) { throw "mysqld.exe not found after MSI install." }
+
+# msiexec can return while the Windows Installer service is still copying (the
+# restart-manager control is disabled in this MSI), so poll for the binaries
+# instead of failing the whole install on the first look.
+$mysqlBin = $null
+$binDeadline = (Get-Date).AddSeconds(120)
+do {
+    foreach ($candidate in @(
+        'C:\Program Files\MySQL\MySQL Server 8.4\bin',
+        'C:\Program Files\MySQL\MySQL Server 8.0\bin'
+    )) {
+        if (Test-Path (Join-Path $candidate 'mysqld.exe')) { $mysqlBin = $candidate; break }
+    }
+    if ($mysqlBin) { break }
+    Start-Sleep -Seconds 3
+} while ((Get-Date) -lt $binDeadline)
+if (-not $mysqlBin) {
+    throw "mysqld.exe not found under C:\Program Files\MySQL\MySQL Server 8.4\bin or 8.0\bin after the MSI install. See $msiLog"
+}
 
 $mysqld = Join-Path $mysqlBin 'mysqld.exe'
 $mysqlExe = Join-Path $mysqlBin 'mysql.exe'

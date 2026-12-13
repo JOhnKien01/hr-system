@@ -53,7 +53,9 @@ port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTIO
 | `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once; on later runs appends new plain template keys to an existing `.env` |
 | `installer/scripts/install-service.ps1` | registers/restarts the NSSM service, waits for `/api/health` |
 | `installer/scripts/uninstall-service.ps1` | stops + removes the service before files are deleted |
-| `installer/config/.env.template` | production env template with `__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__` placeholders |
+| `installer/config/.env.template` | **tracked** production env template — placeholders (`__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__`) and empty keys only, never a real credential |
+| `installer/build-env-template.js` | writes the **untracked** `installer/config/.env.bundle` (the template plus the fixed Google/SMTP values from `installer/config/.env.fixed` or `backend/.env.local`) — this is the file the setup ships as `{app}\config\.env.template` |
+| `installer/config/.env.fixed` | optional untracked override file for the fixed deployment values (Google sign-in, SMTP); wins over `backend/.env.local` |
 | `installer/mysql/mysql-8.4.x-winx64.msi` | MySQL Server payload (gitignored ~130 MB); the script refuses to compile without it |
 | `installer/tools/nssm.exe` | service manager (now tracked in git; the build fails fast if it is missing) |
 | `installer/output/` | compiled installers (gitignored) |
@@ -194,8 +196,9 @@ exist it appends any new plain keys from `config\.env.template` without touching
 `hris` database (idempotently — a present `users` table stops the import), so the first start has
 the full schema and reference data. **First login:** on a database with no active account and no
 administrator, the first registration becomes an active administrator without the email PIN —
-a standalone install has no `EMAIL_USER`/`EMAIL_APP_PASSWORD` yet. Every later registration uses
-the normal emailed 6-digit PIN, so set the mail credentials in `.env` before adding staff accounts.
+that path exists for a build that ships no mail credentials (check `EMAIL_USER` in `.env` if the
+setup was built without them). Every later registration uses the normal emailed 6-digit PIN, so
+the mail credentials must be present in `.env` before adding staff accounts.
 If an existing database has active accounts but no administrator (an upgrade from a build that
 only wrote `role='user'`), promote one account once:
 
@@ -214,6 +217,28 @@ through `http://127.0.0.1:5000` pass.
 Run the new setup over the existing install; `ProgramData\HRIS\config\.env`, logs and backups are
 kept, the service is replaced, MySQL is not re-provisioned. Removal keeps `ProgramData` and the
 database. See § 5.
+
+### 3.9 Fixed deployment settings (Google sign-in, SMTP)
+
+Some values are the same on every device: the Google OAuth client, the SMTP account and the
+notification recipients. They are not typed into `C:\ProgramData\HRIS\config\.env` by hand.
+
+1. Put them in `installer/config/.env.fixed` (untracked, gitignored) — or leave them only in
+   `backend/.env.local`; the fixed file wins when both exist.
+2. `npm run installer:build` runs `node installer/build-env-template.js`, which copies the
+   whitelist (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URIS`, `EMAIL_HOST`,
+   `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_APP_PASSWORD`, `NOTIFICATION_EMAIL_RECIPIENTS`) into
+   `installer/config/.env.bundle` and prints the key **names** it bundled. `ISCC` refuses to
+   compile without that file.
+3. The setup installs the bundle as `{app}\config\.env.template`; `init-config.ps1` writes it to
+   `C:\ProgramData\HRIS\config\.env` on a new machine, and on an upgrade fills only keys that are
+   present but empty.
+4. `check-install.ps1` warns when `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are empty, so a build
+   without them is visible in `Logs\install-check.txt` instead of on the login page.
+
+Never commit `.env.fixed` or `.env.bundle`. Machine-specific values (`DB_*`, `PORT`,
+`SESSION_SECRET`, `BACKUP_ENCRYPTION_KEY`, `BACKUP_DIR`, `LOG_FILE`, `MYSQLDUMP_PATH`) must not be
+bundled — `init-config.ps1` and `setup-database.ps1` generate them on the target machine.
 
 ---
 
@@ -251,7 +276,10 @@ database. See § 5.
      (base64), absolute `BACKUP_DIR` / `LOG_FILE`, and the detected `MYSQLDUMP_PATH`.
      An existing `.env` is **never** overwritten — replacing the session secret would sign every
      user out, and the database password must survive upgrades. It also means an upgrade never
-     re-provisions MySQL.
+     re-provisions MySQL. The template it reads is the build's generated `.env.bundle`, so the
+     fixed deployment settings (Google sign-in, SMTP) arrive on a new machine without a hand
+     edit. On an upgrade, a key that is present in the existing `.env` but **empty** takes the
+     bundle value; any value already set is kept (see § 3.9).
   3. `install-service.ps1` — verifies any previous `HRIS-Backend` is really gone, installs it
      against `{app}`, sets `ELECTRON_RUN_AS_NODE=1` + `ENV_FILE=C:\ProgramData\HRIS\config\.env`,
      `SERVICE_AUTO_START`, `DependOnService <a running MySQL* service>` (so a freshly installed
@@ -265,7 +293,10 @@ database. See § 5.
      (and its binary path), its `Running` state, and `/api/health`; it retries
      `install-service.ps1` when the service is missing or stopped, writes
      `Logs\install-check.txt`, and returns non-zero on failure. Setup then shows an error box with
-     every `[FAIL]` line (skipped for silent installs, where the report file is the record).
+     every `[FAIL]` line (skipped for silent installs, where the report file is the record). When
+     nothing answers on the database port, the report also carries the tail of
+     `config\setup-database.log`, so the reason the database step stopped is in the same place as
+     the symptom.
 - **Re-running the check:** Start Menu → DOTr HRIS → Check installation
   (`{app}\scripts\check-install.cmd`) opens an elevated console, runs the same script with
   `-Repair`, and leaves the window open with the result.

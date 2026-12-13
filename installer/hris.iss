@@ -2,6 +2,14 @@
   #error "installer/tools/nssm.exe is missing. Copy it from another checkout (see docs/DEPLOYMENT_GUIDE.md section 3.0) before compiling."
 #endif
 
+; The shipped env template is generated so the fixed deployment settings
+; (Google sign-in, SMTP) travel with the setup instead of being typed into
+; C:\ProgramData\HRIS\config\.env on every machine. See
+; installer/build-env-template.js.
+#if !FileExists("config\.env.bundle")
+  #error "installer/config/.env.bundle is missing. Run 'node installer/build-env-template.js' (npm run installer:build does it) before compiling."
+#endif
+
 #define AppName "DOTr HRIS"
 #define AppVersion "1.1.7"
 #define AppPublisher "Department of Transportation"
@@ -35,7 +43,7 @@ Source: "..\release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recu
 Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\*.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
-Source: "config\.env.template"; DestDir: "{app}\config"; Flags: ignoreversion
+Source: "config\.env.bundle"; DestDir: "{app}\config"; DestName: ".env.template"; Flags: ignoreversion
 Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\schema.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\seed.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
