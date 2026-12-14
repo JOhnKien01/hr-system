@@ -1,5 +1,6 @@
 import { Check, Palette, Sun } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
+import { SettingsPageHeader, SettingsSection } from "../settings/SettingsBlocks";
 import "../../styles/components/DisplaySettings.css";
 
 // Preview palette per theme. Each value mirrors the matching token in global.css for that theme, so the swatch shows the real page background, card surface, sidebar and accent rather than an approximation:
@@ -12,6 +13,7 @@ const themeOptions = [
   {
     id: "light",
     label: "Light",
+    description: "Neutral grey page, white cards, blue accent.",
     icon: Sun,
     page: "#f4f6f9",
     surface: "#ffffff",
@@ -23,6 +25,7 @@ const themeOptions = [
   {
     id: "blue",
     label: "Blue",
+    description: "Blue page and sidebar, softer white cards.",
     icon: Palette,
     page: "#dfe9f9",
     surface: "#f6faff",
@@ -35,30 +38,29 @@ const themeOptions = [
 
 export default function DisplaySettings() {
   const { theme, setTheme } = useTheme();
+  const activeTheme = themeOptions.find((option) => option.id === theme);
 
   return (
-    <div className="display-settings-page">
+    <div className="settings-content-card">
+      <SettingsPageHeader
+        icon={<Palette size={18} />}
+        title="Appearance & Preferences"
+        description="Choose the colour theme for this workstation. The change applies at once and is remembered on this computer."
+      />
 
-      <div className="display-header">
-        <h1>Appearance &amp; Preferences</h1>
-      </div>
-
-      <div className="display-card">
-
-        <div className="display-card-header">
-          <div className="display-card-icon">
-            <Palette size={20} />
-          </div>
-          <div>
-            <h2>Theme</h2>
-          </div>
-        </div>
-
+      <SettingsSection
+        icon={<Palette size={16} />}
+        title="Theme"
+        description="Each theme changes the page background, cards, sidebar and accent colour."
+        actions={
+          activeTheme && (
+            <span className="settings-pill settings-pill--info">{activeTheme.label} theme in use</span>
+          )
+        }
+      >
         <div className="theme-grid" role="radiogroup" aria-label="Theme">
-
           {themeOptions.map((t) => {
             const Icon = t.icon;
-
             const isActive = theme === t.id;
 
             return (
@@ -67,12 +69,9 @@ export default function DisplaySettings() {
                 type="button"
                 role="radio"
                 aria-checked={isActive}
-                className={
-                  "theme-card" + (isActive ? " theme-card-active" : "")
-                }
+                className={"theme-card" + (isActive ? " theme-card-active" : "")}
                 onClick={() => setTheme(t.id)}
               >
-
                 {/* Selected indicator — the check only appears on the
                     active card; the ring keeps both cards the same size. */}
                 <span className="theme-card-check" aria-hidden="true">
@@ -89,10 +88,7 @@ export default function DisplaySettings() {
                     borderColor: isActive ? t.accent : t.border,
                   }}
                 >
-                  <div
-                    className="theme-card-mini-header"
-                    style={{ background: t.surface }}
-                  />
+                  <div className="theme-card-mini-header" style={{ background: t.surface }} />
                   <div className="theme-card-mini-row">
                     <div className="theme-card-mini-sidebar" style={{ background: t.sidebar }} />
                     <div className="theme-card-mini-content" style={{ background: t.tint }} />
@@ -100,22 +96,15 @@ export default function DisplaySettings() {
                 </div>
 
                 <div className="theme-card-info">
-                  <Icon
-                    size={16}
-                    style={{ color: isActive ? t.accent : undefined }}
-                  />
+                  <Icon size={16} style={{ color: isActive ? t.accent : undefined }} />
                   <span>{t.label}</span>
                 </div>
-
+                <p className="theme-card-desc">{t.description}</p>
               </button>
             );
-
           })}
-
         </div>
-
-      </div>
-
+      </SettingsSection>
     </div>
   );
 }

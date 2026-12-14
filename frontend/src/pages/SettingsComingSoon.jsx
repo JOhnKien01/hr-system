@@ -1,3 +1,10 @@
+import { Lock } from "lucide-react";
+import {
+  SettingsNotice,
+  SettingsPageHeader,
+  SettingsSection,
+} from "../components/settings/SettingsBlocks";
+
 import "../styles/pages/Settings.css";
 
 // Reusable "Coming Soon" body for the Settings categories that are not yet
@@ -5,29 +12,29 @@ import "../styles/pages/Settings.css";
 export default function SettingsComingSoon({ title, description, items = [] }) {
   return (
     <div className="settings-content-card">
-      <div className="settings-content-header">
-        <h2 className="settings-content-title">{title}</h2>
-        <p className="settings-content-description">{description}</p>
-      </div>
+      <SettingsPageHeader
+        icon={<Lock size={18} />}
+        title={title}
+        description={description}
+        actions={<span className="settings-pill settings-pill--warning">Coming Soon</span>}
+      />
 
-      <div className="settings-coming-soon">
-        <span className="settings-coming-soon-pill">Coming Soon</span>
-        <p className="settings-coming-soon-note">
-          These options are previews of what will be available in a future update.
-          They are not yet functional.
-        </p>
-      </div>
+      <SettingsNotice tone="info">
+        These options are previews of what a future update will add. They do not work yet.
+      </SettingsNotice>
 
       {items.length > 0 && (
-        <ul className="settings-preview-list">
-          {items.map((item) => (
-            <li key={item} className="settings-preview-item">
-              <span className="settings-preview-dot" aria-hidden="true" />
-              <span>{item}</span>
-              <span className="settings-preview-tag">Unavailable</span>
-            </li>
-          ))}
-        </ul>
+        <SettingsSection title="Planned controls" flush>
+          <ul className="settings-preview-list">
+            {items.map((item) => (
+              <li key={item} className="settings-preview-item">
+                <span className="settings-preview-dot" aria-hidden="true" />
+                <span>{item}</span>
+                <span className="settings-preview-tag">Unavailable</span>
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
       )}
     </div>
   );

@@ -328,12 +328,9 @@ export default function AccountSecurity() {
 
   return (
     <>
-      <section className="settings-security-section">
-        <div className="settings-security-section-header">
-          <h3>Login Credentials</h3>
-        </div>
-
-        <div className="settings-security-rows">
+      {/* The surrounding section card (title + description) is provided by
+          SettingsSecurity, so this component renders the rows only. */}
+      <div className="settings-security-rows">
           <div className="settings-security-row">
             <span className="settings-security-row-icon" aria-hidden="true">
               <Mail size={16} />
@@ -370,13 +367,14 @@ export default function AccountSecurity() {
           </div>
         </div>
 
-        {changePasswordSaved && (
+      {changePasswordSaved && (
+        <div className="settings-security-rows-status">
           <span className="settings-security-inline-success" role="status">
             <CheckCircle size={14} />
             Password updated
           </span>
-        )}
-      </section>
+        </div>
+      )}
 
       {changePasswordOpen && (
         <div className="profile-modal-backdrop" onMouseDown={closeChangePassword}>

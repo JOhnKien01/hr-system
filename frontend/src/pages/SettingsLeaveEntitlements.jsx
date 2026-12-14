@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { getLeaveEntitlements, updateLeaveEntitlement } from "../api/leaveApi";
 import { showError, showSuccess } from "../utils/toast";
 import SaveButton from "../components/ui/SaveButton";
+import {
+  SettingsNotice,
+  SettingsPageHeader,
+  SettingsSaveBar,
+  SettingsSection,
+} from "../components/settings/SettingsBlocks";
 
 import "../styles/pages/Settings.css";
 
@@ -74,72 +81,78 @@ export default function SettingsLeaveEntitlements() {
     }
   };
 
+  const header = (
+    <SettingsPageHeader
+      icon={<CalendarDays size={18} />}
+      title="Leave Entitlements"
+      description="Set the number of leave days each category grants per year. Every leave form reads these values."
+    />
+  );
+
   if (loading) {
     return (
       <div className="settings-content-card">
-        <p className="settings-content-description">Loading leave entitlements…</p>
+        {header}
+        <div className="settings-loading" role="status">
+          Loading leave entitlements…
+        </div>
       </div>
     );
   }
 
   return (
     <div className="settings-content-card">
-      <div className="settings-content-header">
-        <h2 className="settings-content-title">Leave Entitlements</h2>
-      </div>
+      {header}
 
-      {error && (
-        <div className="settings-coming-soon" role="alert">
-          <span className="settings-coming-soon-pill">Error</span>
-          <p className="settings-coming-soon-note">{error}</p>
-        </div>
-      )}
+      {error && <SettingsNotice tone="error">{error}</SettingsNotice>}
 
-      {rows.length === 0 ? (
-        <p className="settings-preview-hint">
-          No leave categories are configured. Run the leave entitlements migration.
-        </p>
-      ) : (
-        <div className="settings-retirement-grid">
-          {rows.map((row) => (
-            <section className="settings-retirement-section" key={row.code}>
-              <h3 className="settings-retirement-section-title">{row.label}</h3>
-              <p className="settings-retirement-section-desc">
-                Days per year for {row.label}. Set 0 when the category is not used.
-              </p>
-              <div className="settings-preview-field">
-                <label
-                  className="settings-preview-label"
-                  htmlFor={`entitlement-${row.code}`}
-                >
-                  Annual entitlement
-                </label>
-                <div className="settings-preview-input-group">
+      <SettingsSection
+        icon={<CalendarDays size={16} />}
+        title="Annual Entitlement per Category"
+        description="Days per year. Set 0 when the category is not used."
+        flush
+      >
+        {rows.length === 0 ? (
+          <div className="settings-empty">
+            <span className="settings-empty-title">No leave categories are configured.</span>
+            <p className="settings-empty-text">Run the leave entitlements migration, then reload this page.</p>
+          </div>
+        ) : (
+          <div className="settings-row-list">
+            {rows.map((row) => (
+              <div className="settings-control-row" key={row.code}>
+                <div className="settings-control-body">
+                  <label className="settings-control-title" htmlFor={`entitlement-${row.code}`}>
+                    {row.label}
+                  </label>
+                  <p className="settings-control-hint">Code: {row.code}</p>
+                </div>
+                <div className="settings-input-group">
                   <input
                     id={`entitlement-${row.code}`}
                     type="number"
                     min={0}
                     step="0.001"
-                    className="settings-preview-input"
+                    inputMode="decimal"
+                    className="settings-input"
                     value={row.total}
                     onChange={(event) => updateRow(row.code, event.target.value)}
                   />
-                  <span className="settings-preview-unit">Days</span>
+                  <span className="settings-input-unit">Days</span>
                 </div>
               </div>
-            </section>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </SettingsSection>
 
-      <div className="settings-retirement-save-row">
-        <div>
-          <div className="settings-preview-label">Settings</div>
-          <div className="settings-preview-hint">Your changes will apply after saving.</div>
-        </div>
+      <SettingsSaveBar
+        title={isDirty ? "Unsaved changes" : "All changes saved"}
+        hint="Your changes apply after saving."
+      >
         <SaveButton
           onClick={handleSave}
-          disabled={saving || !isDirty}
+          disabled={saving || !isDirty || rows.length === 0}
           dirty={isDirty}
           busy={saving}
           failed={saveFailed}
@@ -148,7 +161,7 @@ export default function SettingsLeaveEntitlements() {
         >
           Save Changes
         </SaveButton>
-      </div>
+      </SettingsSaveBar>
     </div>
   );
 }

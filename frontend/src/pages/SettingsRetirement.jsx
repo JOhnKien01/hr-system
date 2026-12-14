@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
+import { CalendarClock, CalendarDays, Clock3 } from "lucide-react";
 import {
   getRetirementSettings,
   updateRetirementSettings,
 } from "../api/retirementSettingsApi";
 import { showSuccess, showError } from "../utils/toast";
 import SaveButton from "../components/ui/SaveButton";
+import {
+  SettingsField,
+  SettingsNotice,
+  SettingsPageHeader,
+  SettingsSaveBar,
+  SettingsSection,
+} from "../components/settings/SettingsBlocks";
 
 import "../styles/pages/Settings.css";
 
@@ -105,139 +113,139 @@ export default function SettingsRetirement() {
     }
   };
 
+  const header = (
+    <SettingsPageHeader
+      icon={<CalendarClock size={18} />}
+      title="Retirement & Archiving"
+      description="Decide when personnel who reached mandatory retirement move to the archive. The hourly job reads these values."
+      actions={
+        <span className={`settings-pill ${enabled ? "settings-pill--success" : "settings-pill--neutral"}`}>
+          {enabled ? "Automatic archiving on" : "Automatic archiving off"}
+        </span>
+      }
+    />
+  );
+
   if (loading) {
     return (
       <div className="settings-content-card">
-        <p className="settings-content-description">Loading retirement settings…</p>
+        {header}
+        <div className="settings-loading" role="status">
+          Loading retirement settings…
+        </div>
       </div>
     );
   }
 
   return (
     <div className="settings-content-card">
-      <div className="settings-content-header">
-        <h2 className="settings-content-title">Retirement Auto-Archiving</h2>
-      </div>
+      {header}
 
-      {error && (
-        <div className="settings-coming-soon" role="alert">
-          <span className="settings-coming-soon-pill">Error</span>
-          <p className="settings-coming-soon-note">{error}</p>
-        </div>
-      )}
+      {error && <SettingsNotice tone="error">{error}</SettingsNotice>}
+      {success && <SettingsNotice tone="success">{success}</SettingsNotice>}
 
-      {success && (
-        <div className="settings-coming-soon">
-          <span className="settings-coming-soon-pill" style={{ background: "#dcfce7", color: "#166534" }}>
-            Saved
-          </span>
-          <p className="settings-coming-soon-note">{success}</p>
-        </div>
-      )}
-
-      <div className="settings-retirement-grid">
-        {/* Automatic Archiving */}
-        <section className="settings-retirement-section">
-          <h3 className="settings-retirement-section-title">Automatic Archiving</h3>
-          <p className="settings-retirement-section-desc">
-            Automatically archive personnel after reaching mandatory retirement eligibility and completing the configured grace period.
-          </p>
-          <div className="settings-preview-row">
-            <div>
-              <div className="settings-preview-label">Enable Automatic Archiving</div>
-              <div className="settings-preview-hint">
-                When disabled, no personnel will be auto-archived by the retirement job.
-              </div>
+      <SettingsSection
+        icon={<CalendarDays size={16} />}
+        title="Automatic Archiving"
+        description="When this is off, the retirement job never archives anyone. Every record stays where it is."
+        flush
+      >
+        <div className="settings-row-list">
+          <div className="settings-control-row">
+            <div className="settings-control-body">
+              <span className="settings-control-title">Enable automatic archiving</span>
+              <p className="settings-control-hint">
+                Personnel are archived after the mandatory retirement date plus the grace period.
+              </p>
             </div>
             <button
               type="button"
-              className={`settings-toggle ${enabled ? "settings-toggle-on" : "settings-toggle-off"}`}
-              aria-pressed={enabled}
+              role="switch"
+              aria-checked={enabled}
+              aria-label="Enable automatic retirement archiving"
+              className={`settings-switch ${enabled ? "is-on" : ""}`}
               onClick={() => {
                 setSaveFailed(false);
-                setEnabled((v) => !v);
+                setEnabled((value) => !value);
               }}
             >
-              <span className="settings-toggle-track">
-                <span className="settings-toggle-thumb" />
+              <span className="settings-switch-track" aria-hidden="true">
+                <span className="settings-switch-thumb" />
               </span>
             </button>
           </div>
-        </section>
+        </div>
+      </SettingsSection>
 
-        {/* Grace Period */}
-        <section className="settings-retirement-section">
-          <h3 className="settings-retirement-section-title">Grace Period</h3>
-          <p className="settings-retirement-section-desc">
-            Number of days to wait after the mandatory retirement date before automatically archiving personnel.
-          </p>
-          <div className="settings-preview-field">
-            <label className="settings-preview-label">Grace Period</label>
-            <div className="settings-preview-input-group">
+      <SettingsSection
+        icon={<Clock3 size={16} />}
+        title="Archive Rules"
+        description="These values decide the day and the hour the archive job runs."
+      >
+        <div className="settings-field-grid">
+          <SettingsField
+            id="retirement-grace"
+            label="Grace period"
+            hint="Days to wait after the retirement date. With 3 days, a November 6 retirement is archived on November 9."
+          >
+            <div className="settings-input-group">
               <input
+                id="retirement-grace"
                 type="number"
                 min={0}
                 max={365}
+                className="settings-input"
                 value={grace}
-                onChange={(e) => {
+                onChange={(event) => {
                   setSaveFailed(false);
-                  setGrace(Number(e.target.value));
+                  setGrace(Number(event.target.value));
                 }}
-                className="settings-preview-input"
               />
-              <span className="settings-preview-unit">Days</span>
+              <span className="settings-input-unit">Days</span>
             </div>
-            <p className="settings-preview-hint">
-              Archiving waits this many days after the retirement date. For example, with 3 days set, someone retiring on November 6 will be archived on November 9.
-            </p>
-          </div>
-        </section>
+          </SettingsField>
 
-        {/* Execution Schedule */}
-        <section className="settings-retirement-section">
-          <h3 className="settings-retirement-section-title">Execution Schedule</h3>
-          <p className="settings-retirement-section-desc">
-            Planned schedule for the automatic retirement archiving process.
-          </p>
-          <div className="settings-preview-field">
-            <label className="settings-preview-label">Execution Time</label>
+          <SettingsField
+            id="retirement-time"
+            label="Execution time"
+            hint={`Archiving is checked every hour and only runs at or after ${formatTime(executionTime)} Philippine Time.`}
+          >
             <input
+              id="retirement-time"
               type="time"
+              className="settings-input"
               value={executionTime}
-              onChange={(e) => {
+              onChange={(event) => {
                 setSaveFailed(false);
-                setExecutionTime(e.target.value);
+                setExecutionTime(event.target.value);
               }}
-              className="settings-preview-input"
             />
-          </div>
-          <div className="settings-preview-field">
-            <label className="settings-preview-label">Time Zone</label>
+          </SettingsField>
+
+          <SettingsField id="retirement-timezone" label="Time zone">
             <select
+              id="retirement-timezone"
+              className="settings-input"
               value={timezone}
-              onChange={(e) => {
+              onChange={(event) => {
                 setSaveFailed(false);
-                setTimezone(e.target.value);
+                setTimezone(event.target.value);
               }}
-              className="settings-preview-input"
             >
               <option value="Asia/Manila">Asia/Manila (Philippine Time)</option>
             </select>
-          </div>
-          <p className="settings-preview-hint">
-            Archiving is checked every hour. It only runs at or after the time you set.
-            {" "}For example, with {formatTime(executionTime)} chosen, nothing happens earlier; archiving starts at {formatTime(executionTime)}.
-          </p>
-        </section>
-      </div>
-
-      <div className="settings-retirement-save-row">
-        <div>
-          <div className="settings-preview-label">Settings</div>
-          <div className="settings-preview-hint">
-            Your changes will apply after saving.
-          </div>
+          </SettingsField>
         </div>
+      </SettingsSection>
+
+      <SettingsSaveBar
+        title={isDirty ? "Unsaved changes" : "All changes saved"}
+        hint={
+          updatedAt
+            ? `Last updated ${new Date(updatedAt).toLocaleString()}${updatedBy ? ` by ${updatedBy}` : ""}`
+            : "Your changes apply after saving."
+        }
+      >
         <SaveButton
           onClick={handleSave}
           disabled={saving || !isDirty}
@@ -249,13 +257,7 @@ export default function SettingsRetirement() {
         >
           Save Changes
         </SaveButton>
-      </div>
-
-      {updatedAt && (
-        <p className="settings-preview-hint" style={{ marginTop: 12 }}>
-          Last updated: {new Date(updatedAt).toLocaleString()} {updatedBy ? `by ${updatedBy}` : ""}
-        </p>
-      )}
+      </SettingsSaveBar>
     </div>
   );
 }

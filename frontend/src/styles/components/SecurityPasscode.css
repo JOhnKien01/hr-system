@@ -904,11 +904,17 @@
     flex-direction: column;
 }
 
+/* The rows now live inside a flush SettingsSection card, so they carry their
+   own horizontal padding. */
 .settings-security-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 0;
+    padding: 14px 20px;
+}
+
+.settings-security-rows-status {
+    padding: 0 20px 14px;
 }
 
 .settings-security-row + .settings-security-row {

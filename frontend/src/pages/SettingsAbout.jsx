@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import { AppWindow, Info, RefreshCw } from "lucide-react";
+import {
+  SettingsNotice,
+  SettingsPageHeader,
+  SettingsSection,
+} from "../components/settings/SettingsBlocks";
 import "../styles/pages/Settings.css";
 
 // Version comes from the project configuration; only show it when it is a
@@ -124,22 +130,25 @@ export default function SettingsAbout() {
 
   return (
     <div className="settings-content-card">
-      <div className="settings-content-header">
-        <h2 className="settings-content-title">About</h2>
-      </div>
+      <SettingsPageHeader
+        icon={<Info size={18} />}
+        title="About"
+        description="Build information for this installation, and the update check for the desktop app."
+      />
 
-      <dl className="settings-about-list">
-        <div className="settings-about-row">
+      <SettingsSection icon={<AppWindow size={16} />} title="Application" flush>
+      <dl className="settings-detail-list">
+        <div className="settings-detail-row">
           <dt>Application</dt>
           <dd>DOTr-Human Resource Information System</dd>
         </div>
         {currentVersion && (
-          <div className="settings-about-row">
+          <div className="settings-detail-row">
             <dt>Version</dt>
             <dd>{currentVersion}</dd>
           </div>
         )}
-        <div className="settings-about-row">
+        <div className="settings-detail-row">
           <dt>Description</dt>
           <dd>
             A human resource information system for managing personnel records,
@@ -148,17 +157,14 @@ export default function SettingsAbout() {
           </dd>
         </div>
       </dl>
+      </SettingsSection>
 
-      <div style={{ marginTop: "20px" }}>
-        <h3 className="settings-content-title" style={{ fontSize: "16px" }}>
-          Updates
-        </h3>
-        <p className="settings-content-description" style={{ marginBottom: "12px" }}>
-          Check GitHub for a newer release. Updates are downloaded manually and
-          installed over the existing installation.
-        </p>
-
-        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+      <SettingsSection
+        icon={<RefreshCw size={16} />}
+        title="Updates"
+        description="Check GitHub for a newer release. Updates are downloaded manually and installed over the existing installation."
+      >
+        <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
             className="settings-save-btn"
@@ -176,16 +182,12 @@ export default function SettingsAbout() {
         </div>
 
         {!isDesktop && (
-          <p style={{ marginTop: "8px", fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
+          <p className="settings-field-hint" style={{ marginTop: "10px" }}>
             Update check is only available in the desktop app.
           </p>
         )}
 
-        {checkError && (
-          <p style={{ marginTop: "8px", fontSize: "13px", color: "#b91c1c" }}>
-            {checkError}
-          </p>
-        )}
+        {checkError && <SettingsNotice tone="error">{checkError}</SettingsNotice>}
 
         {updateModalOpen && updateResult && (
           <div
@@ -256,7 +258,7 @@ export default function SettingsAbout() {
               </div>
               <div style={{ padding: "16px 20px", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: "8px" }}>
                 {updateResult.latest && (
-                  <div className="settings-about-row">
+                  <div className="settings-detail-row">
                     <dt>Latest version</dt>
                     <dd>
                       {updateResult.latest}
@@ -343,7 +345,7 @@ export default function SettingsAbout() {
             </div>
           </div>
         )}
-      </div>
+      </SettingsSection>
     </div>
   );
 }

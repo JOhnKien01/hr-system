@@ -9,10 +9,12 @@ import {
   Upload,
   Check,
   Download,
+  Database,
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
+import { SettingsPageHeader } from "../components/settings/SettingsBlocks";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
 import { listBackups, createBackup, deleteBackup, deleteBackups, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, deleteCloudBackups, retrieveCloudBackup, retrieveCloudBackups } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
@@ -499,21 +501,22 @@ export default function BackupRecoveryPage() {
       </Helmet>
 
       <div className="settings-content-card backup-page">
-
-        <div className="backup-page-header">
-          <div className="backup-page-header-text">
-            <h2 className="settings-content-title">Backup &amp; Restore</h2>
-          </div>
-          <button
-            type="button"
-            className="settings-save-btn backup-create-btn"
-            onClick={handleCreateBackup}
-            disabled={creating}
-          >
-            <Plus size={16} />
-            {creating ? "Creating…" : "Create Backup"}
-          </button>
-        </div>
+        <SettingsPageHeader
+          icon={<Database size={18} />}
+          title="Backup & Restore"
+          description="Snapshot the database, keep copies on this computer and in Google Drive, and restore a known good state when you need it."
+          actions={
+            <button
+              type="button"
+              className="settings-save-btn backup-create-btn"
+              onClick={handleCreateBackup}
+              disabled={creating}
+            >
+              <Plus size={16} />
+              {creating ? "Creating…" : "Create Backup"}
+            </button>
+          }
+        />
 
         <div className="backup-tabs" role="tablist" aria-label="Backup location">
           <button
