@@ -50,7 +50,7 @@ port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTIO
 | `backend/utils/backupService.js` | `BACKUP_DIR` env override (install dir is read-only) |
 | `installer/hris.iss` | Inno Setup script (install/uninstall) |
 | `installer/scripts/setup-database.ps1` | detects MySQL; installs/initializes/creates the DB when none exists |
-| `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once; on later runs appends new plain template keys to an existing `.env` |
+| `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once; on later runs appends new plain template keys to an existing `.env`; writes `config\config-version.json` and `Logs\init-config.log`; restricts the config folder to SYSTEM + Administrators |
 | `installer/scripts/install-service.ps1` | registers/restarts the NSSM service, waits for `/api/health` |
 | `installer/scripts/uninstall-service.ps1` | stops + removes the service before files are deleted |
 | `installer/config/.env.template` | **tracked** production env template — placeholders (`__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__`) and empty keys only, never a real credential |
@@ -186,15 +186,39 @@ exist it appends any new plain keys from `config\.env.template` without touching
   *before* running the MSI: the readiness probe and the `ALTER USER` would otherwise hit that
   other server.
 - **A `MySQL*` service exists** → left untouched (no password change, no datadir change). The
-  script locates `mysql.exe` (default install dirs, the service's own binary path, then `PATH`),
-  verifies root login with the password from `db-settings.json`/`.env`, and imports `schema.sql`
-  and `seed.sql` only when the `hris` `users` table is missing. When login fails, the reason is
+  script detects the port that server listens on (its `--defaults-file`/`my.ini`, then the value
+  recorded by an earlier setup, then 3306–3309; a `SELECT 1` login confirms it, or the first port
+  that accepts a TCP connection), records that port in `db-settings.json`/`DB_PORT`, and passes
+  `--protocol=TCP --host=127.0.0.1 --port=N` to every `mysql.exe` call. It then locates
+  `mysql.exe` (default install dirs, the service's own binary path, then `PATH`), verifies root
+  login with the password from `db-settings.json`/`.env`, and imports `schema.sql` and `seed.sql`
+  only when the `hris` `users` table is missing. When login fails, the reason is
   appended to `config\setup-database.log`, the stored password is kept in `.env`, and the install
   continues — the backend health check is what surfaces the problem to the operator.
 
+When a `MySQL*` service exists, the wizard also shows one **MySQL database** page right after
+"Select Destination Location": the server port (prefilled with the port read from the service) and
+the root password (masked, with a "the root account has no password" checkbox). Clicking Next runs
+`scripts\set-db-settings.ps1` hidden, which finds `mysql.exe`, runs `SELECT 1` as root against that
+port, and on success writes `config\db-settings.json` (the port and password that
+`setup-database.ps1`/`init-config.ps1` turn into `DB_PORT`/`DB_PASSWORD`). A rejected login shows
+the reason and stays on the page; an empty password field keeps the value a previous setup saved.
+The page is skipped on silent installs and on machines without a MySQL service. The host and the
+database name are fixed (`localhost`, `hris`) and are not asked for.
+
 `setup-database.ps1` imports the bundled `mysql\schema.sql` and `mysql\seed.sql` into the new
 `hris` database (idempotently — a present `users` table stops the import), so the first start has
-the full schema and reference data. **First login:** on a database with no active account and no
+the full schema and reference data. It then creates the application's own MySQL account:
+`hris`@`localhost` with rights on `hris.*` only, verified with a `SELECT 1` login before anything
+is written. `db-settings.json` keeps the root password (setup needs it on the next run) plus
+`AppUser`/`AppPassword`, and `init-config.ps1` writes the latter into `DB_USER`/`DB_PASSWORD`. An
+upgrade keeps the existing application account while it still logs in; if it cannot be created,
+the application stays on `root` and the reason is logged to `config\setup-database.log`.
+
+Reference lookups (area types, contract employment types, employment statuses, position levels)
+are applied by `backend/migrations/migrate_reference_lookups.js` on the first backend start after
+an upgrade, because `seed.sql` only runs for a brand new database. See
+[DATABASE_GUIDE.md](DATABASE_GUIDE.md) § Migration and rollback procedures. **First login:** on a database with no active account and no
 administrator, the first registration becomes an active administrator without the email PIN —
 that path exists for a build that ships no mail credentials (check `EMAIL_USER` in `.env` if the
 setup was built without them). Every later registration uses the normal emailed 6-digit PIN, so
@@ -280,6 +304,13 @@ bundled — `init-config.ps1` and `setup-database.ps1` generate them on the targ
      fixed deployment settings (Google sign-in, SMTP) arrive on a new machine without a hand
      edit. On an upgrade, a key that is present in the existing `.env` but **empty** takes the
      bundle value; any value already set is kept (see § 3.9).
+     On every run it also writes `config\config-version.json` (format version, app version,
+     timestamp, what the run did, keys added and keys that still need a value) and rewrites
+     `APP_VERSION` from the installed executable, so `/api/health` and Settings → Configuration
+     name the build actually on disk. Finally it locks the config folder: inherited entries are
+     removed and only `SYSTEM` (the service account) and `Administrators` keep access, because
+     the file holds the database password and both secrets. A failure there is recorded in
+     `Logs\init-config.log` and does not stop the install.
   3. `install-service.ps1` — verifies any previous `HRIS-Backend` is really gone, installs it
      against `{app}`, sets `ELECTRON_RUN_AS_NODE=1` + `ENV_FILE=C:\ProgramData\HRIS\config\.env`,
      `SERVICE_AUTO_START`, `DependOnService <a running MySQL* service>` (so a freshly installed
@@ -348,7 +379,8 @@ the database manually. The uninstaller never touches application data.
 | Start / stop / restart | `& 'C:\Program Files\DOTr HRIS\tools\nssm.exe' start\|stop\|restart HRIS-Backend` (admin) |
 | App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (rotated at 10 MB) |
 | Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`) |
-| Configuration | `C:\ProgramData\HRIS\config\.env` — edit, then **restart the service** |
+| Configuration | `C:\ProgramData\HRIS\config\.env` — edit as administrator, then **restart the service** (the folder is readable only by SYSTEM and Administrators) |
+| Configuration status | Settings → System → Configuration in the app (admin only): build, env-file path, database state, last migration, `config-version.json` marker, service state, and **Test database connection** |
 | Installation check | Start Menu → `DOTr HRIS (Check installation)`, or `powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\DOTr HRIS\scripts\check-install.ps1' -Repair` (admin); report: `Logs\install-check.txt` |
 | Install logs | `Logs\install-check.txt` (verification), `Logs\install-service.log` (service), `config\setup-database.log` (database warnings/aborts), `config\mysql-install.log` (MSI), `Logs\backend-out.log` / `backend-err.log` (backend) |
 | Backups | `C:\ProgramData\HRIS\Backups` (via `BACKUP_DIR`) |
@@ -416,7 +448,7 @@ compile, not re-run).
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Setup stops at "Preparing the database": something is already listening on 127.0.0.1:3306 | A MySQL/MariaDB server runs without a `MySQL*` service, so the installer cannot tell it apart from the instance it would provision | Stop that server, or register it as a service named `MySQL84`; nothing was installed |
-| Backend health fails after setup; `backend-err.log` shows access denied | An existing MySQL was reused with an empty or wrong `DB_PASSWORD` (reason recorded in `config\setup-database.log`) | Set the correct `DB_PASSWORD` in `C:\ProgramData\HRIS\config\.env`, then restart `HRIS-Backend` |
+| Backend health fails after setup; `backend-err.log` shows access denied | An existing MySQL was reused with an empty or wrong `DB_PASSWORD` (reason recorded in `config\setup-database.log`) | Set the correct `DB_PASSWORD` in `C:\ProgramData\HRIS\config\.env`, then restart `HRIS-Backend`; the next setup asks for it on the "MySQL database" page |
 | `Cannot find module '../../shared/tableIII.json'` | `shared/` not packaged | keep the `extraResources` entry for `shared` |
 | Backend child exits with `Cannot find module 'express'` | `backend/node_modules` not packaged | keep the separate `extraResources` entry for `backend/node_modules` |
 | Blank window / requests to `file:///api` / CORS `Origin: null` | UI loaded with `loadFile()` | load `http://127.0.0.1:<PORT>`; Express serves `frontend/dist` |
@@ -435,7 +467,7 @@ compile, not re-run).
 | Setup says it refuses to overwrite the existing MySQL data directory | no `MySQL*` service is registered but `C:\ProgramData\HRIS\MySQL\Data` exists | start or re-register the MySQL service; deleting that folder destroys the `hris` database |
 | Backend is missing after an install (no `HRIS-Backend` in `services.msc`, Task Manager shows nothing listening on 5000) | the hidden `install-service.ps1` step failed and Inno cannot surface `[Run]` exit codes | run Start Menu → DOTr HRIS → Check installation (admin): it re-registers the service and reports the cause, or read `Logs\install-check.txt`, `Logs\install-service.log` and `Logs\backend-err.log` |
 | Check installation reports `HRIS-Backend is registered against another installation` | a service from a previous install directory (or a moved install) survived | run the same version's setup over the install, or `nssm remove HRIS-Backend confirm` (admin) and re-run the check |
-| Check installation reports `No database server answers` / `database unreachable` | MySQL service stopped, or `DB_HOST`/`DB_PORT` in `.env` point at the wrong server | start `MySQL84` (or the existing `MySQL*` service), fix `.env`, then restart `HRIS-Backend` |
+| Check installation reports `No database server answers` / `database unreachable` | MySQL service stopped, or `DB_HOST`/`DB_PORT` in `.env` point at the wrong server | start `MySQL84` (or the existing `MySQL*` service), fix `.env`, then restart `HRIS-Backend`. The report now names the port to use when MySQL answers on 3306–3309 or when `db-settings.json` records a different one; setups before 1.1.9 always wrote `DB_PORT=3306` even when the existing server listened elsewhere |
 
 ## 10. Rules for future agents
 

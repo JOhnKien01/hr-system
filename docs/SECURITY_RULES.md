@@ -34,6 +34,10 @@
 
 Permission checks are structural: guard presence in `routes/*.js`, per-user passcode + rate limiters, audit logging, and the granular permission overrides in `user_permissions`. Any new sensitive endpoint must inherit all three. `users.role` may be `admin` or `user`; admin-only endpoints use `requireAdmin` (`routes/adminRoutes.js`, `routes/backupRoutes.js`).
 
+**The installed configuration file is restricted to SYSTEM and Administrators (2026-12-14).** `C:\ProgramData\HRIS\config` holds the database password, `SESSION_SECRET` and `BACKUP_ENCRYPTION_KEY`; `init-config.ps1` removes inherited entries and grants only `SYSTEM` (the `HRIS-Backend` account) and `Administrators`, using SIDs so a localised Windows still matches. Default `ProgramData` inheritance would let every local user read the secrets. Anything that runs outside those two identities can no longer read the folder — do not "fix" a permission error by granting `Users` or `Everyone`, and do not put a plaintext copy of `.env` anywhere else.
+
+**`GET /api/admin/configuration` shows the deployment, never a secret (2026-12-14).** The handler reads only `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `PORT`, `ENV_FILE` and `APP_VERSION`; it must not read `DB_PASSWORD`, `SESSION_SECRET` or `BACKUP_ENCRYPTION_KEY`, or a future change could return one through the response or the renderer. Database failures answer with a short hint (`DB_ERROR_HINTS`), and the raw error goes to the server log.
+
 ## Sensitive data handling
 
 - 🔴 Plaintext passwords, PINs and OTPs never reach the database or logs — only sha256 hashes (registration PIN/reset tokens), HMAC-SHA256 verifiers (password-change OTP and auth token, keyed by `SESSION_SECRET`) and bcrypt hashes (passwords/passcodes). The one plaintext-token exception is the password-change `authToken`, returned once by `/verify-password-otp` and stored only as an HMAC verifier.

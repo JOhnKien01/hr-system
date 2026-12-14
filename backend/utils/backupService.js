@@ -80,6 +80,11 @@ async function createBackup() {
     `--port=${port}`,
     `--user=${user}`,
     '--single-transaction',
+    // Without this, mysqldump 8 insists on the PROCESS privilege to read
+    // tablespace metadata. The application runs as a user that only has rights
+    // on its own database, so the dump would fail; a logical backup does not
+    // need tablespaces.
+    '--no-tablespaces',
     '--routines',
     '--triggers',
     '--result-file=' + sqlPath,

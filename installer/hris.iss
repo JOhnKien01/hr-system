@@ -11,7 +11,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.1.8"
+#define AppVersion "1.1.9"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -44,6 +44,9 @@ Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\*.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "config\.env.bundle"; DestDir: "{app}\config"; DestName: ".env.template"; Flags: ignoreversion
+; Extracted to {tmp} for the "MySQL database" wizard page, which runs before
+; any file reaches {app}.
+Source: "scripts\set-db-settings.ps1"; Flags: dontcopy
 Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\schema.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\seed.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
@@ -79,6 +82,201 @@ Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desk
 [Code]
 const
   BackendService = 'HRIS-Backend';
+
+var
+  DbPage: TWizardPage;
+  DbPortEdit: TNewEdit;
+  DbPasswordEdit: TNewEdit;
+  DbNoPasswordCheck: TNewCheckBox;
+  DbServerFound: Boolean;
+  DbDetectedPort: String;
+  DbServiceName: String;
+
+// --- MySQL database page ---------------------------------------------------
+// A machine that already has a MySQL* service is reused as it is, and setup
+// cannot know that server's root password. Without this page the install
+// carried on with an empty password and the only symptom was "access denied"
+// in the backend log. The page therefore asks for the port and the root
+// password, tests them, and records them in db-settings.json (which
+// setup-database.ps1 and init-config.ps1 read for DB_PORT / DB_PASSWORD).
+
+function RunDbScript(const ExtraParams: String; var ResultCode: Integer): Boolean;
+var
+  Params: String;
+begin
+  Params :=
+    '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\set-db-settings.ps1') + '" ' +
+    ExtraParams;
+  Result := Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function ReadDbResult(const FileName, Key: String): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+  Prefix: String;
+begin
+  Result := '';
+  if not FileExists(FileName) then Exit;
+  if not LoadStringsFromFile(FileName, Lines) then Exit;
+  Prefix := Key + '=';
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Pos(Prefix, Lines[I]) = 1 then
+    begin
+      Result := Trim(Copy(Lines[I], Length(Prefix) + 1, Length(Lines[I])));
+      Exit;
+    end;
+end;
+
+function DetectMySqlService(): Boolean;
+var
+  ResultCode: Integer;
+  OutFile, Params: String;
+begin
+  Result := False;
+  // Not used as a function: this Inno version does not allow the call in an
+  // expression ("Type mismatch"), so the extracted file is checked instead.
+  ExtractTemporaryFile('set-db-settings.ps1');
+  if not FileExists(ExpandConstant('{tmp}\set-db-settings.ps1')) then Exit;
+  OutFile := ExpandConstant('{tmp}\db-detect.txt');
+  DeleteFile(OutFile);
+  Params := '-Detect -ResultFile "' + OutFile + '"';
+  if not RunDbScript(Params, ResultCode) then Exit;
+  if ResultCode <> 0 then Exit;
+  DbDetectedPort := ReadDbResult(OutFile, 'PORT');
+  DbServiceName := ReadDbResult(OutFile, 'SERVICE');
+  if DbDetectedPort = '' then DbDetectedPort := '3306';
+  if DbServiceName = '' then DbServiceName := 'MySQL';
+  Result := True;
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  DbServerFound := False;
+  if not WizardSilent then
+    DbServerFound := DetectMySqlService();
+  Result := True;
+end;
+
+procedure InitializeWizard();
+var
+  Label1, Label2, HintLabel: TNewStaticText;
+begin
+  if not DbServerFound then Exit;
+
+  DbPage := CreateCustomPage(wpSelectDir, 'MySQL database',
+    'Setup found the MySQL service ' + DbServiceName + ' on this computer.');
+
+  Label1 := TNewStaticText.Create(WizardForm);
+  Label1.Parent := DbPage.Surface;
+  Label1.Left := 0;
+  Label1.Top := ScaleY(8);
+  Label1.Caption := '&MySQL port:  (read from that service; change it only if it listens elsewhere)';
+
+  DbPortEdit := TNewEdit.Create(WizardForm);
+  DbPortEdit.Parent := DbPage.Surface;
+  DbPortEdit.Left := 0;
+  DbPortEdit.Top := Label1.Top + Label1.Height + ScaleY(3);
+  DbPortEdit.Width := ScaleX(110);
+  DbPortEdit.Text := DbDetectedPort;
+  DbPortEdit.MaxLength := 5;
+
+  Label2 := TNewStaticText.Create(WizardForm);
+  Label2.Parent := DbPage.Surface;
+  Label2.Left := 0;
+  Label2.Top := DbPortEdit.Top + DbPortEdit.Height + ScaleY(14);
+  Label2.Caption := 'MySQL root &password:  (checked when you click Next)';
+
+  DbPasswordEdit := TNewEdit.Create(WizardForm);
+  DbPasswordEdit.Parent := DbPage.Surface;
+  DbPasswordEdit.Left := 0;
+  DbPasswordEdit.Top := Label2.Top + Label2.Height + ScaleY(3);
+  DbPasswordEdit.Width := ScaleX(260);
+  DbPasswordEdit.PasswordChar := '*';
+
+  DbNoPasswordCheck := TNewCheckBox.Create(WizardForm);
+  DbNoPasswordCheck.Parent := DbPage.Surface;
+  DbNoPasswordCheck.Left := 0;
+  DbNoPasswordCheck.Top := DbPasswordEdit.Top + DbPasswordEdit.Height + ScaleY(8);
+  DbNoPasswordCheck.Width := DbPage.SurfaceWidth;
+  DbNoPasswordCheck.Caption := 'The MySQL root account has no password';
+
+  HintLabel := TNewStaticText.Create(WizardForm);
+  HintLabel.Parent := DbPage.Surface;
+  HintLabel.Left := 0;
+  HintLabel.Top := DbNoPasswordCheck.Top + DbNoPasswordCheck.Height + ScaleY(14);
+  HintLabel.Width := DbPage.SurfaceWidth;
+  HintLabel.AutoSize := False;
+  HintLabel.WordWrap := True;
+  HintLabel.Height := ScaleY(60);
+  HintLabel.Caption :=
+    'HRIS keeps its data in the database named "hris" on this server as user root. ' +
+    'Leave the password empty to keep the one a previous setup saved. ' +
+    'If the password is wrong, setup stays on this page so you can correct it; ' +
+    'nothing is changed in MySQL.';
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  PortValue, ResultCode: Integer;
+  Params, OutFile, Message, PasswordFile: String;
+begin
+  Result := True;
+  if (DbPage = nil) or (CurPageID <> DbPage.ID) then Exit;
+
+  PortValue := StrToIntDef(Trim(DbPortEdit.Text), 0);
+  if (PortValue < 1) or (PortValue > 65535) then
+  begin
+    MsgBox('Enter the MySQL port as a number from 1 to 65535.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+
+  OutFile := ExpandConstant('{tmp}\db-save.txt');
+  PasswordFile := ExpandConstant('{tmp}\db-password.txt');
+  DeleteFile(OutFile);
+  Params :=
+    '-ConfigDir "' + ExpandConstant('{commonappdata}\HRIS\config') + '"' +
+    ' -Port ' + IntToStr(PortValue) +
+    ' -ResultFile "' + OutFile + '"';
+
+  if DbNoPasswordCheck.Checked then
+    Params := Params + ' -ClearPassword'
+  else
+  begin
+    // A file is used instead of an argument, so quotes and shell characters in
+    // the password cannot break the command line.
+    if not SaveStringToFile(PasswordFile, DbPasswordEdit.Text, False) then
+    begin
+      MsgBox('Setup could not write a temporary file. Run setup again.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+    Params := Params + ' -PasswordFile "' + PasswordFile + '"';
+  end;
+
+  if not RunDbScript(Params, ResultCode) then
+  begin
+    MsgBox('The MySQL settings could not be saved. Run setup again.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  DeleteFile(PasswordFile);
+
+  Message := ReadDbResult(OutFile, 'MESSAGE');
+  if ResultCode <> 0 then
+  begin
+    if Message = '' then
+      Message := 'MySQL did not accept those details (exit code ' + IntToStr(ResultCode) + ').';
+    MsgBox(Message, mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  // Not an error: the settings were saved but the login could not be tested
+  // (no mysql.exe on this machine), so do not let setup look verified.
+  if Message <> '' then
+    MsgBox(Message, mbInformation, MB_OK);
+end;
 
 function ServiceRegistered(): Boolean;
 var

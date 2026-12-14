@@ -48,12 +48,37 @@ app.use(cors({
 app.use(requestLogger);
 
 // Lightweight readiness probe for local/desktop startup orchestration.
-// Confirms the process is serving and can reach the database.
+// Confirms the process is serving and can reach the database, and reports
+// which build answered: an operator comparing the installed version with the
+// version here can tell a stale service from a broken database.
+//
+// The installed build gets APP_VERSION from the generated .env (init-config.ps1
+// writes it). A dev run has no such key, so it falls back to the repository
+// package.json - that file is not readable from the packaged app, which is why
+// the env file is the primary source.
+function resolveAppVersion() {
+  const fromEnv = String(process.env.APP_VERSION || '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return require(path.join(__dirname, '..', 'package.json')).version || null;
+  } catch {
+    return null;
+  }
+}
+
+const APP_VERSION = resolveAppVersion();
+
 app.get('/api/health', async (req, res) => {
   const dbHost = process.env.DB_HOST || 'localhost';
   const dbPort = process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306;
   const dbName = process.env.DB_NAME || 'hris';
   const database = { ok: false, host: dbHost, port: dbPort, name: dbName };
+  const body = {
+    ok: false,
+    version: APP_VERSION,
+    environment: process.env.NODE_ENV || 'development',
+    database,
+  };
   try {
     const { pool } = require('./config/db');
     await Promise.race([
@@ -61,10 +86,27 @@ app.get('/api/health', async (req, res) => {
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
     ]);
     database.ok = true;
-    return res.status(200).json({ ok: true, database });
+    // Latest row of the auto-migration ledger (utils/autoMigrate.js). A missing
+    // table only means this build has not migrated the database yet, so it is
+    // reported, never thrown.
+    try {
+      const [rows] = await pool.query(
+        'SELECT filename, applied_at FROM schema_migrations ORDER BY applied_at DESC, filename DESC LIMIT 1'
+      );
+      database.schema = {
+        tracked: true,
+        lastMigration: rows.length
+          ? { filename: rows[0].filename, appliedAt: rows[0].applied_at }
+          : null,
+      };
+    } catch {
+      database.schema = { tracked: false, lastMigration: null };
+    }
+    body.ok = true;
+    return res.status(200).json(body);
   } catch (err) {
     database.error = String(err?.message || 'database unreachable');
-    return res.status(503).json({ ok: false, database });
+    return res.status(503).json(body);
   }
 });
 

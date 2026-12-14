@@ -44,9 +44,57 @@ function Invoke-MySql {
     param(
         [string]$MysqlExe,
         [string]$Password,
-        [string[]]$Arguments
+        [string[]]$Arguments,
+        [int]$Port = 3306
     )
-    return Invoke-Native -FilePath $MysqlExe -Arguments (@('-u', 'root', "--password=$Password") + $Arguments)
+    # The port and TCP are explicit: mysql.exe otherwise uses the default 3306
+    # (or a named pipe), so an existing server on another port would be missed.
+    return Invoke-Native -FilePath $MysqlExe -Arguments (@('-u', 'root', "--password=$Password", '--protocol=TCP', '--host=127.0.0.1', "--port=$Port") + $Arguments)
+}
+
+function Test-TcpPort {
+    param([int]$Port, [string]$DbHost = '127.0.0.1', [int]$TimeoutMs = 2000)
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $pending = $client.BeginConnect($DbHost, $Port, $null, $null)
+        if (-not $pending.AsyncWaitHandle.WaitOne($TimeoutMs)) { return $false }
+        $client.EndConnect($pending)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
+# The port an existing service really listens on. A second instance, or a
+# my.ini that sets a custom port, is common on office machines; assuming 3306
+# wrote a .env the backend could never use (then "No database server answers at
+# localhost:3306" on every later check).
+function Get-MySqlServicePort {
+    param([string]$ServiceName)
+    $candidates = @()
+    $pathName = (Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue).PathName
+    if ($pathName -match '(?i)--defaults-file\s*=\s*"?([^"]+?\.ini)"?') { $candidates += $matches[1] }
+    $candidates += @(
+        'C:\ProgramData\MySQL\MySQL Server 8.4\my.ini',
+        'C:\ProgramData\MySQL\MySQL Server 8.0\my.ini',
+        'C:\ProgramData\MySQL\MySQL Server 5.7\my.ini',
+        'C:\Program Files\MySQL\MySQL Server 8.4\my.ini',
+        'C:\Program Files\MySQL\MySQL Server 8.0\my.ini'
+    )
+    foreach ($ini in $candidates) {
+        if (-not (Test-Path $ini)) { continue }
+        $inServerSection = $false
+        foreach ($line in (Get-Content $ini -ErrorAction SilentlyContinue)) {
+            if ($line -match '^\s*\[(.+?)\]\s*$') {
+                $inServerSection = ($matches[1] -match '(?i)^(mysqld|server|mysqld-8\.[0-9])$')
+                continue
+            }
+            if ($inServerSection -and $line -match '(?i)^\s*port\s*=\s*(\d+)\s*(#.*)?$') { return [int]$matches[1] }
+        }
+    }
+    return 0
 }
 
 function Invoke-SqlFile {
@@ -54,7 +102,8 @@ function Invoke-SqlFile {
         [string]$MysqlExe,
         [string]$Password,
         [string]$Database,
-        [string]$SqlFile
+        [string]$SqlFile,
+        [int]$Port = 3306
     )
     if (-not (Test-Path $SqlFile)) {
         Write-Host "SQL file not found, skipping: $SqlFile"
@@ -62,7 +111,7 @@ function Invoke-SqlFile {
     }
     Write-Host "Importing $SqlFile into $Database..."
     $sqlPath = $SqlFile -replace '\\','/'
-    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @($Database, '-e', "source $sqlPath")
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Port $Port -Arguments @($Database, '-e', "source $sqlPath")
     if ($r.ExitCode -ne 0) {
         throw "Failed to import $SqlFile (exit $($r.ExitCode)): $($r.Output.Trim())"
     }
@@ -73,9 +122,10 @@ function Test-TableExists {
         [string]$MysqlExe,
         [string]$Password,
         [string]$Database,
-        [string]$Table
+        [string]$Table,
+        [int]$Port = 3306
     )
-    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @(
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Port $Port -Arguments @(
         '-N', '-B', $Database, '-e',
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$Database' AND table_name='$Table';"
     )
@@ -85,28 +135,78 @@ function Test-TableExists {
 function Test-MySqlLogin {
     param(
         [string]$MysqlExe,
-        [string]$Password
+        [string]$Password,
+        [int]$Port = 3306
     )
-    return ((Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0)
+    return ((Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Port $Port -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0)
+}
+
+function Test-DbUserLogin {
+    param(
+        [string]$MysqlExe,
+        [string]$User,
+        [string]$Password,
+        [int]$Port,
+        [string]$Database
+    )
+    $r = Invoke-Native -FilePath $MysqlExe -Arguments @(
+        '-u', $User, "--password=$Password", '--protocol=TCP', '--host=127.0.0.1',
+        "--port=$Port", $Database, '-N', '-B', '-e', 'SELECT 1;'
+    )
+    return ($r.ExitCode -eq 0)
+}
+
+# The application does not need root: all of its tables live in one database.
+# A dedicated user limits the damage if the application password leaks, and the
+# app (including every migration and mysqldump backup) works with rights on that
+# database alone. Root stays in db-settings.json because setup itself needs it.
+function Set-AppDatabaseUser {
+    param(
+        [string]$MysqlExe,
+        [string]$RootPassword,
+        [int]$Port,
+        [string]$Database = 'hris'
+    )
+    $appUser = 'hris'
+    $appPassword = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+    $statements = @(
+        "CREATE USER IF NOT EXISTS '$appUser'@'localhost' IDENTIFIED BY '$appPassword';",
+        "ALTER USER '$appUser'@'localhost' IDENTIFIED BY '$appPassword';",
+        "GRANT ALL PRIVILEGES ON ``$Database``.* TO '$appUser'@'localhost';",
+        'FLUSH PRIVILEGES;'
+    )
+    foreach ($statement in $statements) {
+        $r = Invoke-MySql -MysqlExe $MysqlExe -Password $RootPassword -Port $Port -Arguments @('-e', $statement)
+        if ($r.ExitCode -ne 0) {
+            throw "Failed to prepare MySQL user '$appUser' (exit $($r.ExitCode)): $($r.Output.Trim())"
+        }
+    }
+    # Verified before the settings are written: .env must never point at an
+    # account that cannot log in.
+    if (-not (Test-DbUserLogin -MysqlExe $MysqlExe -User $appUser -Password $appPassword -Port $Port -Database $Database)) {
+        throw "The new MySQL user '$appUser' could not log in to $Database after it was created."
+    }
+    return $appPassword
 }
 
 function Bootstrap-Schema {
     param(
         [string]$MysqlExe,
         [string]$Password,
-        [string]$Database
+        [string]$Database,
+        [int]$Port = 3306
     )
-    if (Test-TableExists -MysqlExe $MysqlExe -Password $Password -Database $Database -Table 'users') {
+    if (Test-TableExists -MysqlExe $MysqlExe -Password $Password -Database $Database -Table 'users' -Port $Port) {
         Write-Host "Schema already present in $Database; skipping bootstrap."
         return
     }
     # Ensure the database exists.
-    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Arguments @('-e', "CREATE DATABASE IF NOT EXISTS $Database CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Port $Port -Arguments @('-e', "CREATE DATABASE IF NOT EXISTS $Database CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
     if ($r.ExitCode -ne 0) {
         throw "Failed to create database $Database (exit $($r.ExitCode)): $($r.Output.Trim())"
     }
-    Invoke-SqlFile -MysqlExe $MysqlExe -Password $Password -Database $Database -SqlFile $schemaFile
-    Invoke-SqlFile -MysqlExe $MysqlExe -Password $Password -Database $Database -SqlFile $seedFile
+    Invoke-SqlFile -MysqlExe $MysqlExe -Password $Password -Database $Database -SqlFile $schemaFile -Port $Port
+    Invoke-SqlFile -MysqlExe $MysqlExe -Password $Password -Database $Database -SqlFile $seedFile -Port $Port
     Write-Host "Bootstrapped schema and reference data into $Database."
 }
 
@@ -116,12 +216,16 @@ if ($mysqlServices) {
     $port = 3306
 
     $password = ''
+    $appUserStored = $null
+    $appPasswordStored = $null
     $existingSettings = Join-Path $ConfigDir 'db-settings.json'
     if (Test-Path $existingSettings) {
         try {
             $prev = Get-Content $existingSettings -Raw | ConvertFrom-Json
             if ($null -ne $prev.Password) { $password = [string]$prev.Password }
             if ($prev.Port) { $port = [int]$prev.Port }
+            if ($prev.AppUser) { $appUserStored = [string]$prev.AppUser }
+            if ($null -ne $prev.AppPassword) { $appPasswordStored = [string]$prev.AppPassword }
         } catch {}
     }
     if (-not $password) {
@@ -156,6 +260,34 @@ if ($mysqlServices) {
         if ($onPath) { $mysqlExe = $onPath.Source }
     }
 
+    # The existing server may listen on any port. Order of preference: the port
+    # its my.ini declares, then what an earlier setup recorded, then the usual
+    # defaults. The port that accepts a login with the stored password wins;
+    # otherwise the first one that accepts a TCP connection is used.
+    $portCandidates = @()
+    $iniPort = 0
+    try { $iniPort = Get-MySqlServicePort -ServiceName $svc.Name } catch {}
+    if ($iniPort -gt 0) { $portCandidates += $iniPort }
+    if ($port -gt 0) { $portCandidates += $port }
+    $portCandidates += @(3306, 3307, 3308, 3309)
+    $portCandidates = @($portCandidates | Where-Object { $_ -gt 0 } | Select-Object -Unique)
+
+    $loginPort = $null
+    if ($mysqlExe) {
+        foreach ($candidatePort in $portCandidates) {
+            if (Test-MySqlLogin -MysqlExe $mysqlExe -Password $password -Port $candidatePort) { $loginPort = $candidatePort; break }
+        }
+    }
+    if ($loginPort) {
+        $port = $loginPort
+        Write-Host "Existing MySQL service '$($svc.Name)' answers on port $port."
+    } else {
+        foreach ($candidatePort in $portCandidates) {
+            if (Test-TcpPort -Port $candidatePort) { $port = $candidatePort; break }
+        }
+        try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] Using port $port for existing MySQL service '$($svc.Name)'." -Encoding UTF8 } catch {}
+    }
+
     $result = @{
         Installed = $false
         Host      = 'localhost'
@@ -172,14 +304,43 @@ if ($mysqlServices) {
     $bootstrapProblem = $null
     if (-not $mysqlExe) {
         $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but mysql.exe could not be located, so the schema was not checked or imported. Add the MySQL bin folder to PATH and set DB_PASSWORD in $ConfigDir\.env, then restart HRIS-Backend."
-    } elseif (-not (Test-MySqlLogin -MysqlExe $mysqlExe -Password $password)) {
+    } elseif (-not (Test-MySqlLogin -MysqlExe $mysqlExe -Password $password -Port $port)) {
         $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but root login failed with the password stored in $ConfigDir\.env / db-settings.json, so the schema was not checked or imported. Start the service if it is stopped; if its root password is different, set DB_PASSWORD to the right value in $ConfigDir\.env and restart HRIS-Backend. If that instance is not the one HRIS should use, stop and remove its service so setup provisions a private MySQL84."
     }
     if ($bootstrapProblem) {
+        $bootstrapProblem = "$bootstrapProblem (server port $port)"
         Write-Host $bootstrapProblem
         try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] WARNING: $bootstrapProblem" -Encoding UTF8 } catch {}
     } else {
-        Bootstrap-Schema -MysqlExe $mysqlExe -Password $password -Database 'hris'
+        Bootstrap-Schema -MysqlExe $mysqlExe -Password $password -Database 'hris' -Port $port
+    }
+
+    # Root stays setup's account. The application gets its own, which is kept
+    # when it still logs in, so an upgrade does not change a working .env.
+    if (-not $bootstrapProblem) {
+        $appUser = 'root'
+        $appPassword = $password
+        if ($appUserStored -and $appPasswordStored -and
+            (Test-DbUserLogin -MysqlExe $mysqlExe -User $appUserStored -Password $appPasswordStored -Port $port -Database 'hris')) {
+            $appUser = $appUserStored
+            $appPassword = $appPasswordStored
+            Write-Host "Application database user '$appUser' still works; keeping it."
+        } else {
+            try {
+                $appPassword = Set-AppDatabaseUser -MysqlExe $mysqlExe -RootPassword $password -Port $port
+                $appUser = 'hris'
+                Write-Host "Created the application database user '$appUser' (rights on hris only)."
+            } catch {
+                $msg = "Could not create a dedicated MySQL user; the application keeps using root. $($_.Exception.Message)"
+                Write-Host $msg
+                try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] WARNING: $msg" -Encoding UTF8 } catch {}
+                $appUser = 'root'
+                $appPassword = $password
+            }
+        }
+        $result.AppUser = $appUser
+        $result.AppPassword = $appPassword
+        $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
     }
 
     Write-Host "Existing MySQL service '$($svc.Name)' found; leaving it untouched."
@@ -268,7 +429,7 @@ Start-Service -Name 'MySQL84'
 $ready = $false
 $deadline = (Get-Date).AddSeconds(60)
 while ((Get-Date) -lt $deadline) {
-    if ((Invoke-MySql -MysqlExe $mysqlExe -Password '' -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0) {
+    if ((Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0) {
         $ready = $true
         break
     }
@@ -277,35 +438,51 @@ while ((Get-Date) -lt $deadline) {
 if (-not $ready) { throw "MySQL84 did not become ready within 60s." }
 
 $rootPwd = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
-$r = Invoke-MySql -MysqlExe $mysqlExe -Password '' -Arguments @('-e', "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPwd';")
+$r = Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-e', "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPwd';")
 if ($r.ExitCode -ne 0) {
     throw "Failed to set MySQL root password: $($r.Output.Trim())"
 }
 
-$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Arguments @('-e', 'SELECT 1;')
+$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @('-e', 'SELECT 1;')
 if ($r.ExitCode -ne 0) {
     throw "MySQL root password verification failed: $($r.Output.Trim())"
 }
 
-$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Arguments @('-e', 'CREATE DATABASE IF NOT EXISTS hris CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;')
+$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @('-e', 'CREATE DATABASE IF NOT EXISTS hris CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;')
 if ($r.ExitCode -ne 0) {
     throw "Failed to create hris database: $($r.Output.Trim())"
 }
 
 # Bootstrap schema + reference data into the fresh hris DB.
-if (-not (Test-TableExists -MysqlExe $mysqlExe -Password $rootPwd -Database 'hris' -Table 'users')) {
-    Invoke-SqlFile -MysqlExe $mysqlExe -Password $rootPwd -Database 'hris' -SqlFile $schemaFile
-    Invoke-SqlFile -MysqlExe $mysqlExe -Password $rootPwd -Database 'hris' -SqlFile $seedFile
+if (-not (Test-TableExists -MysqlExe $mysqlExe -Password $rootPwd -Database 'hris' -Table 'users' -Port 3306)) {
+    Invoke-SqlFile -MysqlExe $mysqlExe -Password $rootPwd -Database 'hris' -SqlFile $schemaFile -Port 3306
+    Invoke-SqlFile -MysqlExe $mysqlExe -Password $rootPwd -Database 'hris' -SqlFile $seedFile -Port 3306
+}
+
+$appUser = 'root'
+$appPassword = $rootPwd
+if ($mysqlExe) {
+    try {
+        $appPassword = Set-AppDatabaseUser -MysqlExe $mysqlExe -RootPassword $rootPwd -Port 3306
+        $appUser = 'hris'
+        Write-Host "Created the application database user '$appUser' (rights on hris only)."
+    } catch {
+        $msg = "Could not create a dedicated MySQL user; the application keeps using root. $($_.Exception.Message)"
+        Write-Host $msg
+        try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] WARNING: $msg" -Encoding UTF8 } catch {}
+    }
 }
 
 $result = @{
-    Installed = $true
-    Host      = 'localhost'
-    Port      = 3306
-    Name      = 'hris'
-    User      = 'root'
-    Password  = $rootPwd
-    Service   = 'MySQL84'
+    Installed   = $true
+    Host        = 'localhost'
+    Port        = 3306
+    Name        = 'hris'
+    User        = 'root'
+    Password    = $rootPwd
+    Service     = 'MySQL84'
+    AppUser     = $appUser
+    AppPassword = $appPassword
 }
 $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
 Write-Host "Provisioned MySQL84, bootstrapped schema, and created 'hris' database."

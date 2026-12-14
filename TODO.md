@@ -51,27 +51,70 @@
   `install-check.txt`; the config case is fixed at the source — see the 1.1.7 fresh-install
   `.env` bug in `docs/PROJECT_KNOWLEDGE.md`.)*
 
-- [ ] **7. Least-privilege database user (currently `root`).**
-  The app, `mysqldump` backups (`backend/utils/backupService.js` dumps only `DB_NAME`) and the
-  migrations all live inside `hris`, so a dedicated user works:
-  `CREATE USER 'hris'@'localhost' IDENTIFIED BY '<random>'; GRANT ALL PRIVILEGES ON hris.* TO ...`.
-  Fresh install: easy (write `User`/`Password` in `db-settings.json`). Existing install: needs an
-  in-place `.env` rewrite — `init-config.ps1` preserves existing values, so `setup-database.ps1`
-  would have to replace the `DB_USER`/`DB_PASSWORD` lines. Root stays needed for the server
-  itself; decide whether to rotate it afterwards.
+- [x] **7. Least-privilege database user (currently `root`).** *(done 2026-12-14)*
+  `setup-database.ps1` creates `hris`@`localhost`, grants rights on `hris.*` only, verifies the
+  login, and records `AppUser`/`AppPassword` in `db-settings.json`; `init-config.ps1` writes them
+  into `DB_USER`/`DB_PASSWORD` on a fresh install and rewrites an existing `.env` that still says
+  `root` (never a remote `DB_HOST`, and never an account that still works). `backupService.js`
+  needed `--no-tablespaces`, or MySQL 8 refuses to dump without the `PROCESS` privilege. Root
+  stays in `db-settings.json` because setup needs it. Remaining: rotate the root password on
+  existing servers, and confirm the backup/restore path on an install that uses the new account
+  (not executed — creating the account would touch the live local MySQL server).
 
-- [ ] **8. Reference data added in a release never reaches existing installs.**
-  `seed.sql` is imported only when the database is new (`users` table absent), so new offices,
-  positions, settings rows or other lookups added to `seed.sql` in a release do not appear after
-  an upgrade. Deliver reference-data changes as idempotent migrations (or run an upsert step)
-  instead of relying on `seed.sql`; note it in the deployment guide so releases do not assume
-  otherwise.
+- [x] **8. Reference data added in a release never reaches existing installs.** *(done 2026-12-14)*
+  `migrations/migrate_reference_lookups.js` applies `migrations/data/referenceLookups.js` on every
+  upgrade: it adds a missing row and updates the name columns of an existing one, for the four code
+  lists the app depends on (area types, contract employment types, employment statuses, position
+  levels). Office-owned lists (offices, positions, plantilla items, places of assignment, area
+  codes, PPAs, eligibilities) are deliberately excluded — they hold office data. New lookup rows go
+  into that file **and** `seed.sql`. Remaining: `autoMigrate` baselines a database with no
+  `schema_migrations` rows, so such a machine skips the new migration (see
+  `docs/PROJECT_KNOWLEDGE.md`); run it by hand there.
 
 - [ ] **9. Optional: adopt a server that is not registered as `MySQL*`.**
   Detection is still `Get-Service -Name 'MySQL*'`. A server on 3306 without such a service is
   now refused (safe default) rather than adopted. Adopting it means asking for/holding
   credentials and handling MariaDB; only worth it if operators actually run MySQL under a
   renamed service.
+
+- [x] **10. Protect `ProgramData\HRIS\config\.env` with Windows ACLs.** *(done 2026-12-14)*
+  `init-config.ps1` now calls `Set-ConfigAcl` on every run (fresh install and upgrade): it
+  removes inherited entries and grants full control to `SYSTEM` (the `HRIS-Backend` account)
+  and `Administrators` only, using SIDs (`*S-1-5-18`, `*S-1-5-32-544`) so a localised Windows
+  still matches. `.env`, `db-settings.json`, `app-secrets.json` and `config-version.json` are
+  locked first, the folder last: protecting a folder makes its children recompute their
+  inherited entries at once, which made the script lose access to a file it had just written.
+  A failure is logged to `Logs\init-config.log` instead of aborting the install. Remaining:
+  verify on a real install that the service still reads `.env` and `/api/health` answers 200,
+  and that the elevated Start Menu **Check installation** still passes.
+
+- [x] **11. Add a configuration version marker.** *(done 2026-12-14)*
+  `init-config.ps1` writes `config\config-version.json` (`configVersion`, `appVersion`,
+  `writtenAt`, `lastRun`, `addedKeys`, `pendingKeys`) on both paths, and `$ConfigVersion` is
+  bumped only when the shape of `.env` changes. The `.env` template gains `APP_VERSION=`, which
+  is rewritten on every run from the installed executable's `FileVersion` (not
+  `ProductVersion`, which adds a `.0`), so `/api/health` and Settings → Configuration name the
+  build on disk. The never-overwrite rule is unchanged: an existing value stays, and an
+  upgrade records what it added and what still needs a value instead of guessing.
+
+- [x] **12. `/api/health` reports too little for troubleshooting.** *(done 2026-12-14)*
+  `backend/app.js` now returns `version`, `environment` and
+  `database.schema = { tracked, lastMigration }` next to the existing `ok` / `database` keys
+  (`desktop/main.js`, `install-service.ps1` and `check-install.ps1` keep working). No path,
+  user or secret is added.
+
+- [x] **13. Read-only configuration view for administrators.** *(done 2026-12-14)*
+  New `GET /api/admin/configuration` and `POST /api/admin/configuration/test-database` in
+  `routes/adminRoutes.js` (router-wide `requireSession` + `requireAdmin`), and
+  Settings → System → Configuration (`pages/SettingsConfiguration.jsx`, `ADMIN_ONLY_KEYS` in
+  `SettingsPage.jsx`, `AdminRoute` in the router). The page shows build, uptime, backend port,
+  env-file path, database host/port/name/user, connection state, last migration, the marker
+  and the `HRIS-Backend` state from `sc.exe query`, plus a real connection test. The password
+  is never read, so it cannot reach the renderer; the server-side route replaced the planned
+  Electron IPC because the backend already owns the session and the connection. **Restart
+  backend service was not built:** the backend cannot restart itself while answering the
+  request, and **Check installation** already repairs the service. Remaining: open the page in
+  a browser against a live backend, which was not done.
 
 ## Done — 1.1.5 (2026-12-11)
 

@@ -9,6 +9,7 @@ import { Link, Outlet, useMatch } from "react-router-dom";import {
   CalendarDays,
   Info,
   Wand2,
+  ServerCog,
 } from "lucide-react";
 
 import "../styles/pages/Settings.css";
@@ -43,7 +44,16 @@ const CATEGORY_GROUPS = [
       { key: "auto-fill", label: "Auto Fill", Icon: Wand2, available: true },
     ],
   },
+  {
+    label: "System",
+    items: [
+      { key: "configuration", label: "Configuration", Icon: ServerCog, available: true },
+    ],
+  },
 ];
+
+// Categories whose API answers 403 for everyone else.
+const ADMIN_ONLY_KEYS = new Set(["backup-recovery", "configuration"]);
 
 export default function SettingsPage() {
   // The settings children are static routes, so route params never expose a
@@ -52,8 +62,8 @@ export default function SettingsPage() {
   const match = useMatch("/settings/:category");
   const active = match?.params.category ?? "display";
   const { account } = useAccount();
-  // Backup & Restore is admin-only on the API; don't offer non-admins a page
-  // that can only answer 403.
+  // Backup & Restore and Configuration are admin-only on the API; don't offer
+  // non-admins a page that can only answer 403.
   const isAdmin = account?.role === "admin";
 
   return (
@@ -79,7 +89,7 @@ export default function SettingsPage() {
             {CATEGORY_GROUPS.map((group) => (
               <div key={group.label} className="settings-nav-group">
                 <div className="settings-nav-group-label">{group.label}</div>
-                {group.items.filter((item) => isAdmin || item.key !== "backup-recovery").map(({ key, label, Icon, available }) => {
+                {group.items.filter((item) => isAdmin || !ADMIN_ONLY_KEYS.has(item.key)).map(({ key, label, Icon, available }) => {
                   const isActive = active === key;
                   return (
                     <Link

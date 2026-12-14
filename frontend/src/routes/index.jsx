@@ -18,6 +18,7 @@ import SettingsComingSoon from "../pages/SettingsComingSoon";
 import NotificationCenterPage from "../pages/NotificationCenterPage";
 import SettingsSecurity from "../pages/SettingsSecurity";
 import SettingsAbout from "../pages/SettingsAbout";
+import SettingsConfiguration from "../pages/SettingsConfiguration";
 import SettingsRetirement from "../pages/SettingsRetirement";
 import SettingsAutoFill from "../pages/SettingsAutoFill";
 import SettingsLeaveEntitlements from "../pages/SettingsLeaveEntitlements";
@@ -195,6 +196,10 @@ export const router = createBrowserRouter([
                   {
                     path: "backup-recovery",
                     element: <BackupRecoveryPage />,
+                  },
+                  {
+                    path: "configuration",
+                    element: <SettingsConfiguration />,
                   },
                 ],
               },

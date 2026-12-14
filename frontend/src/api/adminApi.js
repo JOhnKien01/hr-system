@@ -68,6 +68,26 @@ export async function updateUserRole(userId, role, passcode) {
   return response.json();
 }
 
+// Read-only deployment information for Settings -> Configuration. The response
+// never carries a password, a session secret or a backup key.
+export async function getAdminConfiguration() {
+  const response = await fetchWithTimeout(`${API_URL}/admin/configuration`, {
+    credentials: "include",
+  });
+  if (!response.ok) await readError(response, "Failed to load the configuration.");
+  return response.json();
+}
+
+// A real round trip against the database this backend is configured with.
+export async function testAdminDatabaseConnection() {
+  const response = await fetchWithTimeout(`${API_URL}/admin/configuration/test-database`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = await response.json().catch(() => ({}));
+  return { ok: response.ok && data.ok === true, status: response.status, ...data };
+}
+
 export async function resetAdminUserPermissions(userId, passcode) {
   const response = await fetchWithTimeout(`${API_URL}/admin/users/${userId}/permissions/reset`, {
     method: "POST",

@@ -274,14 +274,34 @@ if ($Port -le 0) { $Port = 5000 }
 
 # --- 3. Database ------------------------------------------------------------
 $dbHost = if ($envMap.ContainsKey('DB_HOST') -and $envMap['DB_HOST']) { $envMap['DB_HOST'] } else { 'localhost' }
+$settingsPort = 0
+$settingsPath = Join-Path $ConfigDir 'db-settings.json'
+if (Test-Path $settingsPath) {
+    try {
+        $recorded = (Get-Content $settingsPath -Raw | ConvertFrom-Json).Port
+        if ($recorded) { $settingsPort = [int]$recorded }
+    } catch {}
+}
 $dbPort = 3306
 if ($envMap.ContainsKey('DB_PORT') -and $envMap['DB_PORT'] -match '^\d+$') { $dbPort = [int]$envMap['DB_PORT'] }
+elseif ($settingsPort -gt 0) { $dbPort = $settingsPort }
 $isLocalDb = @('localhost', '127.0.0.1', '::1', '.') -contains $dbHost
 
 if (Test-TcpPort -TargetHost $dbHost -TargetPort $dbPort) {
     Pass "Database server reachable at ${dbHost}:$dbPort."
 } else {
     Fail "No database server answers at ${dbHost}:$dbPort. Start the MySQL service (e.g. MySQL84) and run this check again."
+    # The database step records the port it found; if .env disagrees, the MySQL
+    # server is on another port and the backend can never connect.
+    if ($settingsPort -gt 0 -and $settingsPort -ne $dbPort) {
+        Warn "The database step recorded port $settingsPort in db-settings.json, but $envPath says DB_PORT=$dbPort. Set DB_PORT=$settingsPort in .env, then restart $serviceName."
+    }
+    if ($isLocalDb) {
+        $otherPorts = @(@(3306, 3307, 3308, 3309) | Where-Object { $_ -ne $dbPort -and (Test-TcpPort -TargetHost '127.0.0.1' -TargetPort $_) })
+        if ($otherPorts.Count -gt 0) {
+            Warn "MySQL answers on 127.0.0.1:$($otherPorts -join ', '). If that is this machine's MySQL, set DB_PORT=$(($otherPorts)[0]) in .env and restart $serviceName."
+        }
+    }
     # Setup's own database step records why it stopped; without it the operator
     # only sees "nothing answers on 3306" and has to guess.
     $dbSetupLog = Join-Path $ConfigDir 'setup-database.log'
