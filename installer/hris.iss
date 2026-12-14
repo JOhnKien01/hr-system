@@ -2,6 +2,13 @@
   #error "installer/tools/nssm.exe is missing. Copy it from another checkout (see docs/DEPLOYMENT_GUIDE.md section 3.0) before compiling."
 #endif
 
+; Shipped to {app}\tools and installed by setup-database.ps1 before the MySQL
+; step: MySQL 8.4 aborts with 1603 on a Windows machine that has no Visual C++
+; 2015-2022 x64 runtime.
+#if !FileExists("tools\vc_redist.x64.exe")
+  #error "installer/tools/vc_redist.x64.exe is missing. Download https://aka.ms/vs/17/release/vc_redist.x64.exe into installer/tools/ before compiling."
+#endif
+
 ; The shipped env template is generated so the fixed deployment settings
 ; (Google sign-in, SMTP) travel with the setup instead of being typed into
 ; C:\ProgramData\HRIS\config\.env on every machine. See
@@ -27,6 +34,9 @@ OutputBaseFilename=DOTr-HRIS-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=admin
+; MySQL 8.4 and the bundled Electron runtime both need Windows 10 1809 or
+; newer. Refusing older Windows here is clearer than an MSI that fails later.
+MinVersion=10.0.17763
 ArchitecturesInstallIn64BitMode=x64
 SetupIconFile=..\desktop\assets\app-icon.ico
 ; The app and the HRIS-Backend service are stopped explicitly in
@@ -41,6 +51,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "..\release\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
+; MySQL 8.4 needs the Microsoft Visual C++ 2015-2022 x64 runtime. It ships here
+; so setup can install it before the database, which otherwise fails with 1603
+; on a clean Windows.
+Source: "tools\vc_redist.x64.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\*.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "config\.env.bundle"; DestDir: "{app}\config"; DestName: ".env.template"; Flags: ignoreversion
@@ -66,7 +80,9 @@ Type: filesandordirs; Name: "{app}\locales"
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\setup-database.ps1"" -MsiPath ""{app}\mysql\mysql-8.4.13.1-winx64.msi"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -ConfigDir ""{commonappdata}\HRIS\config"""; StatusMsg: "Preparing the database (MySQL is installed only if this machine has none)..."; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\init-config.ps1"" -AppDir ""{app}"" -ConfigDir ""{commonappdata}\HRIS\config"" -LogsDir ""{commonappdata}\HRIS\Logs"" -BackupsDir ""{commonappdata}\HRIS\Backups"" -TemplatePath ""{app}\config\.env.template"""; StatusMsg: "Generating configuration..."; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-service.ps1"" -AppDir ""{app}"" -NssmPath ""{app}\tools\nssm.exe"" -EnvFile ""{commonappdata}\HRIS\config\.env"" -LogsDir ""{commonappdata}\HRIS\Logs"""; StatusMsg: "Starting the backend service..."; Flags: runhidden waituntilterminated
-Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
+; Never start the app when the installation check failed: it would open on a
+; missing or unreachable database and hide the real problem.
+Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent; Check: InstallCheckPassed
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-service.ps1"" -NssmPath ""{app}\tools\nssm.exe"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISBackendService"
@@ -84,6 +100,7 @@ const
   BackendService = 'HRIS-Backend';
 
 var
+  InstallCheckFailed: Boolean;
   DbPage: TWizardPage;
   DbPortEdit: TNewEdit;
   DbPasswordEdit: TNewEdit;
@@ -410,6 +427,13 @@ begin
       Result := Result + Trim(Lines[I]) + #13#10;
 end;
 
+// Used as the Check: parameter of the "Launch" entry, so a failed check never
+// opens the app on a broken backend.
+function InstallCheckPassed: Boolean;
+begin
+  Result := not InstallCheckFailed;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   CheckCode: Integer;
@@ -423,6 +447,8 @@ begin
     Log('Installation check passed.');
     Exit;
   end;
+
+  InstallCheckFailed := True;
 
   ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
   Problems := FailedCheckLines(ReportPath);

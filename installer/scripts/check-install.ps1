@@ -90,6 +90,25 @@ function Test-TcpPort {
     }
 }
 
+# MySQL 8.4 stops with 1603 on a machine without the Microsoft Visual C++
+# 2015-2022 x64 runtime. setup-database.ps1 installs the copy shipped in
+# {app}\tools; this test only reports whether that worked.
+function Test-VcRuntimeInstalled {
+    $paths = @(
+        'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+    )
+    foreach ($path in $paths) {
+        $key = Get-ItemProperty -Path $path -ErrorAction SilentlyContinue
+        if ($key -and $key.Installed -eq 1) { return $true }
+    }
+    # Both files: vcruntime140.dll alone is the older 2015 runtime, and MySQL
+    # 8.4 needs vcruntime140_1.dll too.
+    $hasMain = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140.dll')
+    $hasExtra = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140_1.dll')
+    return ($hasMain -and $hasExtra)
+}
+
 function Get-BackendService {
     return (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
 }
@@ -236,13 +255,20 @@ foreach ($item in $requiredFiles) {
 }
 
 # --- 2. Configuration -------------------------------------------------------
+$configReadable = $true
 if (Test-Path $envPath) {
     Pass "Configuration found: $envPath"
+} elseif (Test-Path $ConfigDir) {
+    # init-config.ps1 restricts this folder to SYSTEM and Administrators, so a
+    # standard user sees the folder but not its files. "Configuration missing"
+    # would send the operator to reinstall a healthy machine.
+    $configReadable = $false
+    Warn "Cannot read the configuration in ${ConfigDir}: the folder is restricted to SYSTEM and Administrators. Run this check as administrator."
 } else {
     Fail "Configuration missing: $envPath. Re-run the setup file to generate it."
 }
 
-$envMap = Read-EnvFile -Path $envPath
+$envMap = if ($configReadable) { Read-EnvFile -Path $envPath } else { @{} }
 if ($envMap.Count -gt 0) {
     $requiredKeys = @('SESSION_SECRET', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER')
     foreach ($key in $requiredKeys) {
@@ -287,7 +313,8 @@ if ($envMap.ContainsKey('DB_PORT') -and $envMap['DB_PORT'] -match '^\d+$') { $db
 elseif ($settingsPort -gt 0) { $dbPort = $settingsPort }
 $isLocalDb = @('localhost', '127.0.0.1', '::1', '.') -contains $dbHost
 
-if (Test-TcpPort -TargetHost $dbHost -TargetPort $dbPort) {
+$dbReachable = Test-TcpPort -TargetHost $dbHost -TargetPort $dbPort
+if ($dbReachable) {
     Pass "Database server reachable at ${dbHost}:$dbPort."
 } else {
     Fail "No database server answers at ${dbHost}:$dbPort. Start the MySQL service (e.g. MySQL84) and run this check again."
@@ -311,12 +338,25 @@ if (Test-TcpPort -TargetHost $dbHost -TargetPort $dbPort) {
     } else {
         Write-Report "       No $dbSetupLog was written, so the database step did not reach its first error handler."
     }
+    if ($isLocalDb -and -not (Test-VcRuntimeInstalled)) {
+        Warn "The Microsoft Visual C++ 2015-2022 x64 runtime is not installed, and MySQL 8.4 cannot install without it. Run $AppDir\tools\vc_redist.x64.exe, then run setup again."
+    }
+    $mysqlMsi = Join-Path $AppDir 'mysql\mysql-8.4.13.1-winx64.msi'
+    if (Test-Path $mysqlMsi) {
+        Write-Report "       To install MySQL by hand, run: $mysqlMsi"
+    }
 }
 
 if ($isLocalDb) {
     $mysqlServices = @(Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue)
     if ($mysqlServices.Count -eq 0) {
-        Warn "No MySQL* Windows service is registered, but something answers on ${dbHost}:$dbPort. That is fine only if MySQL runs another way."
+        # Only claim a server answers when the port test above succeeded; the
+        # old wording printed both messages in the same report.
+        if ($dbReachable) {
+            Warn "No MySQL* Windows service is registered, but something answers on ${dbHost}:$dbPort. That is fine only if MySQL runs another way."
+        } else {
+            Warn "No MySQL* Windows service is registered and nothing answers on ${dbHost}:$dbPort. The MySQL server is not installed on this machine."
+        }
     } else {
         $stopped = @($mysqlServices | Where-Object { $_.Status -ne 'Running' })
         if ($stopped.Count -gt 0) {
@@ -362,7 +402,21 @@ if ($service) {
     if ($servicePath -and $servicePath.ToLower().IndexOf($AppDir.ToLower()) -lt 0) {
         Warn "$serviceName is registered against another installation: $servicePath"
     }
-    if ($service.Status -eq 'Running') {
+    # A service that is still starting is not a failure yet: the backend applies
+    # pending schema migrations before it listens, and on a slow machine that
+    # kept this report at "StartPending (expected Running)" for a backend that
+    # came up a minute later. Only a settled state is reported as a failure.
+    if ($service.Status -ne 'Running' -and $service.Status -notin @('Stopped', 'NotFound')) {
+        $settleDeadline = (Get-Date).AddSeconds(120)
+        while ((Get-Date) -lt $settleDeadline) {
+            Start-Sleep -Seconds 3
+            $service = Get-BackendService
+            if (-not $service -or $service.Status -eq 'Running') { break }
+            if ($service.Status -eq 'Stopped') { break }
+        }
+    }
+
+    if ($service -and $service.Status -eq 'Running') {
         Pass "$serviceName service is running."
         $serviceHealthy = $true
     } else {

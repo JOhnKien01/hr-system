@@ -268,8 +268,12 @@ if (Test-Path $envPath) {
         $isLocalEnv = @('localhost', '127.0.0.1', '::1', '.') -contains $envHost
         $fixPort = $isLocalEnv -and $MySqlPort -match '^\d+$' -and $envPort -match '^\d+$' -and [int]$envPort -ne [int]$MySqlPort
         # A verified dedicated account replaces root on an upgraded install; an
-        # account that .env already points at is left alone.
-        $fixUser = $isLocalEnv -and $appUserValue -and $envUser -and $envUser -ne $appUserValue
+        # account that .env already points at is left alone. An empty DB_USER
+        # counts as wrong: after a failed database step the previous run wrote
+        # the template defaults (empty user and password), and without this the
+        # second run kept the empty pair even though db-settings.json held a
+        # working account.
+        $fixUser = $isLocalEnv -and $appUserValue -and ($envUser -ne $appUserValue)
         if ($fixPort -or $fixUser) {
             $envLines = @(Get-Content $envPath)
             for ($i = 0; $i -lt $envLines.Count; $i++) {

@@ -16,6 +16,81 @@ trap {
     exit 1
 }
 
+# A bare "msiexec failed with code 1603" sends the operator to a multi-megabyte
+# log. Windows Installer records the real cause just before the "Return value 3"
+# marker, so quote those lines in the report (install-check.txt shows the tail of
+# setup-database.log, which is all an operator can screenshot from a locked VM).
+function Get-MsiFailureDetail {
+    param([string]$Path, [int]$Context = 12)
+    if (-not (Test-Path $Path)) { return '' }
+    try { $lines = @(Get-Content -Path $Path -ErrorAction Stop) } catch { return '' }
+    if ($lines.Count -eq 0) { return '' }
+    $index = -1
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        if ($lines[$i] -match 'Return value 3\.') { $index = $i; break }
+    }
+    if ($index -lt 0) {
+        for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+            if ($lines[$i] -match '^\s*Error \d{4}') { $index = $i; break }
+        }
+    }
+    if ($index -lt 0) { return '' }
+    $start = [Math]::Max(0, $index - $Context)
+    $picked = New-Object System.Collections.Generic.List[string]
+    for ($i = $start; $i -le $index; $i++) {
+        $line = ([string]$lines[$i]).Trim()
+        if ($line) { $picked.Add($line) | Out-Null }
+    }
+    return ($picked -join "`r`n")
+}
+
+# MySQL 8.4 ships no runtime of its own; without the VC++ 2019/2022 runtime the
+# MSI fails with 1603 and the log only says "returned actual error code".
+function Test-VcRuntime {
+    $paths = @(
+        'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+    )
+    foreach ($path in $paths) {
+        $key = Get-ItemProperty -Path $path -ErrorAction SilentlyContinue
+        if ($key -and $key.Installed -eq 1) { return $true }
+    }
+    # Secondary signal: some machines carry the runtime without the marker key.
+    # Both files are required: vcruntime140.dll alone is the older 2015 runtime,
+    # and MySQL 8.4 needs vcruntime140_1.dll as well.
+    $hasMain = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140.dll')
+    $hasExtra = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140_1.dll')
+    return ($hasMain -and $hasExtra)
+}
+
+# Setup ships vc_redist.x64.exe next to nssm.exe. Installing it here is what
+# keeps a clean machine (no Visual Studio, no MySQL) from reaching the 1603
+# state at all, instead of explaining the failure after the fact.
+function Install-VcRuntime {
+    $vcRedist = Join-Path (Split-Path $PSScriptRoot -Parent) 'tools\vc_redist.x64.exe'
+    if (-not (Test-Path $vcRedist)) {
+        return "No Visual C++ 2015-2022 x64 runtime is installed and $vcRedist is missing, so MySQL cannot install."
+    }
+
+    Write-Host 'Installing the Microsoft Visual C++ 2015-2022 x64 runtime that MySQL requires...'
+    $vcProc = Start-Process -FilePath $vcRedist -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] vc_redist.x64.exe exit code $($vcProc.ExitCode)" -Encoding UTF8 } catch {}
+
+    # 0 = installed, 1638 = a newer version is already present,
+    # 3010 = installed and Windows asks for a restart.
+    if ($vcProc.ExitCode -notin @(0, 1638, 3010)) {
+        Write-Host "vc_redist.x64.exe returned code $($vcProc.ExitCode); continuing."
+    }
+
+    # The marker key appears once the install finishes writing it.
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-VcRuntime) { return '' }
+        Start-Sleep -Seconds 2
+    }
+    return "vc_redist.x64.exe ran (exit code $($vcProc.ExitCode)) but the Visual C++ 2015-2022 x64 runtime is still not registered. Restart Windows, then run setup again."
+}
+
 $mysqlDir = Split-Path $MsiPath -Parent
 $schemaFile = Join-Path $mysqlDir 'schema.sql'
 $seedFile = Join-Path $mysqlDir 'seed.sql'
@@ -111,7 +186,11 @@ function Invoke-SqlFile {
     }
     Write-Host "Importing $SqlFile into $Database..."
     $sqlPath = $SqlFile -replace '\\','/'
-    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Port $Port -Arguments @($Database, '-e', "source $sqlPath")
+    # `source` takes the rest of the line as the file name, so the space in
+    # "C:\Program Files\DOTr HRIS" is fine - but do not add quotes: the mysql
+    # client treats them as part of the name (MySQL manual, mysql Client
+    # Commands). The character set is stated so non-ASCII seed values survive.
+    $r = Invoke-MySql -MysqlExe $MysqlExe -Password $Password -Port $Port -Arguments @('--default-character-set=utf8mb4', $Database, '-e', "source $sqlPath")
     if ($r.ExitCode -ne 0) {
         throw "Failed to import $SqlFile (exit $($r.ExitCode)): $($r.Output.Trim())"
     }
@@ -368,13 +447,78 @@ if ($portInUse) {
     throw "Something is already listening on 127.0.0.1:3306, but no MySQL* service was found. Stop that server (or register it as a service named MySQL84) and rerun setup. Nothing was installed."
 }
 
+# --- Preflight for a fresh machine ------------------------------------------
+# Windows Installer answers most environment problems with the same "1603" and a
+# log, so the three conditions that cause it on a new machine are checked first
+# and named in setup-database.log (which install-check.txt prints the tail of).
+$preflightProblems = New-Object System.Collections.Generic.List[string]
+
+# 1. A pending restart: Windows Installer refuses to run while a previous
+#    install or Windows Update waits for a reboot.
+$pendingReboot = $false
+foreach ($key in @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+)) {
+    if (Test-Path $key) { $pendingReboot = $true }
+}
+$pendingRenames = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+if ($pendingRenames) { $pendingReboot = $true }
+if ($pendingReboot) {
+    $preflightProblems.Add('Windows has a pending restart. Restart the computer, then run setup again.')
+}
+
+# 2. The Windows Installer service itself.
+$msiService = Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue
+if (-not $msiService -or $msiService.StartType -eq 'Disabled') {
+    $preflightProblems.Add('The Windows Installer service (msiserver) is missing or disabled, so no MSI can be installed.')
+}
+
+# 3. Free space on the drive that holds MySQL. Program files, the data
+#    directory (in ProgramData\HRIS) and the MSI's temporary copy add up.
+$driveLetter = (Split-Path -Qualifier $MsiPath).TrimEnd(':')
+$freeGb = 0
+$driveInfo = Get-PSDrive -Name $driveLetter -ErrorAction SilentlyContinue
+if ($driveInfo -and $driveInfo.Free) { $freeGb = [math]::Round($driveInfo.Free / 1GB, 1) }
+if ($freeGb -lt 2) {
+    $preflightProblems.Add("Only $freeGb GB of free space is left on $($driveLetter):, and MySQL plus its data files need about 2 GB.")
+}
+
+if ($preflightProblems.Count -gt 0) {
+    $joined = ($preflightProblems -join ' ')
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] $joined" -Encoding UTF8 } catch {}
+    throw "The database cannot be installed on this computer yet. $joined Nothing was installed."
+}
+
+# A clean Windows has no Visual C++ runtime, and the MySQL MSI stops with 1603
+# without it. Install the shipped redistributable first, then the database.
+if (-not (Test-VcRuntime)) {
+    $vcProblem = Install-VcRuntime
+    if ($vcProblem) { throw $vcProblem }
+    Write-Host 'Microsoft Visual C++ 2015-2022 x64 runtime is now installed.'
+}
+
 $msiLog = Join-Path $ConfigDir 'mysql-install.log'
 $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$MsiPath`" /qn /norestart /l*v `"$msiLog`"" -Wait -PassThru
 # 3010 (success, restart required) and 1641 (success, restart started) are not
 # failures; MySQL's MSI returns them on a fresh machine, and treating them as
 # errors aborted the database step before the server was initialized.
 if ($proc.ExitCode -notin @(0, 3010, 1641)) {
-    throw "msiexec failed with code $($proc.ExitCode). See $msiLog"
+    $detail = Get-MsiFailureDetail -Path $msiLog
+    $hint = ''
+    if (-not (Test-VcRuntime)) {
+        $hint = " No Microsoft Visual C++ 2015-2022 x64 runtime was found; MySQL needs it. Install vc_redist.x64.exe, then run setup again."
+    }
+    $msiService = Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue
+    if (-not $msiService -or $msiService.StartType -eq 'Disabled') {
+        $hint += ' The Windows Installer service (msiserver) is disabled; enable it and run setup again.'
+    }
+    # The MSI path is quoted so the operator can run the same installer by hand
+    # (the supported workaround when msiexec is blocked by policy).
+    if ($detail) {
+        throw "msiexec failed with code $($proc.ExitCode).$hint Cause reported by the MySQL installer:`r`n$detail`r`nFull log: $msiLog`r`nInstaller: $MsiPath"
+    }
+    throw "msiexec failed with code $($proc.ExitCode).$hint See $msiLog`r`nInstaller: $MsiPath"
 }
 if ($proc.ExitCode -in @(3010, 1641)) {
     Write-Host "MySQL MSI reported success and requests a restart (code $($proc.ExitCode)); continuing."
@@ -447,6 +591,23 @@ $r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @
 if ($r.ExitCode -ne 0) {
     throw "MySQL root password verification failed: $($r.Output.Trim())"
 }
+
+# Record the credentials as soon as they are known. Everything below can still
+# fail (schema import, user creation), and without this file a later setup run
+# would see MySQL84 with no password to log in with - the install could never be
+# repaired without re-initializing the data directory. The final write at the
+# end of this script adds the application account.
+@{
+    Installed   = $true
+    Host        = 'localhost'
+    Port        = 3306
+    Name        = 'hris'
+    User        = 'root'
+    Password    = $rootPwd
+    Service     = 'MySQL84'
+    AppUser     = 'root'
+    AppPassword = $rootPwd
+} | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
 
 $r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @('-e', 'CREATE DATABASE IF NOT EXISTS hris CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;')
 if ($r.ExitCode -ne 0) {
