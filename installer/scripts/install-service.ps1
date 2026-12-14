@@ -98,9 +98,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "nssm start failed (exit $LASTEXITCODE): $startOut`n$tail"
 }
 
-# Wait for the service to report RUNNING.
+# Wait for the service to report RUNNING. The backend applies pending schema
+# migrations before it listens, and a slow or fresh VM can take minutes over
+# ~100 migration files, so the wait is generous: a shorter one reported
+# StartPending on a machine that would have come up a minute later.
 $svcReady = $false
-$svcDeadline = (Get-Date).AddSeconds(45)
+$svcDeadline = (Get-Date).AddSeconds(150)
 while ((Get-Date) -lt $svcDeadline) {
     $s = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($s -and $s.Status -eq 'Running') { $svcReady = $true; break }
@@ -115,7 +118,7 @@ if (-not $svcReady) {
 }
 
 # Wait for health.
-$deadline = (Get-Date).AddSeconds(90)
+$deadline = (Get-Date).AddSeconds(180)
 $healthy = $false
 while ((Get-Date) -lt $deadline) {
     try {

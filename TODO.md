@@ -23,6 +23,23 @@
   `db-settings.json`, readiness success without `mysqladmin`, imported `users` table, first
   registration becomes admin, and the port-3306 guard on a machine where something else occupies
   that port.
+  **Update 2026-12-14:** the VM run failed at the MySQL MSI with `1603`; the most likely cause is a
+  missing Microsoft Visual C++ 2015-2022 x64 runtime. The setup now ships and installs
+  `vc_redist.x64.exe` before the database step (`installer/hris.iss`, `setup-database.ps1`) and
+  `install-check.txt` names the runtime and the MSI path. The next VM run should be made with a
+  rebuilt setup (`npm run installer:build`) — the current `installer/output` build predates the fix —
+  and the runtime state must be confirmed with a screenshot of `install-check.txt`.
+  **Gaps found in the 2026-12-14 audit, not fixed:** (a) an upgraded `.env` that
+  lacks `BACKUP_DIR` keeps the `# WARNING: new keys need a value` line forever, so
+  `check-install.txt` warns on every run and backups fall back to a path inside the
+  install folder; (b) `C:\ProgramData\HRIS\MySQL\Data` keeps the default ProgramData
+  ACL while `config` is locked to SYSTEM + Administrators; (c) uninstall keeps the
+  `MySQL84` service and its data directory (intentional), so a reinstall reuses that
+  server and needs `db-settings.json` to survive; (d) an existing MySQL whose root
+  password is unknown still cannot be adopted — setup reports it and stops;
+  (e) client/server mode over the LAN needs inbound firewall rules for the backend
+  port and discovery UDP 41234, and setup creates none (single-machine installs are
+  unaffected because everything goes through 127.0.0.1).
 
 - [ ] **2. Run a real upgrade end to end over an installed older build.**
   The upgrade mechanics are reviewed but not executed: same `AppId` → same directory,

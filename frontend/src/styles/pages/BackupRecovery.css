@@ -8,24 +8,9 @@
 ========================================== */
 
 /* ── Page header ───────────────────────────
-   Title/description left, primary action right.
-   The CTA reuses .settings-save-btn (Settings.css). */
-
-.backup-page-header {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 18px;
-}
-
-.backup-page-header .settings-content-title {
-    margin-bottom: 2px;
-}
-
-.backup-page-header .settings-content-description {
-    font-size: 13px;
-}
+   The title/description/action row comes from the shared
+   SettingsPageHeader (Settings.css); the CTA reuses
+   .settings-save-btn. */
 
 .backup-create-btn {
     flex-shrink: 0;

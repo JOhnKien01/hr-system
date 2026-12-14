@@ -57,7 +57,8 @@ port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTIO
 | `installer/build-env-template.js` | writes the **untracked** `installer/config/.env.bundle` (the template plus the fixed Google/SMTP values from `installer/config/.env.fixed` or `backend/.env.local`) — this is the file the setup ships as `{app}\config\.env.template` |
 | `installer/config/.env.fixed` | optional untracked override file for the fixed deployment values (Google sign-in, SMTP); wins over `backend/.env.local` |
 | `installer/mysql/mysql-8.4.x-winx64.msi` | MySQL Server payload (gitignored ~130 MB); the script refuses to compile without it |
-| `installer/tools/nssm.exe` | service manager (now tracked in git; the build fails fast if it is missing) |
+| `installer/tools/nssm.exe` | service manager (tracked in git; the build fails fast if it is missing) |
+| `installer/tools/vc_redist.x64.exe` | Microsoft Visual C++ 2015-2022 x64 runtime (tracked, ~25 MB, `https://aka.ms/vs/17/release/vc_redist.x64.exe`). `setup-database.ps1` installs it before the MySQL step, because MySQL 8.4 aborts with `1603` on a machine without it |
 | `installer/output/` | compiled installers (gitignored) |
 | `release/` | electron-builder output (gitignored) |
 
@@ -90,6 +91,8 @@ phase is also listed separately so a failure can be isolated and re-run.
   script hardcodes this path).
 - **`installer/tools/nssm.exe`** — tracked in git; the installer build aborts with a clear
   error if it is missing (see § 9).
+- **`installer/tools/vc_redist.x64.exe`** — tracked in git; the installer build aborts if it is
+  missing. It is the Visual C++ 2015-2022 x64 runtime that MySQL 8.4 needs.
 - **`installer/mysql/mysql-8.4.x-winx64.msi`** — gitignored (~130 MB). The script **refuses to
   compile** without it, so a setup that cannot provision a database is never built.
 

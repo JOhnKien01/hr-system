@@ -1,5 +1,6 @@
 import { Helmet } from "react-helmet-async";
-import { Link, Outlet, useMatch } from "react-router-dom";import {
+import { Link, Outlet, useMatch } from "react-router-dom";
+import {
   Database,
   Palette,
   ShieldCheck,
@@ -15,6 +16,8 @@ import { Link, Outlet, useMatch } from "react-router-dom";import {
 import "../styles/pages/Settings.css";
 import { useAccount } from "../context/account";
 
+// Categories are grouped by the part of the system they change. The order is
+// the reading order of the page: personal first, server-side last.
 const CATEGORY_GROUPS = [
   {
     label: "General",
@@ -80,6 +83,9 @@ export default function SettingsPage() {
             </span>
             <div>
               <h1 className="page-title">Settings</h1>
+              <p className="settings-page-subtitle">
+                Personal preferences, account security and the HR rules that every module reads.
+              </p>
             </div>
           </div>
         </div>
@@ -89,24 +95,25 @@ export default function SettingsPage() {
             {CATEGORY_GROUPS.map((group) => (
               <div key={group.label} className="settings-nav-group">
                 <div className="settings-nav-group-label">{group.label}</div>
-                {group.items.filter((item) => isAdmin || !ADMIN_ONLY_KEYS.has(item.key)).map(({ key, label, Icon, available }) => {
-                  const isActive = active === key;
-                  return (
-                    <Link
-                      key={key}
-                      to={`/settings/${key}`}
-                      className={`settings-nav-item${isActive ? " settings-nav-item-active" : ""}`}
-                    >
-                      <span className="settings-nav-icon">
-                        <Icon size={17} />
-                      </span>
-                      <span className="settings-nav-label">{label}</span>
-                      {!available && (
-                        <span className="settings-nav-badge">Coming Soon</span>
-                      )}
-                    </Link>
-                  );
-                })}
+                {group.items
+                  .filter((item) => isAdmin || !ADMIN_ONLY_KEYS.has(item.key))
+                  .map(({ key, label, Icon, available }) => {
+                    const isActive = active === key;
+                    return (
+                      <Link
+                        key={key}
+                        to={`/settings/${key}`}
+                        className={`settings-nav-item${isActive ? " settings-nav-item-active" : ""}`}
+                        aria-current={isActive ? "page" : undefined}
+                      >
+                        <span className="settings-nav-icon" aria-hidden="true">
+                          <Icon size={17} />
+                        </span>
+                        <span className="settings-nav-label">{label}</span>
+                        {!available && <span className="settings-nav-badge">Coming Soon</span>}
+                      </Link>
+                    );
+                  })}
               </div>
             ))}
           </nav>

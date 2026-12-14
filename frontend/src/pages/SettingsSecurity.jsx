@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { Lock, LockKeyhole, ShieldCheck, ShieldAlert } from "lucide-react";
+import { KeyRound, Lock, LockKeyhole, ShieldAlert, ShieldCheck, Timer } from "lucide-react";
 
 import ChangePasscodeModal from "../components/auth/ChangePasscodeModal";
 import SaveButton from "../components/ui/SaveButton";
 import AccountSecurity from "../components/account/AccountSecurity";
+import {
+  SettingsNotice,
+  SettingsPageHeader,
+  SettingsSaveBar,
+  SettingsSection,
+} from "../components/settings/SettingsBlocks";
 
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 
@@ -98,150 +104,174 @@ export default function SettingsSecurity() {
 
   return (
     <div className="settings-content-card">
-      <div className="settings-content-header">
-        <h2 className="settings-content-title">Security</h2>
-      </div>
+      <SettingsPageHeader
+        icon={<ShieldCheck size={18} />}
+        title="Security"
+        description="Protect your account and this workstation. The passcode guards the app even while your session stays open."
+        actions={
+          <span className={`settings-pill ${hasPasscode ? "settings-pill--success" : "settings-pill--warning"}`}>
+            {hasPasscode ? (
+              <>
+                <ShieldCheck size={12} aria-hidden="true" />
+                Passcode registered
+              </>
+            ) : (
+              <>
+                <ShieldAlert size={12} aria-hidden="true" />
+                No passcode
+              </>
+            )}
+          </span>
+        }
+      />
 
-      {success && <p className="settings-security-inline-success" role="status">{success}</p>}
+      {success && <SettingsNotice tone="success">{success}</SettingsNotice>}
 
-      <AccountSecurity />
+      <SettingsSection
+        icon={<KeyRound size={16} />}
+        title="Login Credentials"
+        description="The email address you sign in with, and your account password."
+        flush
+      >
+        <AccountSecurity />
+      </SettingsSection>
 
-      <div className="settings-security-section settings-security-application">
-        <div className="settings-security-section-header">
-          <h3>Application Protection</h3>
-        </div>
-
-        <div className="settings-security-grid settings-security-grid--passcode">
-          <section className="settings-security-card settings-security-card--passcode">
-            <div className="settings-security-card-header">
-              <span className="settings-security-row-icon" aria-hidden="true">
-                <LockKeyhole size={16} />
-              </span>
-              <div>
-                <h3 className="settings-retirement-section-title">Application Lock Passcode</h3>
-              </div>
-              <span className={`settings-security-status-badge ${hasPasscode ? "is-registered" : "is-unregistered"}`}>
-                {hasPasscode ? (
-                  <>
-                    <ShieldCheck size={12} aria-hidden="true" />
-                    Registered
-                  </>
-                ) : (
-                  <>
-                    <ShieldAlert size={12} aria-hidden="true" />
-                    Not Registered
-                  </>
-                )}
-              </span>
+      <SettingsSection
+        icon={<LockKeyhole size={16} />}
+        title="Application Lock"
+        description="Lock the app by hand, or let it lock itself after a set time with no activity."
+        flush
+      >
+        <div className="settings-row-list">
+          <div className="settings-control-row">
+            <div className="settings-control-body">
+              <span className="settings-control-title">Application lock passcode</span>
+              <p className="settings-control-hint">
+                Active lock type: {LOCK_TYPE_LABEL[passcodeType] || LOCK_TYPE_LABEL.alphanumeric}
+              </p>
             </div>
-
-            <div className="settings-security-status-row">
-              <span className="settings-preview-label">Active lock type</span>
-              <span className="settings-preview-hint">{LOCK_TYPE_LABEL[passcodeType] || LOCK_TYPE_LABEL.alphanumeric}</span>
-            </div>
-
-            <div className="settings-security-actions">
-              <button
-                type="button"
-                className="settings-security-primary-btn"
-                onClick={() => { setSuccess(""); setChangeOpen(true); }}
-                disabled={!hasPasscode}
-              >
-                <LockKeyhole size={16} aria-hidden="true" />
-                Change Application Lock Passcode
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <section className="settings-security-card settings-security-application-lock">
-          <h3 className="settings-retirement-section-title">Application Lock Behavior</h3>
-
-          <div className="settings-security-option-row">
-            <div className="settings-preview-label">Manual Lock</div>
             <button
               type="button"
               className="settings-security-secondary-btn"
-              onClick={lock}
+              onClick={() => {
+                setSuccess("");
+                setChangeOpen(true);
+              }}
+              disabled={!hasPasscode}
             >
-              <Lock size={16} aria-hidden="true" />
+              <LockKeyhole size={15} aria-hidden="true" />
+              Change Passcode
+            </button>
+          </div>
+
+          <div className="settings-control-row">
+            <div className="settings-control-body">
+              <span className="settings-control-title">Manual lock</span>
+              <p className="settings-control-hint">
+                Lock right now. The unlock screen asks for the passcode.
+              </p>
+            </div>
+            <button type="button" className="settings-security-secondary-btn" onClick={lock} disabled={!hasPasscode}>
+              <Lock size={15} aria-hidden="true" />
               Lock System
             </button>
           </div>
 
-          <div className="settings-security-option-row">
-            <div className="settings-preview-label">Automatic Inactivity Lock</div>
+          <div className="settings-control-row">
+            <div className="settings-control-body">
+              <span className="settings-control-title">Automatic inactivity lock</span>
+              <p className="settings-control-hint">
+                Lock the app when nobody uses it for the timeout set below.
+              </p>
+            </div>
             <button
               type="button"
               role="switch"
               aria-checked={lockEnabledDraft}
               aria-label="Toggle automatic inactivity lock"
-              className={`settings-security-switch ${lockEnabledDraft ? "is-on" : ""}`}
+              className={`settings-switch ${lockEnabledDraft ? "is-on" : ""}`}
               onClick={handleAutomaticLockToggle}
             >
-              <span className="settings-security-switch-track" aria-hidden="true">
-                <span className="settings-security-switch-thumb" />
+              <span className="settings-switch-track" aria-hidden="true">
+                <span className="settings-switch-thumb" />
               </span>
             </button>
           </div>
+        </div>
+      </SettingsSection>
 
-          <fieldset className="settings-security-option-row settings-security-timeout-choice" disabled={!lockEnabledDraft}>
-            <legend className="settings-preview-label">Inactivity Timeout</legend>
-            <div className="settings-security-quick-options" aria-label="Quick inactivity timeout options">
-              {QUICK_AUTO_LOCK_OPTIONS.map((minutes) => {
-                const selected = lockMinutesDraft === minutes;
-                return (
-                  <button
-                    key={minutes}
-                    type="button"
-                    className={`settings-security-quick-option ${selected ? "is-selected" : ""}`}
-                    aria-pressed={selected}
-                    onClick={() => handleQuickChoice(minutes)}
-                  >
-                    {minutes} min
-                  </button>
-                );
-              })}
-            </div>
-            <div className="settings-security-custom-row">
-              <label htmlFor="automatic-lock-minutes">Custom</label>
-              <input
-                id="automatic-lock-minutes"
-                className="settings-security-custom-input"
-                type="number"
-                min={1}
-                max={MAX_AUTO_LOCK_MINUTES}
-                step={1}
-                inputMode="numeric"
-                value={customMinutes}
-                onChange={handleCustomMinutesChange}
-                onBlur={handleCustomMinutesBlur}
-              />
-              <span>minutes</span>
-            </div>
-          </fieldset>
-
-          <div className="settings-security-save-row">
-            <SaveButton
-              onClick={handleSaveAutomaticLockSettings}
-              disabled={!isAutomaticLockDirty}
-              dirty={isAutomaticLockDirty}
-              busy={lockSaving}
-              failed={lockSaveFailed}
-              hintId="save-automatic-lock-hint"
-              showStatus
-            >
-              Save Changes
-            </SaveButton>
+      <SettingsSection
+        icon={<Timer size={16} />}
+        title="Inactivity Timeout"
+        description="How long the app waits before it locks itself. Pick a preset or type a value from 1 to 120 minutes."
+      >
+        <fieldset className="settings-timeout-fieldset" disabled={!lockEnabledDraft}>
+          <legend className="settings-field-label">Timeout</legend>
+          <div className="settings-security-quick-options" aria-label="Quick inactivity timeout options">
+            {QUICK_AUTO_LOCK_OPTIONS.map((minutes) => {
+              const selected = lockMinutesDraft === minutes;
+              return (
+                <button
+                  key={minutes}
+                  type="button"
+                  className={`settings-security-quick-option ${selected ? "is-selected" : ""}`}
+                  aria-pressed={selected}
+                  onClick={() => handleQuickChoice(minutes)}
+                >
+                  {minutes} min
+                </button>
+              );
+            })}
           </div>
-        </section>
-      </div>
+          <div className="settings-input-group" style={{ marginTop: 12 }}>
+            <label className="settings-field-label" htmlFor="automatic-lock-minutes" style={{ margin: 0 }}>
+              Custom
+            </label>
+            <input
+              id="automatic-lock-minutes"
+              className="settings-input"
+              type="number"
+              min={1}
+              max={MAX_AUTO_LOCK_MINUTES}
+              step={1}
+              inputMode="numeric"
+              value={customMinutes}
+              onChange={handleCustomMinutesChange}
+              onBlur={handleCustomMinutesBlur}
+            />
+            <span className="settings-input-unit">minutes</span>
+          </div>
+          {!lockEnabledDraft && (
+            <p className="settings-field-hint">Turn on automatic inactivity lock to change the timeout.</p>
+          )}
+        </fieldset>
+      </SettingsSection>
+
+      <SettingsSaveBar
+        title={isAutomaticLockDirty ? "Unsaved lock settings" : "Lock settings saved"}
+        hint="Automatic lock changes apply after saving."
+      >
+        <SaveButton
+          onClick={handleSaveAutomaticLockSettings}
+          disabled={!isAutomaticLockDirty}
+          dirty={isAutomaticLockDirty}
+          busy={lockSaving}
+          failed={lockSaveFailed}
+          hintId="save-automatic-lock-hint"
+          showStatus
+        >
+          Save Changes
+        </SaveButton>
+      </SettingsSaveBar>
 
       <ChangePasscodeModal
         open={changeOpen}
         passcodeType={passcodeType}
         onCancel={() => setChangeOpen(false)}
-        onSuccess={(message) => { setChangeOpen(false); setSuccess(message); }}
+        onSuccess={(message) => {
+          setChangeOpen(false);
+          setSuccess(message);
+        }}
       />
     </div>
   );

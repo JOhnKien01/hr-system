@@ -20,6 +20,9 @@ installer/mysql/*.msi
 installer/output/
 installer/tools/*.exe
 !installer/tools/nssm.exe
+# Shipped so the database step can install the runtime MySQL 8.4 needs; keeping
+# it in the repo means every build carries it (offline builds included).
+!installer/tools/vc_redist.x64.exe
 
 # Fixed deployment settings for the bundled env template: the values the setup
 # writes into C:\ProgramData\HRIS\config\.env (Google sign-in, SMTP). They are

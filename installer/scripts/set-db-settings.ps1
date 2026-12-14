@@ -203,16 +203,32 @@ if ($status -ne 'ok') {
     exit 1
 }
 
-$settings = @{
-    Installed = $false
-    Host      = 'localhost'
-    Port      = $Port
-    Name      = 'hris'
-    User      = 'root'
-    Password  = $password
-    Service   = $svc.Name
+# Merge into an existing file instead of replacing it. A previous setup records
+# Installed/AppUser/AppPassword there; this page only knows port and root
+# password, so a plain write silently dropped the dedicated application account
+# and sent the app back to root on the next install or upgrade.
+$settingsPath = Join-Path $ConfigDir 'db-settings.json'
+$settings = [ordered]@{
+    Installed   = $false
+    Host        = 'localhost'
+    Port        = $Port
+    Name        = 'hris'
+    User        = 'root'
+    Password    = $password
+    Service     = $svc.Name
+    AppUser     = 'root'
+    AppPassword = $password
 }
-$settings | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
+if (Test-Path $settingsPath) {
+    try {
+        $previous = Get-Content $settingsPath -Raw | ConvertFrom-Json
+        foreach ($name in @('Installed', 'AppUser', 'AppPassword')) {
+            $storedValue = $previous.$name
+            if ($null -ne $storedValue -and "$storedValue" -ne '') { $settings[$name] = $storedValue }
+        }
+    } catch {}
+}
+$settings | ConvertTo-Json | Set-Content -Path $settingsPath
 
 Write-Result @{ STATUS = 'ok'; PORT = $Port; SERVICE = $svc.Name; MESSAGE = $message }
 Write-Host "Saved MySQL settings for service '$($svc.Name)' on port $Port."

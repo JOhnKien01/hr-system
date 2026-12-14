@@ -1,79 +1,7 @@
 /* ==========================================
-   DISPLAY SETTINGS
-========================================== */
-
-.display-settings-page {
-    width: 100%;
-    max-width: none;
-    box-sizing: border-box;
-}
-
-.display-header {
-    margin-bottom: 24px;
-}
-
-.display-header h1 {
-    margin: 0 0 6px 0;
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.display-header p {
-    margin: 0;
-    font-size: 14px;
-    color: var(--text-secondary);
-}
-
-/* ==========================================
-   DISPLAY CARD
-========================================== */
-
-.display-card {
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: var(--bg-secondary);
-    padding: 20px 24px;
-    margin-bottom: 16px;
-    transition:
-        background 0.3s ease,
-        border-color 0.3s ease;
-}
-
-.display-card-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    margin-bottom: 20px;
-}
-
-.display-card-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: var(--primary-light);
-    color: var(--primary-color);
-    flex-shrink: 0;
-}
-
-.display-card-header h2 {
-    margin: 0 0 4px 0;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.display-card-header p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--text-secondary);
-}
-
-/* ==========================================
-   THEME GRID
+   THEME PICKER (Settings > Appearance)
+   The page header and the section card come
+   from Settings.css; only the picker lives here.
 ========================================== */
 
 /* Two themes, two cards — a balanced pair that fills the row instead of
@@ -82,7 +10,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-    max-width: 560px;
+    max-width: 640px;
 }
 
 .theme-card {
@@ -90,27 +18,32 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     padding: 14px;
     border: 2px solid var(--border-color);
-    border-radius: 16px;
+    border-radius: 14px;
     background: var(--bg-primary);
     cursor: pointer;
+    text-align: center;
     transition:
         border-color 0.2s ease,
-        transform 0.15s ease,
         box-shadow 0.2s ease;
 }
 
 .theme-card:hover {
     border-color: var(--primary-color);
-    transform: translateY(-2px);
-    box-shadow: var(--card-shadow-hover);
+    box-shadow: var(--card-shadow-hover, 0 14px 30px rgba(15, 23, 42, 0.1));
+}
+
+.theme-card:focus-visible {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring, rgba(37, 99, 235, 0.35));
 }
 
 .theme-card-active {
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px var(--focus-ring);
+    box-shadow: 0 0 0 3px var(--focus-ring, rgba(37, 99, 235, 0.35));
 }
 
 .theme-card-preview {
@@ -155,6 +88,14 @@
     color: var(--text-primary);
 }
 
+.theme-card-desc {
+    margin: 0;
+    max-width: 34ch;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted, #5d6b7e);
+}
+
 /* Selected indicator: a ring on every card (so nothing shifts when the
    selection moves) that fills with the accent once the card is active. */
 .theme-card-check {
@@ -187,19 +128,13 @@
     color: var(--on-accent);
 }
 
-/* ==========================================
-   RESPONSIVE
-========================================== */
-
 @media (max-width: 600px) {
-
     .theme-grid {
         gap: 10px;
     }
 
     .theme-card {
-        gap: 9px;
-
+        gap: 8px;
         padding: 10px;
     }
 
@@ -211,15 +146,21 @@
         font-size: 13px;
     }
 
+    .theme-card-desc {
+        display: none;
+    }
+
     .theme-card-check {
         top: 7px;
         right: 7px;
-
         width: 19px;
         height: 19px;
     }
+}
 
-    .display-card {
-        padding: 16px;
+@media (prefers-reduced-motion: reduce) {
+    .theme-card,
+    .theme-card-check {
+        transition: none;
     }
 }
