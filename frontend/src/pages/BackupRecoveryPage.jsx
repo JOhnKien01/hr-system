@@ -70,6 +70,21 @@ export default function BackupRecoveryPage() {
   const contextMenuRef = useRef(null);
   const [confirmState, setConfirmState] = useState(null);
 
+  // Google answers "invalid_grant" when the stored grant is gone (expired, or
+  // access was revoked). Retrying with the same token cannot work, so the panel
+  // goes back to "not connected" and the reason is shown once.
+  const handleCloudError = (err, fallback) => {
+    if (err?.code === "google_reconnect_required") {
+      setCloudStatus((previous) => ({ ...previous, connected: false }));
+      setCloudBackups([]);
+      showError("Google Drive access expired or was revoked. Connect Google Drive again.", {
+        key: "cloud-reconnect",
+      });
+      return;
+    }
+    showError(err?.message || fallback);
+  };
+
   const loadBackups = async () => {
     setLoading(true);
     try {
@@ -118,7 +133,7 @@ export default function BackupRecoveryPage() {
           setCloudBackups([]);
         }
       } catch (err) {
-        showError(err.message || "Could not load cloud backups.");
+        handleCloudError(err, "Could not load cloud backups.");
       } finally {
         setCloudLoading(false);
       }
@@ -194,7 +209,7 @@ export default function BackupRecoveryPage() {
       const { url } = await connectCloud();
       window.location.href = url;
     } catch (err) {
-      showError(err.message || "Could not connect to Google Drive.");
+      handleCloudError(err, "Could not connect to Google Drive.");
     }
   };
 
@@ -205,7 +220,7 @@ export default function BackupRecoveryPage() {
       setCloudBackups([]);
       showSuccess("Google Drive disconnected.");
     } catch (err) {
-      showError(err.message || "Could not disconnect Google Drive.");
+      showError(err?.message || "Could not disconnect Google Drive.");
     }
   };
 
@@ -230,7 +245,7 @@ export default function BackupRecoveryPage() {
         status: "synced",
       })));
     } catch (err) {
-      showError(err.message || "Cloud upload failed.");
+      handleCloudError(err, "Cloud upload failed.");
     } finally {
       setUploading(false);
     }
@@ -251,7 +266,7 @@ export default function BackupRecoveryPage() {
           setConfirmState(null);
           showDelete(`Cloud backup ${file.id} deleted.`, { key: "cloud-delete" });
         } catch (err) {
-          showError(err.message || "Could not delete cloud backup.");
+          handleCloudError(err, "Could not delete cloud backup.");
         } finally {
           setConfirmBusy(false);
         }
@@ -318,7 +333,7 @@ export default function BackupRecoveryPage() {
       showSuccess(`Uploaded ${uploaded}, skipped ${skipped} (already synced).`);
       setSelectedIds(new Set());
     } catch (err) {
-      showError(err.message || "Cloud upload failed.");
+      handleCloudError(err, "Cloud upload failed.");
     } finally {
       setUploading(false);
     }
@@ -368,7 +383,7 @@ export default function BackupRecoveryPage() {
           setConfirmState(null);
           showDelete(`${ids.length} cloud backup(s) deleted.`, { key: "cloud-bulk-delete" });
         } catch (err) {
-          showError(err.message || "Could not delete cloud backups.");
+          handleCloudError(err, "Could not delete cloud backups.");
         } finally {
           setConfirmBusy(false);
         }
@@ -398,7 +413,7 @@ export default function BackupRecoveryPage() {
           setActiveTab("local");
           await loadBackups();
         } catch (err) {
-          showError(err.message || "Retrieve failed.");
+          handleCloudError(err, "Retrieve failed.");
         } finally {
           setRetrieving(false);
           setConfirmBusy(false);
@@ -463,7 +478,7 @@ export default function BackupRecoveryPage() {
           setActiveTab("local");
           await loadBackups();
         } catch (err) {
-          showError(err.message || "Retrieve failed.");
+          handleCloudError(err, "Retrieve failed.");
         } finally {
           setRetrieving(false);
           setConfirmBusy(false);

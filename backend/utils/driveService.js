@@ -80,15 +80,65 @@ async function exchangeCode(code, redirectUri) {
   return tokens;
 }
 
+// Google answers `invalid_grant` when a stored refresh token has expired or was
+// revoked (a consent screen left in "Testing" mode expires refresh tokens after
+// 7 days, a changed password or a removed grant does the same). The token can
+// never work again, so it is dropped and the operator is asked to reconnect —
+// forwarding the raw string left the page showing only "invalid_grant".
+function isInvalidGrant(err) {
+  const candidates = [
+    err && err.message,
+    err && err.code,
+    err && err.response && err.response.data && err.response.data.error,
+    err && err.response && err.response.data && err.response.data.error_description,
+  ];
+  return candidates.some((value) => typeof value === 'string' && /invalid_grant/i.test(value));
+}
+
+function clearStoredToken() {
+  try {
+    for (const file of [TOKEN_FILE, LEGACY_TOKEN_FILE]) {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    }
+    fs.mkdirSync(path.dirname(DISCONNECT_FLAG), { recursive: true });
+    fs.writeFileSync(DISCONNECT_FLAG, new Date().toISOString());
+  } catch {}
+}
+
+function reconnectRequiredError() {
+  const err = new Error('Google Drive access expired or was revoked. Connect Google Drive again.');
+  err.code = 'google_reconnect_required';
+  err.status = 409;
+  return err;
+}
+
 async function getAccessToken() {
   const refreshToken = loadRefreshToken();
   if (!refreshToken) throw new Error('Google Drive is not connected.');
   const { clientId, clientSecret } = getGoogleConfig();
   const client = new OAuth2Client(clientId, clientSecret);
   client.setCredentials({ refresh_token: refreshToken });
-  const { token } = await client.getAccessToken();
+  let token;
+  try {
+    ({ token } = await client.getAccessToken());
+  } catch (err) {
+    if (isInvalidGrant(err)) {
+      clearStoredToken();
+      throw reconnectRequiredError();
+    }
+    throw err;
+  }
   if (!token) throw new Error('Could not obtain Google Drive access token.');
   return token;
+}
+
+// A Drive call that answers 401 means the access token was refused (revoked
+// grant), which is the same situation as invalid_grant on refresh.
+function ensureAuthorized(res) {
+  if (res.status === 401) {
+    clearStoredToken();
+    throw reconnectRequiredError();
+  }
 }
 
 async function ensureFolder() {
@@ -97,6 +147,7 @@ async function ensureFolder() {
   const q = `name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
   const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name)`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  ensureAuthorized(res);
   const data = await res.json();
   if (Array.isArray(data.files) && data.files.length) return data.files[0].id;
   // create
@@ -130,6 +181,7 @@ async function uploadBackup(filePath, fileName) {
     },
     body,
   });
+  ensureAuthorized(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error?.message || 'Drive upload failed.');
   return data;
@@ -141,6 +193,7 @@ async function listCloudBackups() {
   const q = `'${folderId}' in parents and trashed=false`;
   const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,createdTime,md5Checksum)&orderBy=createdTime desc`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  ensureAuthorized(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error?.message || 'Drive list failed.');
   return Array.isArray(data.files) ? data.files : [];
@@ -152,6 +205,7 @@ async function deleteCloudBackup(fileId) {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
+  ensureAuthorized(res);
   if (!res.ok && res.status !== 204) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error?.message || 'Drive delete failed.');
@@ -164,6 +218,7 @@ async function downloadCloudBackup(fileId) {
   const res = await fetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  ensureAuthorized(res);
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error?.message || 'Drive download failed.');

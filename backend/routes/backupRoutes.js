@@ -88,6 +88,16 @@ router.post('/:id/restore', async (req, res, next) => {
   }
 });
 
+// A revoked or expired Google grant is not a server fault: it needs the Connect
+// button, and the browser shows the message, so it is sent as 409 with a code
+// the page can act on instead of a bare 500 carrying Google's "invalid_grant".
+function sendDriveError(res, err, fallback) {
+  const body = { error: err?.message || fallback };
+  if (err?.code) body.code = err.code;
+  if (err?.code === 'google_reconnect_required') return res.status(409).json(body);
+  return res.status(500).json(body);
+}
+
 // ── Google Drive cloud backups ──────────────────────────────────────────────
 router.get('/cloud/status', async (_req, res) => {
   return res.json({
@@ -138,7 +148,7 @@ router.get('/cloud', async (_req, res, next) => {
     const files = await driveService.listCloudBackups();
     return res.json({ backups: files });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Could not list cloud backups.' });
+    return sendDriveError(res, err, 'Could not list cloud backups.');
   }
 });
 
@@ -151,7 +161,7 @@ router.post('/cloud/upload', async (req, res, next) => {
     const uploaded = await driveService.uploadBackup(filePath, fileName);
     return res.status(201).json({ file: uploaded });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Cloud upload failed.' });
+    return sendDriveError(res, err, 'Cloud upload failed.');
   }
 });
 
@@ -170,7 +180,7 @@ router.post('/cloud/bulk-delete', async (req, res, next) => {
     }
     return res.json({ ok: true, results });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Bulk cloud delete failed.' });
+    return sendDriveError(res, err, 'Bulk cloud delete failed.');
   }
 });
 
@@ -189,7 +199,7 @@ router.post('/cloud/bulk-retrieve', async (req, res, next) => {
     }
     return res.json({ ok: true, results });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Bulk cloud retrieve failed.' });
+    return sendDriveError(res, err, 'Bulk cloud retrieve failed.');
   }
 });
 
@@ -198,7 +208,7 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
     await driveService.deleteCloudBackup(req.params.fileId);
     return res.json({ ok: true });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Cloud delete failed.' });
+    return sendDriveError(res, err, 'Cloud delete failed.');
   }
 });
 
@@ -207,7 +217,7 @@ router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
     const backup = await backupService.retrieveCloudBackup(req.params.fileId);
     return res.status(201).json({ backup });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Retrieve failed.' });
+    return sendDriveError(res, err, 'Retrieve failed.');
   }
 });
 

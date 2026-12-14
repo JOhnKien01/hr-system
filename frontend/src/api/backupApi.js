@@ -4,7 +4,12 @@ const BASE = `${API_URL}/backups`;
 
 async function readError(response, fallback) {
   const data = await response.json().catch(() => ({}));
-  return new Error(data.error || data.message || fallback);
+  const error = new Error(data.error || data.message || fallback);
+  // Keep the server's machine-readable code: the Backup page needs
+  // "google_reconnect_required" to offer the Connect button instead of a retry.
+  if (data.code) error.code = data.code;
+  error.status = response.status;
+  return error;
 }
 
 export async function listBackups() {
