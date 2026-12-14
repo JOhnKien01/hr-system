@@ -1,4 +1,8 @@
 const express = require('express');
+const path = require('node:path');
+const fs = require('node:fs');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { requireSession } = require('../middleware/auth');
@@ -16,6 +20,10 @@ const { logSystemEvent } = require('../utils/auditLogger');
 
 const router = express.Router();
 const log = createLogger('admin');
+const execFileAsync = promisify(execFile);
+
+// Name fixed in installer/scripts/install-service.ps1; never taken from input.
+const SERVICE_NAME = 'HRIS-Backend';
 
 function requireAdmin(req, res, next) {
   if (req.user?.role !== 'admin') {
@@ -326,6 +334,171 @@ router.patch('/users/:id/role', requirePasscodeForDestructiveAction, async (req,
     return res.json({ ok: true, userId, role: newRole });
   } catch (err) {
     return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Configuration view (Settings -> Configuration)
+//
+// Read-only, admin-only operational information. Nothing here may return a
+// secret: the database password, SESSION_SECRET and BACKUP_ENCRYPTION_KEY are
+// never read, so they cannot leak through this endpoint or into the renderer.
+// ---------------------------------------------------------------------------
+
+// Short, actionable wording for the common connection failures. The full error
+// goes to the backend log; the response keeps the operator out of a stack trace.
+const DB_ERROR_HINTS = {
+  ECONNREFUSED: 'The database server refused the connection. Check that the MySQL service runs and that the port is right.',
+  ETIMEDOUT: 'The database server did not answer in time.',
+  PROTOCOL_CONNECTION_LOST: 'The database server closed the connection.',
+  ER_ACCESS_DENIED_ERROR: 'The database rejected the user name or password in the configuration file.',
+  ER_BAD_DB_ERROR: 'The configured database does not exist on the server.',
+  ENOTFOUND: 'The database host name could not be resolved.',
+  EHOSTUNREACH: 'The database host cannot be reached from this computer.',
+};
+
+function describeDbError(err) {
+  const code = String(err?.code || '');
+  if (DB_ERROR_HINTS[code]) return DB_ERROR_HINTS[code];
+  return `Database error${code ? ` (${code})` : ''}. See the backend log for details.`;
+}
+
+// The installed app reads its settings from the env file named by ENV_FILE (set
+// on the HRIS-Backend service). A dev run has none, so the page says so instead
+// of inventing a path.
+function resolveEnvFile() {
+  const raw = String(process.env.ENV_FILE || '').trim();
+  if (!raw) return null;
+  return path.resolve(raw);
+}
+
+// Marker written by installer/scripts/init-config.ps1 (TODO.md item 11).
+function readConfigVersion(envFile) {
+  if (!envFile) return { available: false, version: null, writtenAt: null, appVersion: null };
+  const file = path.join(path.dirname(envFile), 'config-version.json');
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return {
+      available: true,
+      file,
+      version: Number.isFinite(Number(data.configVersion)) ? Number(data.configVersion) : null,
+      writtenAt: data.writtenAt || null,
+      appVersion: data.appVersion || null,
+      lastRun: data.lastRun || null,
+      addedKeys: Array.isArray(data.addedKeys) ? data.addedKeys : [],
+      pendingKeys: Array.isArray(data.pendingKeys) ? data.pendingKeys : [],
+    };
+  } catch {
+    return { available: false, file, version: null, writtenAt: null, appVersion: null };
+  }
+}
+
+// `sc query` works without admin rights and only reports what Windows already
+// knows; on a dev machine the service simply is not installed.
+async function readServiceStatus() {
+  if (process.platform !== 'win32') {
+    return { name: SERVICE_NAME, status: 'unavailable', detail: 'Service status is only available on Windows.' };
+  }
+  try {
+    const { stdout } = await execFileAsync('sc.exe', ['query', SERVICE_NAME], {
+      windowsHide: true,
+      timeout: 5000,
+    });
+    const state = /STATE\s*:\s*\d+\s+([A-Z_]+)/.exec(stdout || '');
+    return { name: SERVICE_NAME, status: state ? state[1].toLowerCase() : 'unknown', detail: null };
+  } catch (err) {
+    // 1060 = the service does not exist.
+    if (/1060/.test(`${err?.stdout || ''}${err?.stderr || ''}${err?.message || ''}`)) {
+      return { name: SERVICE_NAME, status: 'not-installed', detail: null };
+    }
+    log.warn('service_status_unavailable', { error: String(err?.message || err) });
+    return { name: SERVICE_NAME, status: 'unknown', detail: 'Windows did not report a state for the service.' };
+  }
+}
+
+router.get('/configuration', async (_req, res, next) => {
+  try {
+    const envFile = resolveEnvFile();
+    const configuration = readConfigVersion(envFile);
+    const database = {
+      host: process.env.DB_HOST || 'localhost',
+      port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
+      name: process.env.DB_NAME || 'hris',
+      user: process.env.DB_USER || 'root',
+      connected: false,
+      serverVersion: null,
+      schema: { lastMigration: null },
+      error: null,
+    };
+
+    try {
+      const [rows] = await pool.query('SELECT VERSION() AS version, DATABASE() AS name');
+      database.connected = true;
+      database.serverVersion = rows[0]?.version || null;
+      if (rows[0]?.name) database.name = rows[0].name;
+      try {
+        const [migrations] = await pool.query(
+          'SELECT filename, applied_at FROM schema_migrations ORDER BY applied_at DESC, filename DESC LIMIT 1'
+        );
+        database.schema.lastMigration = migrations.length
+          ? { filename: migrations[0].filename, appliedAt: migrations[0].applied_at }
+          : null;
+      } catch {
+        // No ledger yet: the build has not migrated this database.
+      }
+    } catch (err) {
+      log.error('configuration_db_check_failed', { error: err?.code || err?.message || String(err) });
+      database.error = describeDbError(err);
+    }
+
+    const version = process.env.APP_VERSION || null;
+    return res.json({
+      application: {
+        version,
+        environment: process.env.NODE_ENV || 'development',
+        startedAt: new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
+        uptimeSeconds: Math.round(process.uptime()),
+      },
+      backend: {
+        port: process.env.PORT ? Number(process.env.PORT) : null,
+        envFile,
+      },
+      database,
+      configuration: {
+        ...configuration,
+        // A stale service and a stale .env are different problems; say which.
+        appVersionMatches:
+          Boolean(version && configuration.appVersion)
+            ? version === configuration.appVersion
+            : null,
+      },
+      service: await readServiceStatus(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// "Test database connection": a real round trip with the credentials this
+// process is using, so a wrong password in .env shows up before the next
+// restart. Only the latency and the server version come back.
+router.post('/configuration/test-database', async (_req, res, next) => {
+  const startedAt = Date.now();
+  try {
+    const [rows] = await pool.query('SELECT VERSION() AS version, DATABASE() AS name');
+    return res.json({
+      ok: true,
+      latencyMs: Date.now() - startedAt,
+      serverVersion: rows[0]?.version || null,
+      database: rows[0]?.name || null,
+    });
+  } catch (err) {
+    log.error('configuration_db_test_failed', { error: err?.code || err?.message || String(err) });
+    return res.status(503).json({
+      ok: false,
+      latencyMs: Date.now() - startedAt,
+      error: describeDbError(err),
+    });
   }
 });
 
