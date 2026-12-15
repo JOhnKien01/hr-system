@@ -10,13 +10,15 @@ import {
   Check,
   Download,
   Database,
+  FileDown,
+  FileUp,
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { SettingsPageHeader } from "../components/settings/SettingsBlocks";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
-import { listBackups, createBackup, deleteBackup, deleteBackups, restoreLocalBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, deleteCloudBackups, retrieveCloudBackup, retrieveCloudBackups } from "../api/backupApi";
+import { listBackups, createBackup, deleteBackup, deleteBackups, restoreLocalBackup, exportBackupFile, importBackupFile, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, deleteCloudBackups, retrieveCloudBackup, retrieveCloudBackups } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
 
 function formatRelativeTime(timestamp) {
@@ -50,6 +52,24 @@ function normalizeBackup(b) {
   };
 }
 
+// Cloud files are `.hrisbackup` transfer files now; older uploads used
+// `.sql.gz.enc` and may still be listed from Google Drive.
+const CLOUD_BACKUP_EXT = /\.(hrisbackup|sql\.gz\.enc)$/i;
+
+function mapCloudFiles(files) {
+  return files.map((f) => {
+    const legacy = /\.sql\.gz\.enc$/i.test(String(f.name || ""));
+    return {
+      id: f.id,
+      label: String(f.name || f.id).replace(CLOUD_BACKUP_EXT, ""),
+      createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
+      size: (Number(f.size) || 0) / (1024 * 1024),
+      status: legacy ? "legacy" : "synced",
+      legacy,
+    };
+  });
+}
+
 export default function BackupRecoveryPage() {
   const [backups, setBackups] = useState([]);
   const [restoreLogs, setRestoreLogs] = useState([]);
@@ -69,6 +89,12 @@ export default function BackupRecoveryPage() {
   const [contextMenu, setContextMenu] = useState(null);
   const contextMenuRef = useRef(null);
   const [confirmState, setConfirmState] = useState(null);
+  const [transferDialog, setTransferDialog] = useState(null);
+  const [transferPassphrase, setTransferPassphrase] = useState("");
+  const [transferConfirm, setTransferConfirm] = useState("");
+  const [transferFile, setTransferFile] = useState(null);
+  const [transferError, setTransferError] = useState("");
+  const [transferBusy, setTransferBusy] = useState(false);
 
   // Google answers "invalid_grant" when the stored grant is gone (expired, or
   // access was revoked). Retrying with the same token cannot work, so the panel
@@ -122,13 +148,7 @@ export default function BackupRecoveryPage() {
         setCloudStatus(status);
         if (status.connected) {
           const files = await listCloudBackups();
-          setCloudBackups(files.map((f) => ({
-            id: f.id,
-            label: String(f.name || f.id).replace(/\.sql\.gz\.enc$/i, ""),
-            createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
-            size: (Number(f.size) || 0) / (1024 * 1024),
-            status: "synced",
-          })));
+          setCloudBackups(mapCloudFiles(files));
         } else {
           setCloudBackups([]);
         }
@@ -224,32 +244,7 @@ export default function BackupRecoveryPage() {
     }
   };
 
-  const handleUploadBackup = async (id) => {
-    if (uploading) return;
-    setUploading(true);
-    try {
-      const cloudFiles = await listCloudBackups();
-      const already = cloudFiles.some((f) => String(f.name || "").replace(/\.sql\.gz\.enc$/i, "") === String(id));
-      if (already) {
-        showSuccess(`Backup ${id} is already synced to cloud.`);
-        return;
-      }
-      await uploadCloudBackup(id);
-      showSuccess(`Backup ${id} uploaded to cloud.`);
-      const files = await listCloudBackups();
-      setCloudBackups(files.map((f) => ({
-        id: f.id,
-        label: String(f.name || f.id).replace(/\.sql\.gz\.enc$/i, ""),
-        createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
-        size: (Number(f.size) || 0) / (1024 * 1024),
-        status: "synced",
-      })));
-    } catch (err) {
-      handleCloudError(err, "Cloud upload failed.");
-    } finally {
-      setUploading(false);
-    }
-  };
+  const handleUploadBackup = (id) => openCloudUploadDialog([id]);
 
   const requestDeleteCloud = (file) =>
     setConfirmState({
@@ -305,38 +300,9 @@ export default function BackupRecoveryPage() {
     });
   };
 
-  const handleUploadSelected = async () => {
-    if (!selectedIds.size || uploading) return;
-    setUploading(true);
-    try {
-      const cloudFiles = await listCloudBackups();
-      const cloudNames = new Set(cloudFiles.map((f) => String(f.name || "").replace(/\.sql\.gz\.enc$/i, "")));
-      const ids = [...selectedIds];
-      let uploaded = 0;
-      let skipped = 0;
-      for (const id of ids) {
-        if (cloudNames.has(String(id))) {
-          skipped += 1;
-          continue;
-        }
-        await uploadCloudBackup(id);
-        uploaded += 1;
-      }
-      const files = await listCloudBackups();
-      setCloudBackups(files.map((f) => ({
-        id: f.id,
-        label: String(f.name || f.id).replace(/\.sql\.gz\.enc$/i, ""),
-        createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
-        size: (Number(f.size) || 0) / (1024 * 1024),
-        status: "synced",
-      })));
-      showSuccess(`Uploaded ${uploaded}, skipped ${skipped} (already synced).`);
-      setSelectedIds(new Set());
-    } catch (err) {
-      handleCloudError(err, "Cloud upload failed.");
-    } finally {
-      setUploading(false);
-    }
+  const handleUploadSelected = () => {
+    if (!selectedIds.size) return;
+    openCloudUploadDialog([...selectedIds]);
   };
 
   const handleDeleteSelected = () => {
@@ -393,33 +359,164 @@ export default function BackupRecoveryPage() {
 
   const handleRetrieveSelectedCloud = () => {
     if (!selectedCloudIds.size) return;
-    const ids = [...selectedCloudIds];
-    setConfirmState({
-      title: "Retrieve selected cloud backups to local?",
-      subject: `${ids.length} cloud backup(s)`,
-      message: "This will download the selected snapshots and save them as local backups. It will not change the current database.",
-      confirmLabel: "Retrieve",
-      danger: false,
-      onConfirm: async () => {
-        if (retrieving) return;
-        setRetrieving(true);
-        setConfirmBusy(true);
-        try {
-          const res = await retrieveCloudBackups(ids);
-          const okCount = (res?.results || []).filter((r) => r.ok).length;
-          setSelectedCloudIds(new Set());
-          setConfirmState(null);
-          showSuccess(`Retrieved ${okCount} cloud backup(s) to local.`);
-          setActiveTab("local");
-          await loadBackups();
-        } catch (err) {
-          handleCloudError(err, "Retrieve failed.");
-        } finally {
-          setRetrieving(false);
-          setConfirmBusy(false);
+    openCloudRetrieveDialog(
+      [...selectedCloudIds],
+      `${selectedCloudIds.size} cloud backup(s)`
+    );
+  };
+
+  const openExportDialog = (backup) => {
+    setTransferDialog({ mode: "export", backup });
+    setTransferPassphrase("");
+    setTransferConfirm("");
+    setTransferFile(null);
+    setTransferError("");
+  };
+
+  const openImportDialog = () => {
+    setTransferDialog({ mode: "import" });
+    setTransferPassphrase("");
+    setTransferConfirm("");
+    setTransferFile(null);
+    setTransferError("");
+  };
+
+  const openCloudUploadDialog = (ids) => {
+    setTransferDialog({ mode: "cloud-upload", ids });
+    setTransferPassphrase("");
+    setTransferConfirm("");
+    setTransferFile(null);
+    setTransferError("");
+  };
+
+  const openCloudRetrieveDialog = (ids, label) => {
+    const legacyOnly = ids.length > 0 && ids.every(
+      (id) => cloudBackups.find((b) => b.id === id)?.legacy
+    );
+    setTransferDialog({ mode: "cloud-retrieve", ids, label, legacyOnly });
+    setTransferPassphrase("");
+    setTransferConfirm("");
+    setTransferFile(null);
+    setTransferError("");
+  };
+
+  const closeTransferDialog = () => {
+    if (transferBusy) return;
+    setTransferDialog(null);
+    setTransferError("");
+  };
+
+  const handleTransferConfirm = async () => {
+    if (!transferDialog || transferBusy) return;
+    const mode = transferDialog.mode;
+    const needsPassphrase = !(mode === "cloud-retrieve" && transferDialog.legacyOnly);
+    if (needsPassphrase && transferPassphrase.length < 8) {
+      setTransferError("Use a passphrase with at least 8 characters.");
+      return;
+    }
+
+    if (mode === "export" || mode === "cloud-upload") {
+      if (transferPassphrase !== transferConfirm) {
+        setTransferError("The two passphrases do not match.");
+        return;
+      }
+    }
+
+    if (mode === "import" && !transferFile) {
+      setTransferError("Choose a transfer file first.");
+      return;
+    }
+
+    setTransferBusy(true);
+    setTransferError("");
+    try {
+      if (mode === "export") {
+        const blob = await exportBackupFile(transferDialog.backup.id, transferPassphrase);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${transferDialog.backup.id}.hrisbackup`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTransferDialog(null);
+        showSuccess(`Transfer file for ${transferDialog.backup.id} saved.`);
+        return;
+      }
+
+      if (mode === "import") {
+        const imported = await importBackupFile(transferFile, transferPassphrase);
+        const result = await restoreLocalBackup(imported.id);
+        setTransferDialog(null);
+        showSuccess(
+          `Restored from ${imported.id}. Safety backup ${result?.safetyBackup?.id || ""} created. Sign in again with the account from the backup.`.trim()
+        );
+        // The restored dump carries its own users and sessions, so the current
+        // session usually no longer exists. Return to the sign-in page.
+        setTimeout(() => window.location.assign("/"), 2500);
+        return;
+      }
+
+      if (mode === "cloud-upload") {
+        const ids = transferDialog.ids || [];
+        setUploading(true);
+        const cloudFiles = await listCloudBackups();
+        const cloudNames = new Set(cloudFiles.map((f) => String(f.name || "")));
+        let uploaded = 0;
+        let skipped = 0;
+        for (const id of ids) {
+          if (cloudNames.has(`${id}.hrisbackup`)) {
+            skipped += 1;
+            continue;
+          }
+          await uploadCloudBackup(id, transferPassphrase);
+          uploaded += 1;
         }
-      },
-    });
+        const files = await listCloudBackups();
+        setCloudBackups(mapCloudFiles(files));
+        setTransferDialog(null);
+        setSelectedIds(new Set());
+        if (ids.length === 1) {
+          if (uploaded) showSuccess(`Backup ${ids[0]} uploaded to cloud.`);
+          else showSuccess(`Backup ${ids[0]} is already synced to cloud.`);
+        } else {
+          showSuccess(`Uploaded ${uploaded}, skipped ${skipped} (already synced).`);
+        }
+        return;
+      }
+
+      if (mode === "cloud-retrieve") {
+        const ids = transferDialog.ids || [];
+        setRetrieving(true);
+        let okCount = 0;
+        if (ids.length === 1) {
+          const retrieved = await retrieveCloudBackup(ids[0], transferPassphrase);
+          setTransferDialog(null);
+          showSuccess(`Retrieved cloud backup as local backup ${retrieved?.id || ""}.`.trim());
+        } else {
+          const res = await retrieveCloudBackups(ids, transferPassphrase);
+          okCount = (res?.results || []).filter((r) => r.ok).length;
+          setTransferDialog(null);
+          showSuccess(`Retrieved ${okCount} cloud backup(s) to local.`);
+          setSelectedCloudIds(new Set());
+        }
+        setActiveTab("local");
+        await loadBackups();
+        return;
+      }
+    } catch (err) {
+      if (err?.code === "google_reconnect_required") {
+        handleCloudError(err);
+        setTransferDialog(null);
+      } else {
+        setTransferError(err.message || "Could not complete the request.");
+      }
+    } finally {
+      setUploading(false);
+      setRetrieving(false);
+      setTransferBusy(false);
+    }
   };
 
   const handleRestoreLocal = (backup) =>
@@ -427,7 +524,7 @@ export default function BackupRecoveryPage() {
       title: "Restore from this backup?",
       subject: backup.id,
       message:
-        "This will replace the current database with the selected snapshot. A safety backup of the current state will be created first. This cannot be undone.",
+        "This will replace the current database with the selected snapshot. A safety backup of the current state will be created first. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
       confirmLabel: "Restore",
       danger: true,
       onConfirm: async () => {
@@ -447,9 +544,11 @@ export default function BackupRecoveryPage() {
           ]);
           setConfirmState(null);
           showSuccess(
-            `Restored from ${backup.id}. Safety backup ${result?.safetyBackup?.id || ""} created.`.trim()
+            `Restored from ${backup.id}. Safety backup ${result?.safetyBackup?.id || ""} created. Sign in again with the account from the backup.`.trim()
           );
-          await loadBackups();
+          // The restored dump replaces users and sessions, so the current
+          // session usually disappears. Return to the sign-in page.
+          setTimeout(() => window.location.assign("/"), 2500);
         } catch (err) {
           showError(err.message || "Restore failed.");
         } finally {
@@ -460,31 +559,7 @@ export default function BackupRecoveryPage() {
     });
 
   const handleRetrieveCloud = (file) =>
-    setConfirmState({
-      title: "Retrieve this cloud backup to local?",
-      subject: file.label || file.id,
-      message:
-        "This will download the selected snapshot from Google Drive and save it as a local backup. It will not change the current database. You can then restore it from the Local backups tab.",
-      confirmLabel: "Retrieve",
-      danger: false,
-      onConfirm: async () => {
-        if (retrieving) return;
-        setRetrieving(true);
-        setConfirmBusy(true);
-        try {
-          const retrieved = await retrieveCloudBackup(file.id);
-          setConfirmState(null);
-          showSuccess(`Retrieved cloud backup as local backup ${retrieved?.id || ""}.`.trim());
-          setActiveTab("local");
-          await loadBackups();
-        } catch (err) {
-          handleCloudError(err, "Retrieve failed.");
-        } finally {
-          setRetrieving(false);
-          setConfirmBusy(false);
-        }
-      },
-    });
+    openCloudRetrieveDialog([file.id], file.label || file.id);
 
   const requestDelete = (backup) =>
     setConfirmState({
@@ -509,6 +584,36 @@ export default function BackupRecoveryPage() {
       },
     });
 
+  const transferMode = transferDialog?.mode;
+  const isNewPassphrase = transferMode === "export" || transferMode === "cloud-upload";
+  const needsTransferPassphrase = !(transferMode === "cloud-retrieve" && transferDialog?.legacyOnly);
+  const transferTitles = {
+    export: "Save a transfer file",
+    import: "Restore from a file",
+    "cloud-upload": "Upload to Google Drive",
+    "cloud-retrieve": "Retrieve from Google Drive",
+  };
+  const transferMessages = {
+    export:
+      "The file is protected by a passphrase you choose. Use it to move this backup to another computer, then restore it there with the same passphrase.",
+    import:
+      "Choose a transfer file from your old computer and enter its passphrase. The current database is replaced after a safety backup is created. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
+    "cloud-upload":
+      "The cloud copy is locked with a passphrase you choose. Use the same passphrase to retrieve it on another computer.",
+    "cloud-retrieve":
+      "Enter the passphrase used when this backup was uploaded. The snapshot is saved as a local backup; it does not change the current database yet.",
+  };
+  const transferMessage =
+    transferMode === "cloud-retrieve" && transferDialog?.legacyOnly
+      ? "This backup was uploaded by an older version and uses this computer's key. The snapshot is saved as a local backup; it does not change the current database yet."
+      : transferMessages[transferMode] || "";
+  const transferLabels = {
+    export: "Create file",
+    import: "Restore",
+    "cloud-upload": "Upload",
+    "cloud-retrieve": "Retrieve",
+  };
+
   return (
     <>
       <Helmet>
@@ -521,15 +626,25 @@ export default function BackupRecoveryPage() {
           title="Backup & Restore"
           description="Snapshot the database, keep copies on this computer and in Google Drive, and restore a known good state when you need it."
           actions={
-            <button
-              type="button"
-              className="settings-save-btn backup-create-btn"
-              onClick={handleCreateBackup}
-              disabled={creating}
-            >
-              <Plus size={16} />
-              {creating ? "Creating…" : "Create Backup"}
-            </button>
+            <div className="backup-header-actions">
+              <button
+                type="button"
+                className="settings-save-btn settings-save-btn--ghost"
+                onClick={openImportDialog}
+              >
+                <FileUp size={16} />
+                Restore from file
+              </button>
+              <button
+                type="button"
+                className="settings-save-btn backup-create-btn"
+                onClick={handleCreateBackup}
+                disabled={creating}
+              >
+                <Plus size={16} />
+                {creating ? "Creating…" : "Create Backup"}
+              </button>
+            </div>
           }
         />
 
@@ -660,6 +775,15 @@ export default function BackupRecoveryPage() {
                           onClick={() => handleRestoreLocal(backup)}
                         >
                           <ArchiveRestore size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="backup-action-btn"
+                          title={`Save ${backup.id} as a transfer file`}
+                          aria-label={`Save ${backup.id} as a transfer file`}
+                          onClick={() => openExportDialog(backup)}
+                        >
+                          <FileDown size={15} />
                         </button>
                         <button
                           type="button"
@@ -882,6 +1006,16 @@ export default function BackupRecoveryPage() {
                 <Check size={14} />
                 <span>{selectedIds.has(contextMenu.backup.id) ? "Deselect" : "Select"}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openExportDialog(contextMenu.backup);
+                  setContextMenu(null);
+                }}
+              >
+                <FileDown size={14} />
+                <span>Save transfer file</span>
+              </button>
               {cloudStatus.connected && (
                 <button
                   type="button"
@@ -1017,6 +1151,59 @@ export default function BackupRecoveryPage() {
         onConfirm={confirmState?.onConfirm}
         onCancel={() => setConfirmState(null)}
       />
+
+      <ConfirmDialog
+        open={Boolean(transferDialog)}
+        title={transferTitles[transferMode] || "Backup file"}
+        subject={
+          transferMode === "export" ? transferDialog?.backup?.id : transferDialog?.label
+        }
+        message={transferMessage}
+        confirmLabel={transferLabels[transferMode] || "Continue"}
+        danger={transferMode === "import"}
+        busy={transferBusy}
+        onConfirm={handleTransferConfirm}
+        onCancel={closeTransferDialog}
+      >
+        {transferMode === "import" && (
+          <label className="backup-transfer-field">
+            <span>Transfer file</span>
+            <input
+              type="file"
+              accept=".hrisbackup,.enc,.gz"
+              onChange={(event) => setTransferFile(event.target.files?.[0] || null)}
+            />
+          </label>
+        )}
+        {needsTransferPassphrase && (
+          <label className="backup-transfer-field">
+            <span>Passphrase</span>
+            <input
+              type="password"
+              value={transferPassphrase}
+              onChange={(event) => setTransferPassphrase(event.target.value)}
+              autoComplete={isNewPassphrase ? "new-password" : "current-password"}
+              autoFocus={transferMode !== "import"}
+            />
+          </label>
+        )}
+        {isNewPassphrase && (
+          <label className="backup-transfer-field">
+            <span>Repeat passphrase</span>
+            <input
+              type="password"
+              value={transferConfirm}
+              onChange={(event) => setTransferConfirm(event.target.value)}
+              autoComplete="new-password"
+            />
+          </label>
+        )}
+        {transferError && (
+          <p className="backup-transfer-error" role="alert">
+            {transferError}
+          </p>
+        )}
+      </ConfirmDialog>
     </>
   );
 }

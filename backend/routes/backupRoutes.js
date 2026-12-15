@@ -16,6 +16,23 @@ function requireAdmin(req, res, next) {
 
 router.use(requireSession, requireAdmin);
 
+// A transfer file is uploaded as raw bytes. Parsing happens after the admin
+// guard above, so an unauthenticated request cannot make the server buffer a
+// large body.
+const rawBackupBody = express.raw({ type: 'application/octet-stream', limit: '512mb' });
+
+// The browser encodes these header values so a passphrase or file name with
+// non-Latin-1 characters does not make fetch throw.
+function decodeHeaderValue(value) {
+  const raw = String(value || '');
+  if (!raw) return '';
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 const CLOUD_CALLBACK_PATH = '/api/backups/cloud/callback';
 // The callback MUST run on the frontend origin (via the Vite /api proxy in dev)
 // so the httpOnly session cookie — which is scoped to the frontend origin — is
@@ -117,6 +134,38 @@ router.post('/bulk-delete', async (req, res, next) => {
   }
 });
 
+// Save a local backup as a passphrase-protected transfer file. The file opens
+// on any install, unlike a local backup whose key is generated per machine.
+router.post('/:id/export', async (req, res) => {
+  try {
+    const passphrase = String(req.body?.passphrase || '');
+    const buffer = backupService.exportTransferFile(req.params.id, passphrase);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${req.params.id}.hrisbackup"`);
+    res.setHeader('Content-Length', buffer.length);
+    return res.send(buffer);
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Could not create the transfer file.' });
+  }
+});
+
+// Import a transfer file as a new local backup. The administrator then restores
+// it with the normal restore action, so the existing confirmation and safety
+// backup still apply.
+router.post('/import', rawBackupBody, async (req, res) => {
+  try {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'Choose a transfer file to import.' });
+    }
+    const passphrase = decodeHeaderValue(req.headers['x-backup-passphrase']);
+    const originalName = decodeHeaderValue(req.headers['x-backup-filename']);
+    const manifest = backupService.importTransferFile(req.body, passphrase, originalName);
+    return res.status(201).json({ backup: manifest });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Could not import the transfer file.' });
+  }
+});
+
 router.post('/:id/restore', async (req, res, next) => {
   try {
     const result = await backupService.restoreLocalBackup(req.params.id);
@@ -190,13 +239,21 @@ router.get('/cloud', async (_req, res, next) => {
   }
 });
 
+// Cloud backups are transfer files locked with the administrator's passphrase,
+// not the machine key, so the same file opens on any computer.
 router.post('/cloud/upload', async (req, res, next) => {
   try {
     const id = String(req.body?.id || '').trim();
     if (!id) return res.status(400).json({ error: 'Backup id is required.' });
-    const { filePath } = backupService.getBackupFilePath(id);
-    const fileName = `${id}.sql.gz.enc`;
-    const uploaded = await driveService.uploadBackup(filePath, fileName);
+    const passphrase = String(req.body?.passphrase || '');
+    let buffer;
+    try {
+      buffer = backupService.exportTransferFile(id, passphrase);
+    } catch (err) {
+      return res.status(400).json({ error: err.message || 'Could not prepare the cloud backup.' });
+    }
+    const fileName = `${id}.hrisbackup`;
+    const uploaded = await driveService.uploadBackupBuffer(buffer, fileName);
     return res.status(201).json({ file: uploaded });
   } catch (err) {
     return sendDriveError(res, err, 'Cloud upload failed.');
@@ -226,10 +283,11 @@ router.post('/cloud/bulk-retrieve', async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
+    const passphrase = String(req.body?.passphrase || '');
     const results = [];
     for (const id of ids) {
       try {
-        const backup = await backupService.retrieveCloudBackup(id);
+        const backup = await backupService.retrieveCloudBackup(id, passphrase);
         results.push({ id, ok: true, backup });
       } catch (err) {
         results.push({ id, ok: false, error: err.message || 'Retrieve failed.' });
@@ -252,7 +310,8 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
 
 router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
   try {
-    const backup = await backupService.retrieveCloudBackup(req.params.fileId);
+    const passphrase = String(req.body?.passphrase || '');
+    const backup = await backupService.retrieveCloudBackup(req.params.fileId, passphrase);
     return res.status(201).json({ backup });
   } catch (err) {
     return sendDriveError(res, err, 'Retrieve failed.');

@@ -161,10 +161,9 @@ async function ensureFolder() {
   return created.id;
 }
 
-async function uploadBackup(filePath, fileName) {
+async function uploadBackupBuffer(fileBuffer, fileName) {
   const token = await getAccessToken();
   const folderId = await ensureFolder();
-  const fileBuffer = fs.readFileSync(filePath);
   const metadata = { name: fileName, parents: [folderId] };
   const boundary = `boundary_${crypto.randomBytes(8).toString('hex')}`;
   const body = Buffer.concat([
@@ -185,6 +184,10 @@ async function uploadBackup(filePath, fileName) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error?.message || 'Drive upload failed.');
   return data;
+}
+
+async function uploadBackup(filePath, fileName) {
+  return uploadBackupBuffer(fs.readFileSync(filePath), fileName);
 }
 
 async function listCloudBackups() {
@@ -265,6 +268,7 @@ module.exports = {
   getAccessToken,
   ensureFolder,
   uploadBackup,
+  uploadBackupBuffer,
   listCloudBackups,
   deleteCloudBackup,
   downloadCloudBackup,

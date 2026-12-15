@@ -55,6 +55,35 @@ export async function restoreLocalBackup(id) {
   return response.json();
 }
 
+export async function exportBackupFile(id, passphrase) {
+  const response = await fetch(`${BASE}/${encodeURIComponent(id)}/export`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passphrase }),
+  });
+  if (!response.ok) throw await readError(response, "Could not create the transfer file.");
+  return response.blob();
+}
+
+export async function importBackupFile(file, passphrase) {
+  const response = await fetch(`${BASE}/import`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      // Header values must be ISO-8859-1; encode so any passphrase or file
+      // name (accents, spaces) survives the trip.
+      "x-backup-passphrase": encodeURIComponent(passphrase),
+      "x-backup-filename": encodeURIComponent(file?.name || ""),
+    },
+    body: file,
+  });
+  if (!response.ok) throw await readError(response, "Could not import the transfer file.");
+  const data = await response.json();
+  return data.backup;
+}
+
 export async function getCloudStatus() {
   const response = await fetch(`${BASE}/cloud/status`, { credentials: "include" });
   if (!response.ok) throw await readError(response, "Could not get cloud status.");
@@ -80,12 +109,12 @@ export async function listCloudBackups() {
   return Array.isArray(data.backups) ? data.backups : [];
 }
 
-export async function uploadCloudBackup(id) {
+export async function uploadCloudBackup(id, passphrase) {
   const response = await fetch(`${BASE}/cloud/upload`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id }),
+    body: JSON.stringify({ id, passphrase }),
   });
   if (!response.ok) throw await readError(response, "Could not upload to cloud.");
   return response.json();
@@ -111,21 +140,23 @@ export async function deleteCloudBackups(ids) {
   return response.json();
 }
 
-export async function retrieveCloudBackups(ids) {
+export async function retrieveCloudBackups(ids, passphrase) {
   const response = await fetch(`${BASE}/cloud/bulk-retrieve`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, passphrase }),
   });
   if (!response.ok) throw await readError(response, "Could not retrieve cloud backups.");
   return response.json();
 }
 
-export async function retrieveCloudBackup(fileId) {
+export async function retrieveCloudBackup(fileId, passphrase) {
   const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/retrieve`, {
     method: "POST",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passphrase }),
   });
   if (!response.ok) throw await readError(response, "Retrieve failed.");
   const data = await response.json();
