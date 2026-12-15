@@ -131,3 +131,18 @@ export async function retrieveCloudBackup(fileId) {
   const data = await response.json();
   return data.backup;
 }
+
+export async function getRestorePromptState() {
+  const response = await fetch(`${BASE}/first-run`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not check the first-run state.");
+  return response.json();
+}
+
+export async function dismissRestorePrompt() {
+  const response = await fetch(`${BASE}/first-run/dismiss`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!response.ok) throw await readError(response, "Could not save your choice.");
+  return response.json();
+}

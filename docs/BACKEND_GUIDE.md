@@ -1,3 +1,7 @@
+## First-run restore prompt endpoints (2026-12-15)
+
+- `GET /api/backups/first-run` and `POST /api/backups/first-run/dismiss` live in `routes/backupRoutes.js`, so they inherit the router-wide `requireSession` + `requireAdmin` guards and answer 403 to non-admins. `GET` returns `{ fresh, dismissed, showPrompt }`: `fresh` is `COUNT(*) FROM personnel = 0`, `dismissed` is the `app_state` row `restore_prompt_dismissed = '1'`, and `showPrompt` is `fresh && !dismissed`. After a restore the personnel table has rows, so the prompt is already off. `POST /dismiss` upserts that flag (one-way; no endpoint clears it). The table is created by `migrate_app_state.js`.
+
 ## Health and configuration endpoints (2026-12-14)
 
 - `GET /api/health` (in `app.js`, before the session middleware) is the readiness probe the desktop shell, `installer/scripts/install-service.ps1` and `installer/scripts/check-install.ps1` poll. Keep `ok` and `database` in the body; the response also carries `version` (`APP_VERSION` from `.env`, else the repository `package.json` in a dev run), `environment`, and `database.schema` = `{ tracked, lastMigration: { filename, appliedAt } }` from `schema_migrations`. A missing ledger sets `tracked: false` — the build has simply never migrated that database — and the probe still answers 200. Status is 200 when the database answers, 503 with `ok: false` otherwise. Never add a path, a user name, a host name beyond the database block, or any secret.
