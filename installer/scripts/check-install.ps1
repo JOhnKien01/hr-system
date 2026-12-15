@@ -282,7 +282,11 @@ if ($envMap.Count -gt 0) {
         Fail "SESSION_SECRET in $envPath is shorter than 32 characters; the backend may refuse to start."
     }
     if (-not $envMap.ContainsKey('DB_PASSWORD') -or -not $envMap['DB_PASSWORD']) {
-        Warn "DB_PASSWORD is empty in $envPath. This is only correct for a MySQL root account with no password."
+        if ($envMap['DB_USER'] -and $envMap['DB_USER'] -ne 'root') {
+            Fail "DB_PASSWORD is empty in $envPath while DB_USER is '$($envMap['DB_USER'])', so the backend cannot log in. See $ConfigDir\setup-database.log for why the database step did not write the settings, then run the setup again."
+        } else {
+            Warn "DB_PASSWORD is empty in $envPath. This is only correct for a MySQL root account with no password. See $ConfigDir\setup-database.log if this machine expected a generated password."
+        }
     }
     if (-not $envMap['GOOGLE_CLIENT_ID'] -or -not $envMap['GOOGLE_CLIENT_SECRET']) {
         Warn "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are empty in $envPath. Google sign-in stays unavailable on this install (the backend answers not_configured)."

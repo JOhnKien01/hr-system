@@ -1,10 +1,31 @@
+const fs = require('node:fs');
 const path = require('node:path');
 
 // Load backend/.env.local relative to this file, so `node backend/server.js`
-// behaves the same as starting from inside backend/.
-require('dotenv').config({
-  path: path.resolve(__dirname, process.env.ENV_FILE || '.env.local'),
-});
+// behaves the same as starting from inside backend/. The installed app points
+// ENV_FILE at C:\ProgramData\HRIS\config\.env.
+const envFile = path.resolve(__dirname, process.env.ENV_FILE || '.env.local');
+require('dotenv').config({ path: envFile });
+
+// Preflight the configuration before any other module loads. Without this, a
+// missing or half-written env file surfaced as an obscure crash (a module-load
+// stack trace for SESSION_SECRET) or as MySQL's "Access denied for user
+// ''@'localhost'" when the DB_* keys were empty. Both leave the Windows service
+// in a restart loop and tell the operator nothing. One line in
+// backend-err.log names the file and the key instead.
+function failStartup(message) {
+  console.error(`[server] ${message}`);
+  process.exit(1);
+}
+if (!fs.existsSync(envFile)) {
+  failStartup(`Configuration file not found: ${envFile}. Run the setup again to generate it, or set ENV_FILE to the file that holds the settings.`);
+}
+for (const key of ['SESSION_SECRET', 'DB_HOST', 'DB_NAME', 'DB_USER']) {
+  const value = process.env[key];
+  if (!value || /^__[A-Z0-9_]+__$/.test(value)) {
+    failStartup(`Required setting ${key} is missing or still a placeholder in ${envFile}. Run the setup again, or set ${key} in that file and restart HRIS-Backend.`);
+  }
+}
 
 // PH network ISP block workaround (opt-in): override the process-wide DNS
 // resolution with public resolvers. This is a blunt instrument that affects

@@ -291,7 +291,10 @@ function Bootstrap-Schema {
 
 $mysqlServices = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue
 if ($mysqlServices) {
-    $svc = $mysqlServices | Select-Object -First 1
+    # Prefer a service that is already running: a stopped leftover service must
+    # not hide a healthy instance on the same machine.
+    $svc = $mysqlServices | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
+    if (-not $svc) { $svc = $mysqlServices | Select-Object -First 1 }
     $port = 3306
 
     $password = ''
@@ -317,26 +320,60 @@ if ($mysqlServices) {
         }
     }
 
-    # Locate mysql.exe: known install dirs, the service's own binary path, then
-    # PATH. An existing MySQL may live anywhere, and without its client the
-    # script cannot tell whether the stored password works.
+    # Locate mysql.exe: known install dirs, any MySQL folder under Program Files,
+    # the installer's registry record, the service's own binary path, then PATH.
+    # An existing MySQL may live anywhere, and without its client the script
+    # cannot tell whether the stored password works - the case that left a
+    # machine with an empty DB_USER/DB_PASSWORD in .env.
     $mysqlExe = $null
-    foreach ($candidate in @(
+    $exeCandidates = @(
         'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe',
-        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe'
-    )) {
-        if (Test-Path $candidate) { $mysqlExe = $candidate; break }
-    }
-    if (-not $mysqlExe) {
-        $servicePath = (Get-CimInstance Win32_Service -Filter "Name='$($svc.Name)'" -ErrorAction SilentlyContinue).PathName
-        if ($servicePath -match '(?i)"?([A-Z]:\\[^"]*?)\\mysqld\.exe') {
-            $candidate = Join-Path $matches[1] 'mysql.exe'
-            if (Test-Path $candidate) { $mysqlExe = $candidate }
+        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe',
+        'C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'
+    )
+    foreach ($root in @('C:\Program Files\MySQL', 'C:\Program Files (x86)\MySQL', "$env:ProgramFiles\MySQL")) {
+        if (-not $root -or -not (Test-Path $root)) { continue }
+        foreach ($dir in @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+            $exeCandidates += (Join-Path $dir.FullName 'bin\mysql.exe')
         }
+    }
+    foreach ($regRoot in @('HKLM:\SOFTWARE\MySQL AB', 'HKLM:\SOFTWARE\WOW6432Node\MySQL AB')) {
+        foreach ($key in @(Get-ChildItem -Path $regRoot -ErrorAction SilentlyContinue)) {
+            $location = (Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).Location
+            if ($location) { $exeCandidates += (Join-Path $location 'bin\mysql.exe') }
+        }
+    }
+    $servicePath = (Get-CimInstance Win32_Service -Filter "Name='$($svc.Name)'" -ErrorAction SilentlyContinue).PathName
+    if ($servicePath -match '(?i)"?([A-Z]:\\[^"]*?)\\mysqld?(-nt)?\.exe') {
+        $exeCandidates += (Join-Path $matches[1] 'mysql.exe')
+    }
+    foreach ($candidate in $exeCandidates) {
+        if ($candidate -and (Test-Path $candidate)) { $mysqlExe = $candidate; break }
     }
     if (-not $mysqlExe) {
         $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($onPath) { $mysqlExe = $onPath.Source }
+    }
+    Write-Host "MySQL client: $(if ($mysqlExe) { $mysqlExe } else { 'not found' })"
+
+    # A stopped service answers nothing. Starting it here is the same repair
+    # check-install.ps1 attempts, and it removes the most common reason this
+    # step reported no usable database.
+    if ($svc.Status -ne 'Running') {
+        Write-Host "MySQL service '$($svc.Name)' is $($svc.Status); trying to start it..."
+        try {
+            Start-Service -Name $svc.Name -ErrorAction Stop
+            $readyDeadline = (Get-Date).AddSeconds(30)
+            while ((Get-Date) -lt $readyDeadline) {
+                $svc = Get-Service -Name $svc.Name -ErrorAction SilentlyContinue
+                if ($svc -and $svc.Status -eq 'Running') { break }
+                Start-Sleep -Seconds 2
+            }
+        } catch {
+            $startProblem = "Could not start MySQL service '$($svc.Name)': $($_.Exception.Message)"
+            Write-Host $startProblem
+            try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] WARNING: $startProblem" -Encoding UTF8 } catch {}
+        }
     }
 
     # The existing server may listen on any port. Order of preference: the port
@@ -376,10 +413,6 @@ if ($mysqlServices) {
         Password  = $password
         Service   = $svc.Name
     }
-    # Write the connection settings before touching the schema, so a failed
-    # import still leaves .env able to talk to this server.
-    $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
-
     $bootstrapProblem = $null
     if (-not $mysqlExe) {
         $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but mysql.exe could not be located, so the schema was not checked or imported. Add the MySQL bin folder to PATH and set DB_PASSWORD in $ConfigDir\.env, then restart HRIS-Backend."
@@ -422,6 +455,16 @@ if ($mysqlServices) {
         $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
     }
 
+    # Do not report success for a database the setup could not use. The old
+    # code exited 0 here even when no client was found or the login failed, so
+    # init-config.ps1 then wrote .env from that unusable state and the backend
+    # died with "Access denied for user ''@'localhost'". Exit code 2 keeps the
+    # Inno run going (it ignores the code) but records the failure for
+    # install-check.txt.
+    if ($bootstrapProblem) {
+        try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] FAILED: the existing MySQL service could not be used, so the database settings were not written." -Encoding UTF8 } catch {}
+        exit 2
+    }
     Write-Host "Existing MySQL service '$($svc.Name)' found; leaving it untouched."
     exit 0
 }
