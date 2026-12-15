@@ -2,6 +2,20 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - Cloud backups also move between computers; fresh-install restore access hardened
+
+- **Module:** backend `utils/backupService.js`, `utils/driveService.js`, `routes/backupRoutes.js`, `middleware/auth.js`, `tests/backupTransfer.test.js`; frontend `api/backupApi.js`, `pages/BackupRecoveryPage.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `SECURITY_RULES.md`.
+- **Summary:** Local backup transfer files already used a passphrase, but Google Drive uploads stored the machine-key `.sql.gz.enc`, so retrieving them on another computer failed. Cloud upload now re-encrypts the dump as a passphrase-locked `.hrisbackup` transfer file (`HRISBK1`), and retrieve asks for that passphrase. Old machine-key cloud files are still readable on the computer that made them and show a clear message elsewhere. Any restore (local list, file import) now redirects to sign-in because the dump replaces users and sessions, and the confirmation says the account from the backup is the one to use. A fresh installation whose first account was created before the first-account admin claim (role `user`, no active admin, empty `personnel`) now becomes admin on sign-in or `/auth/me`, so the admin-only restore prompt and settings page are reachable.
+- **Checks:** `node --test tests/backupTransfer.test.js` 8/8; `node --check` on the touched backend files; `npm run build --prefix frontend` OK. **Not run:** no real Google Drive round trip, no browser check of the new passphrase dialogs, no restore against a database, and no login test against a fresh database.
+- **DB/breaking changes:** none. Cloud upload/retrieve requests now require `{ passphrase }`; cloud uploads use `.hrisbackup` names (old `.sql.gz.enc` files remain listed and retrievable on their original machine).
+
+## 2026-12-15 - A backup can move to another computer as a passphrase-protected transfer file
+
+- **Module:** backend `utils/backupService.js`, `routes/backupRoutes.js`, `tests/backupTransfer.test.js` (new); frontend `api/backupApi.js`, `pages/BackupRecoveryPage.jsx`, `components/ui/RestorePromptDialog.jsx`, `styles/pages/BackupRecovery.css`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `SECURITY_RULES.md`.
+- **Summary:** A new installation could not use an old backup. Local backups are encrypted with `BACKUP_ENCRYPTION_KEY`, which is generated per machine, and the page had no way to add a file from another computer. The Backup & Restore page now has **Restore from file** in the header and **Save transfer file** on each local backup. A transfer file is the same SQL dump encrypted with a key derived from an administrator-chosen passphrase (scrypt + AES-256-GCM, magic `HRISBK1`), so it opens on any install. Import saves the file as a normal local backup and then restores it through the existing path (destructive confirmation, safety backup, checksum). After a restore the page returns to sign-in because the dump carries its own users and sessions. The first-run prompt no longer dismisses on an outside click or Escape, so a stray click cannot hide the restore option.
+- **Checks:** `node --test tests/backupTransfer.test.js` 5/5 (round trip, wrong passphrase, short passphrase, wrong magic, truncated file); `node --check` on the service and routes; `vite build` OK. **Not run:** no export/import round trip through the API, no browser check of the dialogs, and no restore against a database.
+- **DB/breaking changes:** none. New admin-only endpoints `POST /api/backups/:id/export` and `POST /api/backups/import` (raw `application/octet-stream`, 512 MB limit).
+
 ## 2026-12-15 - Desktop Google sign-in shows the result message again
 
 - **Module:** `desktop/main.js` (`auth:google-open` → `maybeFinish`).

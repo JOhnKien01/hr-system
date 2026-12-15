@@ -844,6 +844,32 @@ async function createUserFromGoogle(profile) {
   return findUserById(userId);
 }
 
+// Safety net for a fresh installation that already has an active account but
+// no administrator (for example an account created by an older build before
+// the first-account admin claim existed). If personnel is empty and no other
+// active admin exists, the signing-in account becomes admin so it can reach
+// the restore flow. Once any active admin exists it changes nothing, and it
+// never runs on an installation that already holds personnel data.
+async function claimAdminOnFreshInstall(user) {
+  if (!user || user.role === 'admin' || user.status !== 'active') return user;
+  try {
+    const [admins] = await pool.execute(
+      "SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND status = 'active' AND id <> ?",
+      [user.id]
+    );
+    if (Number(admins[0]?.cnt || 0) > 0) return user;
+    const [people] = await pool.execute('SELECT COUNT(*) AS cnt FROM personnel');
+    if (Number(people[0]?.cnt || 0) !== 0) return user;
+    await pool.execute("UPDATE users SET role = 'admin' WHERE id = ? AND role <> 'admin'", [user.id]);
+    log.info('first_admin_claimed', { id: user.id });
+    return { ...user, role: 'admin' };
+  } catch (err) {
+    // A missing table or transient error must not block sign-in.
+    log.warn('first_admin_claim_failed', { error: err.message });
+    return user;
+  }
+}
+
 router.post('/login', loginLimiter, async (req, res, next) => {
   log.info('login_attempt', { summary: safeBodySummary(req.body) });
   try {
@@ -888,6 +914,8 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         code: 'ACCOUNT_DISABLED',
       });
     }
+
+    user = await claimAdminOnFreshInstall(user);
 
     if (await hasActiveSession(user.id)) {
       // The single-session rule can outlive the device that held the session
@@ -980,10 +1008,11 @@ router.get('/me', async (req, res) => {
   if (!req.user || !req.isAuthenticated()) {
     return res.status(401).json({ error: 'Not signed in.' });
   }
-  const linkedProviders = await getLinkedProvidersForUser(req.user.id);
+  const currentUser = await claimAdminOnFreshInstall(req.user);
+  const linkedProviders = await getLinkedProvidersForUser(currentUser.id);
   const { loadEffectivePermissions } = require('../middleware/permissions');
-  const permissions = await loadEffectivePermissions(req.user);
-  return res.json(sanitizeUser({ ...req.user, linkedProviders, permissions }));
+  const permissions = await loadEffectivePermissions(currentUser);
+  return res.json(sanitizeUser({ ...currentUser, linkedProviders, permissions }));
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1304,6 +1333,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
     }
 
     if (!user || user.status !== 'active') return redirectFail('account_disabled');
+    user = await claimAdminOnFreshInstall(user);
 
     if (await hasActiveSession(user.id)) {
       // Same stale-session recovery as the password form: Google has just

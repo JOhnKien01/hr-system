@@ -67,19 +67,13 @@ export default function RestorePromptDialog() {
     navigate(BACKUP_PAGE);
   }, [busy, navigate]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape" && !busy) handleRestore();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, busy, handleRestore]);
-
   if (!open) return null;
 
+  // This is a one-time choice, so a stray click outside or Escape must not
+  // dismiss it: only the two buttons decide. Otherwise an accidental click
+  // would hide the restore option until the next launch.
   return createPortal(
-    <div className="confirm-overlay force-light-theme" onMouseDown={handleStartFresh}>
+    <div className="confirm-overlay force-light-theme">
       <div
         className="confirm-modal"
         role="dialog"

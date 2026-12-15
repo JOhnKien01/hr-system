@@ -21,6 +21,55 @@
     cursor: not-allowed;
 }
 
+.backup-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* ── Transfer file dialog ──────────────────
+   Fields sit inside the shared ConfirmDialog body. */
+
+.backup-transfer-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+    text-align: left;
+}
+
+.backup-transfer-field > span {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.backup-transfer-field input {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.backup-transfer-field input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring, rgba(37, 99, 235, 0.35));
+}
+
+.backup-transfer-error {
+    margin: 12px 0 0;
+    color: var(--danger-color);
+    font-size: 13px;
+    text-align: left;
+}
+
 /* ── Backup overview ───────────────────────
    One cohesive strip instead of floating pills.
    Quiet tertiary background; values carry the weight. */
@@ -423,9 +472,13 @@
         align-items: stretch;
     }
 
-    .backup-create-btn {
-        justify-content: center;
+    .backup-header-actions {
         width: 100%;
+    }
+
+    .backup-header-actions .settings-save-btn {
+        flex: 1;
+        justify-content: center;
     }
 
     .backup-overview {
