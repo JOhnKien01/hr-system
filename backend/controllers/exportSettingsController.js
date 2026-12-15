@@ -9,6 +9,8 @@ const log = createLogger('export_settings');
 const FIELDS = [
   ['serviceRecordSignatoryName', 'Service Record signatory name'],
   ['serviceRecordSignatoryPosition', 'Service Record signatory position'],
+  ['leaveRecordSignatoryName', 'Leave Record signatory name'],
+  ['leaveRecordSignatoryPosition', 'Leave Record signatory position'],
   ['certificateSignatoryName', 'Certificate signatory name'],
   ['certificateSignatoryPosition', 'Certificate signatory position'],
 ];
@@ -58,6 +60,8 @@ exports.updateExportSettings = async (req, res) => {
   const params = [
     value('serviceRecordSignatoryName'),
     value('serviceRecordSignatoryPosition'),
+    value('leaveRecordSignatoryName'),
+    value('leaveRecordSignatoryPosition'),
     value('certificateSignatoryName'),
     value('certificateSignatoryPosition'),
     actor,
@@ -67,14 +71,19 @@ exports.updateExportSettings = async (req, res) => {
     await pool.query(
       `INSERT INTO export_settings
          (id, service_record_signatory_name, service_record_signatory_position,
+          leave_record_signatory_name, leave_record_signatory_position,
           certificate_signatory_name, certificate_signatory_position, updated_by)
        VALUES (1, COALESCE(?, 'AIRA TERRESSA V. BATAC'),
+                  COALESCE(?, 'OIC Chief, Human Resource Management Section'),
+                  COALESCE(?, 'AIRA TERRESSA V. BATAC'),
                   COALESCE(?, 'OIC Chief, Human Resource Management Section'),
                   COALESCE(?, 'CECILIO D. GALLARDO'),
                   COALESCE(?, 'Chief, Human Resources Management Section'), ?)
        ON DUPLICATE KEY UPDATE
          service_record_signatory_name = COALESCE(?, service_record_signatory_name),
          service_record_signatory_position = COALESCE(?, service_record_signatory_position),
+         leave_record_signatory_name = COALESCE(?, leave_record_signatory_name),
+         leave_record_signatory_position = COALESCE(?, leave_record_signatory_position),
          certificate_signatory_name = COALESCE(?, certificate_signatory_name),
          certificate_signatory_position = COALESCE(?, certificate_signatory_position),
          updated_by = ?`,

@@ -10,6 +10,8 @@
 export const DEFAULT_EXPORT_DEFAULTS = {
   serviceRecordSignatoryName: "AIRA TERRESSA V. BATAC",
   serviceRecordSignatoryPosition: "OIC Chief, Human Resource Management Section",
+  leaveRecordSignatoryName: "AIRA TERRESSA V. BATAC",
+  leaveRecordSignatoryPosition: "OIC Chief, Human Resource Management Section",
   certificateSignatoryName: "CECILIO D. GALLARDO",
   certificateSignatoryPosition: "Chief, Human Resources Management Section",
 };

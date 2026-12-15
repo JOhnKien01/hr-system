@@ -68,7 +68,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. Several base tables (including `users`
 | `hr_maintenance_executions` / `hr_maintenance_execution_details` | Maintenance-run bookkeeping | `execution_id` VARCHAR PK; details FK CASCADE to executions, personnel FK SET NULL |
 | `retirement_settings` | Single-row config (enforced via `id TINYINT` + seed `ON DUPLICATE KEY UPDATE id=id`) | enabled, grace_period_days 0–30, execution_time, timezone, updated_by |
 | `app_state` | Installation-wide key/value flags (`migrate_app_state.js`, `CREATE TABLE IF NOT EXISTS`) | `state_key` VARCHAR(64) PK, `state_value` VARCHAR(255), `updated_at`; holds `restore_prompt_dismissed` = `'1'` after the new-install administrator picks "Start fresh" on the one-time restore prompt |
-| `export_settings` | Single-row config (same `id` + seed pattern, `migrate_export_settings.js`) for the Settings → Auto Fill defaults that prefill exports; values are editable per export and never lock a document | service_record_signatory_name, service_record_signatory_position, certificate_signatory_name, certificate_signatory_position, updated_by |
+| `export_settings` | Single-row config (same `id` + seed pattern, `migrate_export_settings.js`; `migrate_export_settings_leave_record.js` adds the separate Leave Record pair, copying the existing Service Record values once) for the Settings → Auto Fill defaults that prefill exports; values are editable per export and never lock a document | service_record_signatory_name, service_record_signatory_position, leave_record_signatory_name, leave_record_signatory_position, certificate_signatory_name, certificate_signatory_position, updated_by |
 
 ## Entity relationships (verified FKs)
 

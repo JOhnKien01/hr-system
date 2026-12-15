@@ -188,7 +188,7 @@ test("the leave XLSX prints a shaded year row, its balances and its entries", as
   // The certification block closes the sheet five rows later.
   assert.equal(sheet["!ref"], "A1:P28");
   assert.equal(sheet.A25.v, "Date Prepared:");
-  assert.equal(sheet.K27.v, "VERLYN MAY K. DISPO");
+  assert.equal(sheet.K27.v, "AIRA TERRESSA V. BATAC");
 });
 
 test("the header and certification follow the details edited in the export sidebar", async () => {
