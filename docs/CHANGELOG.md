@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - A pending restart no longer blocks the MySQL install
+
+- **Module:** `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** On the 1.2.1 test the leftover `MySQL80` service was removed, then setup stopped at its preflight because Windows reported a pending restart. That flag is often stale, so it is now a `NOTE:` line in `setup-database.log` listing the signals (`CBS`, `Windows Update`, `PendingFileRenameOperations`) and the MSI install still runs. If `msiexec` then fails, the error hint names the pending restart. The `msiserver` and free-space checks still block.
+- **Checks:** `Parser::ParseFile` OK on `setup-database.ps1`. **Not run:** no setup installed; the install path after the note is unverified on a machine.
+- **DB/breaking changes:** none.
+
 ## 2026-12-15 - A leftover MySQL service no longer blocks setup, and NSSM stderr no longer kills the service step
 
 - **Module:** `installer/scripts/setup-database.ps1`, `installer/scripts/install-service.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.

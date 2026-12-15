@@ -562,19 +562,29 @@ if ($portInUse) {
 # and named in setup-database.log (which install-check.txt prints the tail of).
 $preflightProblems = New-Object System.Collections.Generic.List[string]
 
-# 1. A pending restart: Windows Installer refuses to run while a previous
-#    install or Windows Update waits for a reboot.
+# 1. A pending restart: Windows can refuse an MSI while a previous install or
+#    Windows Update waits for a reboot. The flag is often stale (a driver or an
+#    update left PendingFileRenameOperations behind), so it is logged as a note
+#    and the install still runs. Blocking here stopped a machine whose service
+#    cleanup itself had just finished; if msiexec really refuses, the failure
+#    message below names the pending restart as the likely cause.
 $pendingReboot = $false
-foreach ($key in @(
-    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
-    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+$pendingReasons = @()
+foreach ($signal in @(
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'; Name = 'a Windows component install (CBS)' },
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'; Name = 'Windows Update' }
 )) {
-    if (Test-Path $key) { $pendingReboot = $true }
+    if (Test-Path $signal.Path) { $pendingReboot = $true; $pendingReasons += $signal.Name }
 }
 $pendingRenames = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
-if ($pendingRenames) { $pendingReboot = $true }
+if ($pendingRenames -and @($pendingRenames.PendingFileRenameOperations).Count -gt 0) {
+    $pendingReboot = $true
+    $pendingReasons += 'PendingFileRenameOperations'
+}
 if ($pendingReboot) {
-    $preflightProblems.Add('Windows has a pending restart. Restart the computer, then run setup again.')
+    $note = "Windows reports a pending restart ($($pendingReasons -join ', ')); the MySQL install is still attempted. If it fails, restart Windows and run setup again."
+    Write-Host $note
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] NOTE: $note" -Encoding UTF8 } catch {}
 }
 
 # 2. The Windows Installer service itself.
@@ -621,6 +631,9 @@ if ($proc.ExitCode -notin @(0, 3010, 1641)) {
     $msiService = Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue
     if (-not $msiService -or $msiService.StartType -eq 'Disabled') {
         $hint += ' The Windows Installer service (msiserver) is disabled; enable it and run setup again.'
+    }
+    if ($pendingReboot) {
+        $hint += " Windows reports a pending restart ($($pendingReasons -join ', ')); restart Windows and run setup again."
     }
     # The MSI path is quoted so the operator can run the same installer by hand
     # (the supported workaround when msiexec is blocked by policy).
