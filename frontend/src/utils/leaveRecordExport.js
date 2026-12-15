@@ -266,14 +266,14 @@ const currentDateInputValue = () => {
   return `${today.getFullYear()}-${month}-${day}`;
 };
 
-// Same Settings → Auto Fill pair as the Service Record form; editable in the
-// export sidebar before the file is written.
+// Settings → Auto Fill leave record pair (separate from the Service Record
+// pair); editable in the export sidebar before the file is written.
 export const LEAVE_RECORD_DEFAULT_SIGNATORY = {
   get name() {
-    return getExportDefaults().serviceRecordSignatoryName;
+    return getExportDefaults().leaveRecordSignatoryName;
   },
   get position() {
-    return getExportDefaults().serviceRecordSignatoryPosition;
+    return getExportDefaults().leaveRecordSignatoryPosition;
   },
 };
 

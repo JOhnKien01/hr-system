@@ -2,6 +2,20 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - Settings Auto Fill has separate Service Record and Leave Record signatories
+
+- **Module:** backend `migrations/migrate_export_settings_leave_record.js` (new), `utils/exportSettings.js`, `controllers/exportSettingsController.js`; frontend `pages/SettingsAutoFill.jsx`, `utils/exportDefaults.js`, `utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `README.md`.
+- **Summary:** Settings → Auto Fill used to hold one signatory pair shared by the Service Record and Leave Record exports. It now has three sections — **Service Record**, **Leave Record**, **Certificates** — and six values: `leaveRecordSignatoryName` / `leaveRecordSignatoryPosition` were added next to the existing pair. `utils/leaveRecordExport.js` reads the new Leave Record pair; the Service Record form and certificates are unchanged. The migration adds the two `export_settings` columns (idempotent, checked in `information_schema`) and copies any existing saved Service Record pair into them once, so the Leave Record keeps printing the same name until an admin changes it. The `leaveRecordExport.test.mjs` default-name assertion now expects the shipped Auto Fill default (`AIRA TERRESSA V. BATAC`) instead of the old hardcoded `VERLYN MAY K. DISPO` (that test was already failing before this change).
+- **Checks:** `node --check` on the migration, util and controller; `eslint` on the three frontend files; `vite build` OK; `node --test` on `leaveRecordExport`, `serviceRecordForm`, `exportDetails` — 34/34 pass; migration run twice on `hris_test` (`ENV_FILE=.env.test`) added the columns once and skipped on the second run. **Not run:** no save/load round trip through the API, no browser check of the Settings page, no live `hris` migration (auto-migrate applies it at backend start).
+- **DB/breaking changes:** additive columns `export_settings.leave_record_signatory_name` and `leave_record_signatory_position` via `migrate_export_settings_leave_record.js` (auto-migrated at backend start). `PUT /api/settings/export-defaults` now accepts the two new keys; old payloads without them still save.
+
+## 2026-12-15 - The first Google account on an empty database becomes admin
+
+- **Module:** `backend/middleware/auth.js` (`createUserFromGoogle`).
+- **Summary:** A 1.3.0 test on a fresh install signed in with Google and the new account always got role `user` (line `VALUES (..., 'user', 'active', 1, ...)`), unlike a first email registration which has the first-run bootstrap claim. So the restore prompt (admin-only) never appeared and Backup & Restore was unreachable. `createUserFromGoogle` now runs the same conditional claim after insert: `UPDATE users SET role = 'admin' WHERE id = ? AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM users WHERE status = 'active' AND id <> ?) other_active)`. Once any other active account exists the UPDATE changes nothing; a fresh Google account on an existing installation stays `user`. The existing account created before this fix stays `user` until it is promoted by SQL or `scripts/promoteAdmin.js`.
+- **Checks:** `node --check backend/middleware/auth.js`. **Not run:** no Google sign-in or database test; not built into a setup.
+- **DB/breaking changes:** none.
+
 ## 2026-12-15 - One-time restore prompt on a new installation
 
 - **Module:** backend `routes/backupRoutes.js`, `migrations/migrate_app_state.js`; frontend `components/ui/RestorePromptDialog.jsx`, `layout/mainlayout.jsx`, `api/backupApi.js`; docs — `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.

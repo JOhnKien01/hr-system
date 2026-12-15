@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Award, PenLine, Wand2 } from "lucide-react";
+import { Award, CalendarDays, PenLine, Wand2 } from "lucide-react";
 import { getExportSettings, updateExportSettings } from "../api/exportSettingsApi";
 import { setExportDefaults } from "../utils/exportDefaults";
 import { showSuccess, showError } from "../utils/toast";
@@ -22,6 +22,16 @@ const FIELDS = [
   },
   {
     key: "serviceRecordSignatoryPosition",
+    label: "Signatory Position",
+    fallback: "OIC Chief, Human Resource Management Section",
+  },
+  {
+    key: "leaveRecordSignatoryName",
+    label: "Certified Correct By",
+    fallback: "AIRA TERRESSA V. BATAC",
+  },
+  {
+    key: "leaveRecordSignatoryPosition",
     label: "Signatory Position",
     fallback: "OIC Chief, Human Resource Management Section",
   },
@@ -119,7 +129,7 @@ export default function SettingsAutoFill() {
     <SettingsPageHeader
       icon={<Wand2 size={18} />}
       title="Export Auto Fill"
-      description="These values prefill the signatory blocks of Service Record, Leave Record, Certificate of Employment and Contract of Service exports. Every field stays editable in the export window."
+      description="These values prefill the signatory blocks of Service Record, Leave Record, Certificate of Employment and Contract of Service exports. Service Record and Leave Record have their own fields. Every field stays editable in the export window."
     />
   );
 
@@ -157,17 +167,27 @@ export default function SettingsAutoFill() {
       {success && <SettingsNotice tone="success">{success}</SettingsNotice>}
       {!isComplete && (
         <SettingsNotice tone="warning">
-          All four values are required before the defaults can be saved.
+          All six values are required before the defaults can be saved.
         </SettingsNotice>
       )}
 
       <SettingsSection
         icon={<PenLine size={16} />}
-        title="Service Record & Leave Record"
-        description="Used by the “Certified Correct By” block at the foot of the Service Record and Leave Record exports."
+        title="Service Record"
+        description="Used by the “Certified Correct By” block at the foot of the Service Record export."
       >
         <div className="settings-field-grid">
           {FIELDS.slice(0, 2).map(renderField)}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        icon={<CalendarDays size={16} />}
+        title="Leave Record"
+        description="Used by the “Certified Correct By” block at the foot of the Leave Record export."
+      >
+        <div className="settings-field-grid">
+          {FIELDS.slice(2, 4).map(renderField)}
         </div>
       </SettingsSection>
 
@@ -177,7 +197,7 @@ export default function SettingsAutoFill() {
         description="Used by the signatory block of the Certificate of Employment and Contract of Service certificates."
       >
         <div className="settings-field-grid">
-          {FIELDS.slice(2).map(renderField)}
+          {FIELDS.slice(4).map(renderField)}
         </div>
       </SettingsSection>
 
