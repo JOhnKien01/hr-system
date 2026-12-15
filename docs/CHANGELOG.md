@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - Cloud retrieve saved a transfer file that local restore could not decrypt
+
+- **Module:** backend `utils/backupService.js` (`retrieveCloudBackup`, `decryptBackupBuffer`), `tests/backupTransfer.test.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** A Google Drive backup retrieved on another laptop failed on restore with `Backup decryption failed`. `retrieveCloudBackup` downloaded and validated the `HRISBK1` transfer file but then saved those bytes as the local backup `.sql.gz.enc`; the local restore path calls `decryptBackupBuffer`, which expects the machine-key format, so it failed on every computer. Retrieve now passes the decoded SQL to `writeLocalBackup`, which re-encrypts it with the local machine key like any other local backup. The `decryptBackupBuffer` error now tells the user when a file is damaged or was copied from another computer and points to **Save transfer file** / **Restore from file** with the passphrase.
+- **Checks:** `node --test tests/backupTransfer.test.js` 9/9 (new test retrieves a transfer file, reads the saved local file and decrypts it with `decryptBackupBuffer`); `node --check utils/backupService.js`. **Not run:** no real Google Drive round trip, no restore on a second laptop, and no rebuilt setup.
+- **DB/breaking changes:** none. Backups already retrieved with 1.3.3 are still stored as `HRISBK1` bytes and cannot be restored; retrieve them again after this fix.
+
 ## 2026-12-15 - Cloud backups also move between computers; fresh-install restore access hardened
 
 - **Module:** backend `utils/backupService.js`, `utils/driveService.js`, `routes/backupRoutes.js`, `middleware/auth.js`, `tests/backupTransfer.test.js`; frontend `api/backupApi.js`, `pages/BackupRecoveryPage.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `SECURITY_RULES.md`.

@@ -298,8 +298,8 @@ function decryptBackupBuffer(encBuffer) {
   let gz;
   try {
     gz = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-  } catch (err) {
-    throw new Error('Backup decryption failed: ' + (err.message || 'bad key or tampered data.'));
+  } catch {
+    throw new Error('Backup decryption failed: this file is damaged or was made on another computer. Use Save transfer file on the original computer, then Restore from file here with its passphrase.');
   }
   try {
     return zlib.gunzipSync(gz);
@@ -406,24 +406,13 @@ async function retrieveCloudBackup(fileId, passphrase = '') {
   const sql = decodeCloudBackupBuffer(enc, passphrase);
   validateSqlBuffer(sql);
 
-  ensureBackupDir();
-  const newId = allocateBackupId();
-  const base = path.join(BACKUP_DIR, newId);
-  const encPath = `${base}.sql.gz.enc`;
-  const manifestPath = `${base}.json`;
-  fs.writeFileSync(encPath, enc);
-  const stat = fs.statSync(encPath);
-  const manifest = {
-    id: newId,
-    createdAt: new Date().toISOString(),
-    size: stat.size,
-    file: path.basename(encPath),
-    checksum: crypto.createHash('sha256').update(enc).digest('hex'),
+  // Save the decoded dump as a normal local backup (machine-key encrypted).
+  // Writing the downloaded transfer file as-is would later fail local restore
+  // with "Backup decryption failed" because restore expects the local format.
+  return writeLocalBackup(sql, {
     source: 'cloud',
     cloudFileId: id,
-  };
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-  return manifest;
+  });
 }
 
 // Lazy require to avoid circular dependency at module load.
