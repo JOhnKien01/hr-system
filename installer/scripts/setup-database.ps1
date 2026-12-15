@@ -289,8 +289,42 @@ function Bootstrap-Schema {
     Write-Host "Bootstrapped schema and reference data into $Database."
 }
 
-$mysqlServices = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue
-if ($mysqlServices) {
+# A MySQL service whose binary is gone is a leftover from an uninstalled MySQL:
+# Windows keeps the service registration, but it can never start or accept a
+# connection. Leaving it would block setup from installing the bundled MySQL84
+# forever, so it is removed here. A service with a real binary is never touched.
+function Remove-OrphanMySqlService {
+    param([string]$ServiceName, [string]$PathName)
+    $exePath = $null
+    if ($PathName -and $PathName -match '(?i)"?([A-Z]:\\[^"]*?\.exe)') { $exePath = $matches[1] }
+    if ($exePath -and (Test-Path $exePath)) { return $false }
+    $reason = if ($exePath) { "binary missing: $exePath" } else { 'no binary path recorded' }
+    Write-Host "MySQL service '$ServiceName' is a leftover ($reason); removing it."
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] MySQL service '$ServiceName' is a leftover ($reason); removing the service so setup can install MySQL84." -Encoding UTF8 } catch {}
+    $r = Invoke-Native -FilePath 'sc.exe' -Arguments @('delete', $ServiceName)
+    if ($r.ExitCode -ne 0) {
+        Write-Host "Could not remove leftover MySQL service '$ServiceName' (exit $($r.ExitCode)): $($r.Output.Trim())"
+        return $false
+    }
+    # Windows can keep the name while the service is marked for deletion.
+    $goneDeadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $goneDeadline -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Seconds 1
+    }
+    return ($null -eq (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue))
+}
+
+$mysqlServices = @(Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue)
+if ($mysqlServices.Count -gt 0) {
+    $remaining = @()
+    foreach ($ms in $mysqlServices) {
+        $msPath = (Get-CimInstance Win32_Service -Filter "Name='$($ms.Name)'" -ErrorAction SilentlyContinue).PathName
+        if (Remove-OrphanMySqlService -ServiceName $ms.Name -PathName $msPath) { continue }
+        $remaining += $ms
+    }
+    $mysqlServices = $remaining
+}
+if ($mysqlServices.Count -gt 0) {
     # Prefer a service that is already running: a stopped leftover service must
     # not hide a healthy instance on the same machine.
     $svc = $mysqlServices | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
@@ -347,6 +381,24 @@ if ($mysqlServices) {
     if ($servicePath -match '(?i)"?([A-Z]:\\[^"]*?)\\mysqld?(-nt)?\.exe') {
         $exeCandidates += (Join-Path $matches[1] 'mysql.exe')
     }
+    # Some installs are a zip unpacked anywhere (XAMPP, Laragon, a D: drive), so
+    # the usual relative spots on every fixed drive are searched too.
+    $wildcardCandidates = @()
+    foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+        if ($drive.Root -notmatch '^[A-Z]:\\$') { continue }
+        $root = $drive.Root
+        $wildcardCandidates += @(
+            (Join-Path $root 'mysql\bin\mysql.exe'),
+            (Join-Path $root 'xampp\mysql\bin\mysql.exe'),
+            (Join-Path $root 'laragon\bin\mysql\*\bin\mysql.exe'),
+            (Join-Path $root 'Program Files\MySQL\*\bin\mysql.exe'),
+            (Join-Path $root 'MySQL\*\bin\mysql.exe')
+        )
+    }
+    foreach ($pattern in $wildcardCandidates) {
+        $hit = @(Resolve-Path -Path $pattern -ErrorAction SilentlyContinue) | Select-Object -First 1
+        if ($hit) { $exeCandidates += $hit.Path }
+    }
     foreach ($candidate in $exeCandidates) {
         if ($candidate -and (Test-Path $candidate)) { $mysqlExe = $candidate; break }
     }
@@ -354,7 +406,21 @@ if ($mysqlServices) {
         $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($onPath) { $mysqlExe = $onPath.Source }
     }
-    Write-Host "MySQL client: $(if ($mysqlExe) { $mysqlExe } else { 'not found' })"
+    if (-not $mysqlExe) {
+        # Say what the service points at: on a machine whose MySQL folder was
+        # removed, the service stays registered but nothing can run or connect.
+        $binNote = 'The service has no recorded binary path.'
+        if ($servicePath) {
+            $binNote = "The service binary path is: $servicePath"
+            if ($servicePath -match '(?i)"?([A-Z]:\\[^"]*?\.exe)') {
+                $binNote += " (binary present: $(Test-Path $matches[1]))"
+            }
+        }
+        Write-Host "MySQL client: not found. $binNote"
+        try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] MySQL client not found. $binNote" -Encoding UTF8 } catch {}
+    } else {
+        Write-Host "MySQL client: $mysqlExe"
+    }
 
     # A stopped service answers nothing. Starting it here is the same repair
     # check-install.ps1 attempts, and it removes the most common reason this

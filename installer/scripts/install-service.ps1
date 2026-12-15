@@ -11,6 +11,23 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
 Start-Transcript -Path (Join-Path $LogsDir 'install-service.log') -Append | Out-Null
 
+# nssm writes status lines to stderr ("Unexpected status SERVICE_START_PENDING in
+# response to START control"). A native stderr line under $ErrorActionPreference
+# 'Stop' is a terminating error in Windows PowerShell 5.1, so a plain
+# `& $NssmPath ... 2>&1` aborted this script before it could wait for the
+# service. Run nssm with the preference relaxed and let the exit code decide.
+function Invoke-Nssm {
+    param([string[]]$Arguments)
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $NssmPath @Arguments 2>&1
+        return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = (($output | Out-String).Trim()) }
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+}
+
 # The config step normally writes the env file before this one runs. When it
 # did not (it used to abort on its own errors), this script threw "Env file not
 # found" and the machine ended with no service and no hint. Generate the file
@@ -87,9 +104,9 @@ if ($mysqlSvc) {
 $existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 if ($existing) {
     Write-Host "Removing existing $serviceName service..."
-    & $NssmPath stop $serviceName 2>&1 | Out-Null
+    Invoke-Nssm @('stop', $serviceName) | Out-Null
     Start-Sleep -Seconds 2
-    & $NssmPath remove $serviceName confirm 2>&1 | Out-Null
+    Invoke-Nssm @('remove', $serviceName, 'confirm') | Out-Null
     $deadline = (Get-Date).AddSeconds(20)
     while ((Get-Date) -lt $deadline -and (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)) {
         Start-Sleep -Seconds 1
@@ -104,44 +121,44 @@ if ($existing) {
 Get-Process -Name 'DOTr HRIS' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 # Install the service.
-$installOut = & $NssmPath install $serviceName $backendExe "resources\backend\server.js" 2>&1
-Write-Host "nssm install: $installOut"
-if ($LASTEXITCODE -ne 0) { throw "nssm install failed (exit $LASTEXITCODE): $installOut" }
+$install = Invoke-Nssm @('install', $serviceName, $backendExe, 'resources\backend\server.js')
+Write-Host "nssm install: $($install.Output)"
+if ($install.ExitCode -ne 0) { throw "nssm install failed (exit $($install.ExitCode)): $($install.Output)" }
 
-& $NssmPath set $serviceName AppDirectory $AppDir 2>&1 | Out-Null
-& $NssmPath set $serviceName AppEnvironmentExtra "ELECTRON_RUN_AS_NODE=1" "ENV_FILE=$EnvFile" 2>&1 | Out-Null
-& $NssmPath set $serviceName AppStdout (Join-Path $LogsDir 'backend-out.log') 2>&1 | Out-Null
-& $NssmPath set $serviceName AppStderr (Join-Path $LogsDir 'backend-err.log') 2>&1 | Out-Null
-& $NssmPath set $serviceName AppRotateFiles 1 2>&1 | Out-Null
-& $NssmPath set $serviceName AppRotateBytes 10485760 2>&1 | Out-Null
-& $NssmPath set $serviceName Start SERVICE_AUTO_START 2>&1 | Out-Null
-& $NssmPath set $serviceName AppRestartDelay 5000 2>&1 | Out-Null
-& $NssmPath set $serviceName AppThrottle 10000 2>&1 | Out-Null
-& $NssmPath set $serviceName AppExit Default Restart 2>&1 | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppDirectory', $AppDir) | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppEnvironmentExtra', 'ELECTRON_RUN_AS_NODE=1', "ENV_FILE=$EnvFile") | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppStdout', (Join-Path $LogsDir 'backend-out.log')) | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppStderr', (Join-Path $LogsDir 'backend-err.log')) | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppRotateFiles', '1') | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppRotateBytes', '10485760') | Out-Null
+Invoke-Nssm @('set', $serviceName, 'Start', 'SERVICE_AUTO_START') | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppRestartDelay', '5000') | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppThrottle', '10000') | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppExit', 'Default', 'Restart') | Out-Null
 
 if ($mysqlSvc) {
-    & $NssmPath set $serviceName DependOnService $mysqlSvc.Name 2>&1 | Out-Null
+    Invoke-Nssm @('set', $serviceName, 'DependOnService', $mysqlSvc.Name) | Out-Null
 }
 
-# Start the service.
-$startOut = & $NssmPath start $serviceName 2>&1
-Write-Host "nssm start: $startOut"
-if ($LASTEXITCODE -ne 0) {
-    $tail = ''
-    $errLog = Join-Path $LogsDir 'backend-err.log'
-    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 20) -join "`n" }
-    throw "nssm start failed (exit $LASTEXITCODE): $startOut`n$tail"
-}
+# Start the service. nssm's own start command prints "Unexpected status ... in
+# response to START control" for a normal slow start, so its output is logged
+# and the wait below decides: Running is success, Paused is the NSSM throttle.
+$startResult = Invoke-Nssm @('start', $serviceName)
+Write-Host "nssm start (exit $($startResult.ExitCode)): $($startResult.Output)"
 
 # Wait for the service to report RUNNING. The backend applies pending schema
 # migrations before it listens, and a slow or fresh VM can take minutes over
 # ~100 migration files, so the wait is generous: a shorter one reported
 # StartPending on a machine that would have come up a minute later.
+# A Paused state is final: NSSM pauses a service whose app keeps exiting
+# within AppThrottle, and only a manual restart clears it, so stop waiting.
 $svcReady = $false
+$svcPaused = $false
 $svcDeadline = (Get-Date).AddSeconds(150)
 while ((Get-Date) -lt $svcDeadline) {
     $s = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($s -and $s.Status -eq 'Running') { $svcReady = $true; break }
+    if ($s -and $s.Status -eq 'Paused') { $svcPaused = $true; break }
     Start-Sleep -Seconds 2
 }
 if (-not $svcReady) {
@@ -149,7 +166,14 @@ if (-not $svcReady) {
     $errLog = Join-Path $LogsDir 'backend-err.log'
     if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 30) -join "`n" }
     $svcStatus = (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
-    throw "HRIS-Backend service did not reach Running state (status: $($svcStatus.Status)). $tail"
+    $dbHint = ''
+    if (-not $mysqlSvc) {
+        $dbHint = ' No MySQL service is running, so the backend cannot connect to the database and exits on start. See ' + (Join-Path $LogsDir '..\config\setup-database.log') + '.'
+    }
+    if ($svcPaused) {
+        throw "HRIS-Backend service was paused by NSSM because the backend exits right after it starts (NSSM throttle).$dbHint Last backend error(s):`n$tail"
+    }
+    throw "HRIS-Backend service did not reach Running state (status: $($svcStatus.Status)).$dbHint $tail"
 }
 
 # Wait for health.
@@ -160,6 +184,8 @@ while ((Get-Date) -lt $deadline) {
         $r = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/health" -UseBasicParsing -TimeoutSec 3
         if ($r.StatusCode -eq 200) { $healthy = $true; break }
     } catch {}
+    $watch = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    if ($watch -and $watch.Status -eq 'Paused') { break }
     Start-Sleep -Seconds 2
 }
 if (-not $healthy) {
