@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - The first Google account on an empty database becomes admin
+
+- **Module:** `backend/middleware/auth.js` (`createUserFromGoogle`).
+- **Summary:** A 1.3.0 test on a fresh install signed in with Google and the new account always got role `user` (line `VALUES (..., 'user', 'active', 1, ...)`), unlike a first email registration which has the first-run bootstrap claim. So the restore prompt (admin-only) never appeared and Backup & Restore was unreachable. `createUserFromGoogle` now runs the same conditional claim after insert: `UPDATE users SET role = 'admin' WHERE id = ? AND NOT EXISTS (SELECT 1 FROM (SELECT id FROM users WHERE status = 'active' AND id <> ?) other_active)`. Once any other active account exists the UPDATE changes nothing; a fresh Google account on an existing installation stays `user`. The existing account created before this fix stays `user` until it is promoted by SQL or `scripts/promoteAdmin.js`.
+- **Checks:** `node --check backend/middleware/auth.js`. **Not run:** no Google sign-in or database test; not built into a setup.
+- **DB/breaking changes:** none.
+
 ## 2026-12-15 - One-time restore prompt on a new installation
 
 - **Module:** backend `routes/backupRoutes.js`, `migrations/migrate_app_state.js`; frontend `components/ui/RestorePromptDialog.jsx`, `layout/mainlayout.jsx`, `api/backupApi.js`; docs — `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.

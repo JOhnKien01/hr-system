@@ -823,6 +823,23 @@ async function createUserFromGoogle(profile) {
     [profile.email, name, firstName, middleName, lastName, profile.sub, googlePicture, googlePicture]
   );
   const userId = created.insertId;
+
+  // First-run bootstrap, same rule as registerForAddress: a fresh installation
+  // with no other active account promotes its first Google account to admin.
+  // The new account is already active, so the claim excludes its own id; once
+  // any other active account exists the UPDATE changes nothing.
+  const [promoted] = await pool.execute(
+    `UPDATE users SET role = 'admin'
+      WHERE id = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM (SELECT id FROM users WHERE status = 'active' AND id <> ?) AS other_active
+        )`,
+    [userId, userId]
+  );
+  if (promoted.affectedRows === 1) {
+    log.info('first_admin_created', { id: userId, via: 'google' });
+  }
+
   await upsertGoogleLinkForUser(userId, profile);
   return findUserById(userId);
 }
