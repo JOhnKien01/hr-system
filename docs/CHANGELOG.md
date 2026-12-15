@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - Desktop Google sign-in shows the result message again
+
+- **Module:** `desktop/main.js` (`auth:google-open` → `maybeFinish`).
+- **Summary:** The 1.3.1 reinstall test on the laptop (`temp logs/test/backend.log`) showed Google sign-in returning `302 /?google=already_logged_in` and the user landing back on the login page with no message. The auth window received the callback URL, but `maybeFinish` only called `mainWindow.reload()`, so the main window kept its old URL and the `google=` status (banner, error reason, and the "Sign out other device & sign in with Google" recovery action) was lost. `maybeFinish` now loads the full redirect URL into the main window when it has the same origin as the app (falling back to a reload otherwise) and runs only once per auth window. **Not verified:** the desktop window was not run; only `node --check desktop/main.js` passed.
+- **DB/breaking changes:** none. The setup check itself passed (`install-check.txt`: PASS) and the backend was healthy; the trace also shows a second Google account (id 438) with an old active session from 11:51, which is what triggered `already_logged_in`.
+
 ## 2026-12-15 - Settings Auto Fill has separate Service Record and Leave Record signatories
 
 - **Module:** backend `migrations/migrate_export_settings_leave_record.js` (new), `utils/exportSettings.js`, `controllers/exportSettingsController.js`; frontend `pages/SettingsAutoFill.jsx`, `utils/exportDefaults.js`, `utils/leaveRecordExport.js`, `tests/leaveRecordExport.test.mjs`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `README.md`.

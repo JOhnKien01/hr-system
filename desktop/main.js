@@ -1109,7 +1109,9 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
   doneOrigins.add('http://127.0.0.1:5173');
   if (mainOrigin && /^https?:$/.test(new URL(mainOrigin).protocol || '')) doneOrigins.add(mainOrigin);
 
+  let authFinished = false;
   const maybeFinish = (targetUrl) => {
+    if (authFinished) return;
     try {
       const parsed = new URL(targetUrl);
       // In packaged builds the frontend may be served from a custom scheme
@@ -1119,9 +1121,25 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
       const hasGoogleStatus = parsed.searchParams.has('google');
       if (!doneOrigins.has(parsed.origin) && !hasGoogleStatus) return;
       const path = parsed.pathname || '/';
-      if (hasGoogleStatus || path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
+      if (hasGoogleStatus || path === '/' || path === '/dashboard' || path === '/settings/profile-settings') {
+        authFinished = true;
         if (mainWindow && !mainWindow.isDestroyed()) {
-          try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
+          // Load the redirect URL itself into the main window when it is the
+          // same origin as the app. A plain reload kept the old URL, so a
+          // callback like `/?google=already_logged_in` arrived without its
+          // query and the login page never showed the reason or the
+          // "Sign out other device" action; the user just saw the login
+          // screen again (auth window test, 2026-12-15).
+          let sameOrigin = false;
+          try {
+            sameOrigin = Boolean(mainOrigin) && new URL(mainOrigin).origin === parsed.origin;
+          } catch { sameOrigin = false; }
+          try {
+            if (sameOrigin) mainWindow.webContents.loadURL(targetUrl).catch(() => {
+              try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
+            });
+            else mainWindow.webContents.reloadIgnoringCache();
+          } catch { try { mainWindow.reload(); } catch {} }
         }
         setTimeout(() => { if (!authWin.isDestroyed()) authWin.close(); }, 400);
       }
