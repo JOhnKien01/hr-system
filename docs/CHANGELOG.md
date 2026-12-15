@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - A leftover MySQL service no longer blocks setup, and NSSM stderr no longer kills the service step
+
+- **Module:** `installer/scripts/setup-database.ps1`, `installer/scripts/install-service.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** A 1.2.0 test on the laptop that produced the earlier logs showed the preflight working, then two more failures. The laptop's MySQL had been uninstalled by hand; the `MySQL80` service stayed registered with a path to a deleted binary, so it could not start and the setup kept exiting 2 without falling through to the bundled MySQL84. `setup-database.ps1` now deletes a `MySQL*` service whose recorded binary is missing (after logging it) and continues with the fresh-install path; a service with a real binary is untouched. `install-service.ps1` called `nssm start` with `2>&1` under `$ErrorActionPreference='Stop'`, so nssm's `Unexpected status SERVICE_START_PENDING in response to START control` line on stderr became a terminating error and the script exited 1 before waiting. Every nssm call now goes through `Invoke-Nssm` (preference relaxed, exit code returned); the wait loop stops on `Paused` and reports the NSSM throttle plus the backend error tail, and points at `setup-database.log` when no MySQL service is running. `setup-database.ps1` also searches common zip-install folders on all fixed drives and logs the service binary path when `mysql.exe` is missing.
+- **Checks:** Parser::ParseFile OK on `install-service.ps1`, `setup-database.ps1`, `check-install.ps1`. **Not run:** the setup was not installed; the orphan-service removal and the nssm fixes are unverified on a machine.
+- **DB/breaking changes:** none.
+
 ## 2026-12-15 - A broken backend install now names its cause instead of crashing silently
 
 - **Module:** `backend/server.js`, `installer/scripts/install-service.ps1`, `installer/scripts/setup-database.ps1`, `installer/scripts/check-install.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
