@@ -478,6 +478,7 @@ if ($mysqlServices.Count -gt 0) {
         User      = 'root'
         Password  = $password
         Service   = $svc.Name
+        MysqlBin  = $(if ($mysqlExe) { Split-Path -Parent $mysqlExe } else { '' })
     }
     $bootstrapProblem = $null
     if (-not $mysqlExe) {
@@ -729,6 +730,7 @@ if ($r.ExitCode -ne 0) {
     Service     = 'MySQL84'
     AppUser     = 'root'
     AppPassword = $rootPwd
+    MysqlBin    = (Split-Path -Parent $mysqlExe)
 } | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
 
 $r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @('-e', 'CREATE DATABASE IF NOT EXISTS hris CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;')
@@ -766,6 +768,7 @@ $result = @{
     Service     = 'MySQL84'
     AppUser     = $appUser
     AppPassword = $appPassword
+    MysqlBin    = (Split-Path -Parent $mysqlExe)
 }
 $result | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
 Write-Host "Provisioned MySQL84, bootstrapped schema, and created 'hris' database."

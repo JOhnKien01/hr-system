@@ -21,7 +21,7 @@ Vite dev server (5173, host: true) ──proxy /api──▶ Express 5 API (:500
                                                     │  bcrypt + passport session auth
                                                     │  controllers ──▶ mysql2 pool ──▶ MySQL 8
                                                     │  nodemailer ──▶ Gmail SMTP
-                                                    └─ periodic schedulers (7 jobs; leave accrual monthly) + maintenance service
+                                                    └─ periodic schedulers (9 jobs; leave accrual monthly; daily backup check) + maintenance service
 ```
 
 - **Single origin in dev:** the Vite dev server proxies `/api` to the backend, so the browser sees one origin per LAN host. `VITE_API_PROXY_TARGET` (default `http://localhost:5000`) points the proxy at the backend; `VITE_API_URL` overrides the base the SPA calls directly (default `/api`).
@@ -77,5 +77,5 @@ Frontend: react 19, react-router-dom 7, lucide-react (icons, 108 files), chart.j
 2. **Soft-delete lifecycle** (`archived_at`, `trashed_at`) before any hard delete; purge requires confirmation (and re-verified password for destructive certificate deletes).
 3. **Append-only history** for service records and contract periods (`contract_service_record`; promotion/step-increment close the previous row). Historical accuracy is a stated requirement of the HR domain.
 4. **Timezone pinning** — every connection runs `SET time_zone = '+08:00'`; DATE columns arrive as strings (`dateStrings: ['DATE']`) to avoid JS Date timezone drift (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)).
-5. **Server-side periodic schedulers** instead of browser timers for separations/retirements/notifications and monthly leave accrual.
+5. **Server-side periodic schedulers** instead of browser timers for separations/retirements/notifications, monthly leave accrual, maintenance cleanup and the daily automatic backup (optional Google Drive upload).
 6. **Single-part front/back deployment on a LAN** with CORS patterns for localhost/private ranges rather than token-based auth.

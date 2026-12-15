@@ -115,6 +115,7 @@ function Write-ConfigVersion {
 $dbSettingsPath = Join-Path $ConfigDir 'db-settings.json'
 $appUserValue = ''
 $appPasswordValue = ''
+$mysqlBinSetting = ''
 if (Test-Path $dbSettingsPath) {
     try {
         $db = Get-Content $dbSettingsPath -Raw | ConvertFrom-Json
@@ -132,6 +133,10 @@ if (Test-Path $dbSettingsPath) {
             $MySqlUser = $appUserValue
             $MySqlPassword = $appPasswordValue
         }
+        # The database step records where MySQL's client tools live, so a MySQL
+        # installed outside the default Program Files folder is still found.
+        if ($db.MysqlBin) { $mysqlBinSetting = [string]$db.MysqlBin }
+        elseif ($db.MysqlExe) { $mysqlBinSetting = Split-Path -Parent ([string]$db.MysqlExe) }
     } catch {
         Write-Host "Could not parse db-settings.json; using defaults."
     }
@@ -178,6 +183,40 @@ function Set-EnvValues {
     foreach ($key in $pending.Keys) { $result.Add("$key=$($pending[$key])") }
     return ,$result.ToArray()
 }
+
+# Locate mysqldump.exe: the folder recorded by setup-database.ps1, the usual
+# MySQL install folders, the installer registry record, then PATH. The backend
+# needs it to make backup and safety-backup files.
+function Find-MySqlDumpPath {
+    param([string]$Hint = '')
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($Hint) { $candidates.Add((Join-Path $Hint 'mysqldump.exe')) | Out-Null }
+    foreach ($p in @(
+        'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe',
+        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe',
+        'C:\Program Files\MySQL\MySQL Server 5.7\bin\mysqldump.exe'
+    )) { $candidates.Add($p) | Out-Null }
+    foreach ($root in @('C:\Program Files\MySQL', 'C:\Program Files (x86)\MySQL', "$env:ProgramFiles\MySQL")) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($dir in @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+            $candidates.Add((Join-Path $dir.FullName 'bin\mysqldump.exe')) | Out-Null
+        }
+    }
+    foreach ($regRoot in @('HKLM:\SOFTWARE\MySQL AB', 'HKLM:\SOFTWARE\WOW6432Node\MySQL AB')) {
+        foreach ($key in @(Get-ChildItem -Path $regRoot -ErrorAction SilentlyContinue)) {
+            $location = (Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).Location
+            if ($location) { $candidates.Add((Join-Path $location 'bin\mysqldump.exe')) | Out-Null }
+        }
+    }
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    }
+    $onPath = Get-Command mysqldump.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($onPath) { return $onPath.Source }
+    return ''
+}
+
+$detectedDump = Find-MySqlDumpPath -Hint $mysqlBinSetting
 
 # Create the ProgramData layout.
 foreach ($d in @($ConfigDir, $LogsDir, $BackupsDir)) {
@@ -247,6 +286,24 @@ if (Test-Path $envPath) {
             Set-Content -Path $envPath -Value $lines -Encoding ASCII
             Write-Host "Filled empty key(s) from the setup template: $($filled -join ', ')"
         }
+    }
+    # Repair a missing or stale MYSQLDUMP_PATH so create-backup and restore do
+    # not fail with "spawn mysqldump ENOENT".
+    $dumpValue = ''
+    $dumpIndex = -1
+    $envLines = @(Get-Content $envPath)
+    for ($i = 0; $i -lt $envLines.Count; $i++) {
+        if ($envLines[$i] -match '^\s*MYSQLDUMP_PATH\s*=\s*(.*)$') {
+            $dumpValue = $matches[1].Trim()
+            $dumpIndex = $i
+            break
+        }
+    }
+    if ($detectedDump -and ((-not $dumpValue) -or (-not (Test-Path -LiteralPath $dumpValue)))) {
+        if ($dumpIndex -ge 0) { $envLines[$dumpIndex] = "MYSQLDUMP_PATH=$detectedDump" }
+        else { $envLines += "MYSQLDUMP_PATH=$detectedDump" }
+        Set-Content -Path $envPath -Value $envLines -Encoding ASCII
+        Write-Host "Set MYSQLDUMP_PATH in .env to $detectedDump."
     }
     # Upgrade: an older database step wrote DB_PORT=3306 even when MySQL listens
     # elsewhere, and every later check then said "No database server answers at
@@ -321,13 +378,7 @@ $rng.GetBytes($backupKeyBytes)
 $rng.Dispose()
 $backupKey = [Convert]::ToBase64String($backupKeyBytes)
 
-if (-not $MySqlDumpPath) {
-    $candidates = @(
-        'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe',
-        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe'
-    )
-    foreach ($c in $candidates) { if (Test-Path $c) { $MySqlDumpPath = $c; break } }
-}
+if (-not $MySqlDumpPath) { $MySqlDumpPath = $detectedDump }
 
 $content = Get-Content $TemplatePath -Raw
 $content = $content.Replace('__SESSION_SECRET__', $sessionSecret)

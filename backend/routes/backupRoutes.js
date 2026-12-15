@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const { requireSession } = require('../middleware/auth');
 const backupService = require('../utils/backupService');
 const driveService = require('../utils/driveService');
-const { pool } = require('../config/db');
+const backupSchedule = require('../utils/backupScheduleJob');
 
 const router = express.Router();
 
@@ -21,7 +21,7 @@ router.use(requireSession, requireAdmin);
 // large body.
 const rawBackupBody = express.raw({ type: 'application/octet-stream', limit: '512mb' });
 
-// The browser encodes these header values so a passphrase or file name with
+// The browser encodes these header values so a file key or file name with
 // non-Latin-1 characters does not make fetch throw.
 function decodeHeaderValue(value) {
   const raw = String(value || '');
@@ -50,43 +50,6 @@ function getAllowedRedirectUri() {
   if (cloudUris.length) return cloudUris[0];
   return DEFAULT_REDIRECT_URI;
 }
-
-// ── First-run restore prompt ───────────────────────────────────────────────
-// A new installation has an empty personnel table, so the first administrator
-// is offered a one-time choice: restore a backup now, or start fresh. The
-// "Start fresh" choice is stored in app_state so the prompt does not return.
-// After a restore the personnel table has rows, so `fresh` is already false.
-const RESTORE_PROMPT_KEY = 'restore_prompt_dismissed';
-
-router.get('/first-run', async (_req, res, next) => {
-  try {
-    const [[counts]] = await pool.query('SELECT COUNT(*) AS cnt FROM personnel');
-    const fresh = Number(counts?.cnt || 0) === 0;
-    let dismissed = false;
-    if (fresh) {
-      const [rows] = await pool.execute(
-        'SELECT state_value FROM app_state WHERE state_key = ?',
-        [RESTORE_PROMPT_KEY]
-      );
-      dismissed = rows[0]?.state_value === '1';
-    }
-    return res.json({ fresh, dismissed, showPrompt: fresh && !dismissed });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-router.post('/first-run/dismiss', async (_req, res, next) => {
-  try {
-    await pool.execute(
-      "INSERT INTO app_state (state_key, state_value) VALUES (?, '1') ON DUPLICATE KEY UPDATE state_value = '1'",
-      [RESTORE_PROMPT_KEY]
-    );
-    return res.json({ ok: true });
-  } catch (err) {
-    return next(err);
-  }
-});
 
 // ── Local backups ──────────────────────────────────────────────────────────
 router.get('/', async (_req, res, next) => {
@@ -134,12 +97,11 @@ router.post('/bulk-delete', async (req, res, next) => {
   }
 });
 
-// Save a local backup as a passphrase-protected transfer file. The file opens
+// Save a local backup as a file-key-protected transfer file. The file opens
 // on any install, unlike a local backup whose key is generated per machine.
 router.post('/:id/export', async (req, res) => {
   try {
-    const passphrase = String(req.body?.passphrase || '');
-    const buffer = backupService.exportTransferFile(req.params.id, passphrase);
+    const buffer = backupService.exportTransferFile(req.params.id);
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${req.params.id}.hrisbackup"`);
     res.setHeader('Content-Length', buffer.length);
@@ -157,9 +119,9 @@ router.post('/import', rawBackupBody, async (req, res) => {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
       return res.status(400).json({ error: 'Choose a transfer file to import.' });
     }
-    const passphrase = decodeHeaderValue(req.headers['x-backup-passphrase']);
+    const fileKey = decodeHeaderValue(req.headers['x-backup-file-key']);
     const originalName = decodeHeaderValue(req.headers['x-backup-filename']);
-    const manifest = backupService.importTransferFile(req.body, passphrase, originalName);
+    const manifest = backupService.importTransferFile(req.body, fileKey, originalName);
     return res.status(201).json({ backup: manifest });
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Could not import the transfer file.' });
@@ -184,6 +146,53 @@ function sendDriveError(res, err, fallback) {
   if (err?.code === 'google_reconnect_required') return res.status(409).json(body);
   return res.status(500).json(body);
 }
+
+// ── Backup File key (one saved key per computer) ────────────────────────────
+router.get('/file-key', (_req, res, next) => {
+  try {
+    return res.json(backupService.getFileKeyStatus());
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/file-key', (req, res) => {
+  try {
+    const status = backupService.saveFileKey(req.body?.fileKey, req.body?.hint);
+    return res.json(status);
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Could not save the Backup File key.' });
+  }
+});
+
+// ── Automatic daily backup settings ────────────────────────────────────────
+router.get('/schedule', async (_req, res) => {
+  try {
+    const [settings, lastRun] = await Promise.all([
+      backupSchedule.loadBackupSchedule(),
+      backupSchedule.loadLastRun().catch(() => null),
+    ]);
+    return res.json({ settings, lastRun });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not load automatic backup settings.' });
+  }
+});
+
+router.put('/schedule', async (req, res) => {
+  let settings;
+  try {
+    settings = backupSchedule.normalizeScheduleSettings(req.body || {});
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Invalid automatic backup settings.' });
+  }
+  try {
+    const saved = await backupSchedule.saveBackupSchedule(settings);
+    const lastRun = await backupSchedule.loadLastRun().catch(() => null);
+    return res.json({ settings: saved, lastRun });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not save automatic backup settings.' });
+  }
+});
 
 // ── Google Drive cloud backups ──────────────────────────────────────────────
 router.get('/cloud/status', async (_req, res) => {
@@ -239,21 +248,21 @@ router.get('/cloud', async (_req, res, next) => {
   }
 });
 
-// Cloud backups are transfer files locked with the administrator's passphrase,
+// Cloud backups are transfer files locked with the administrator's file key,
 // not the machine key, so the same file opens on any computer.
 router.post('/cloud/upload', async (req, res, next) => {
   try {
     const id = String(req.body?.id || '').trim();
     if (!id) return res.status(400).json({ error: 'Backup id is required.' });
-    const passphrase = String(req.body?.passphrase || '');
-    let buffer;
+    let uploaded;
     try {
-      buffer = backupService.exportTransferFile(id, passphrase);
+      uploaded = await backupService.uploadBackupToCloud(id);
     } catch (err) {
-      return res.status(400).json({ error: err.message || 'Could not prepare the cloud backup.' });
+      if (!err?.code && /Backup File key|Backup file not found|Invalid backup id|checksum/i.test(err?.message || '')) {
+        return res.status(400).json({ error: err.message });
+      }
+      throw err;
     }
-    const fileName = `${id}.hrisbackup`;
-    const uploaded = await driveService.uploadBackupBuffer(buffer, fileName);
     return res.status(201).json({ file: uploaded });
   } catch (err) {
     return sendDriveError(res, err, 'Cloud upload failed.');
@@ -283,11 +292,12 @@ router.post('/cloud/bulk-retrieve', async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
-    const passphrase = String(req.body?.passphrase || '');
+    const fileKey = String(req.body?.fileKey || '');
+    const hint = String(req.body?.hint || '');
     const results = [];
     for (const id of ids) {
       try {
-        const backup = await backupService.retrieveCloudBackup(id, passphrase);
+        const backup = await backupService.retrieveCloudBackup(id, fileKey, hint);
         results.push({ id, ok: true, backup });
       } catch (err) {
         results.push({ id, ok: false, error: err.message || 'Retrieve failed.' });
@@ -310,8 +320,9 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
 
 router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
   try {
-    const passphrase = String(req.body?.passphrase || '');
-    const backup = await backupService.retrieveCloudBackup(req.params.fileId, passphrase);
+    const fileKey = String(req.body?.fileKey || '');
+    const hint = String(req.body?.hint || '');
+    const backup = await backupService.retrieveCloudBackup(req.params.fileId, fileKey, hint);
     return res.status(201).json({ backup });
   } catch (err) {
     return sendDriveError(res, err, 'Retrieve failed.');
