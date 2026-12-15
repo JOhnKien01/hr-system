@@ -10,8 +10,43 @@ $ErrorActionPreference = 'Stop'
 
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
 Start-Transcript -Path (Join-Path $LogsDir 'install-service.log') -Append | Out-Null
-if (-not (Test-Path $EnvFile)) { throw "Env file not found: $EnvFile" }
+
+# The config step normally writes the env file before this one runs. When it
+# did not (it used to abort on its own errors), this script threw "Env file not
+# found" and the machine ended with no service and no hint. Generate the file
+# here instead: a missing .env must not be the reason an install stops.
+if (-not (Test-Path $EnvFile)) {
+    $configDir = Split-Path $EnvFile -Parent
+    $dataRoot = Split-Path $configDir -Parent
+    $initConfig = Join-Path $PSScriptRoot 'init-config.ps1'
+    $templatePath = Join-Path $AppDir 'config\.env.template'
+    if ((Test-Path $initConfig) -and (Test-Path $templatePath)) {
+        Write-Host "Env file missing; generating $EnvFile with init-config.ps1..."
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $initConfig `
+            -AppDir $AppDir -ConfigDir $configDir -LogsDir $LogsDir `
+            -BackupsDir (Join-Path $dataRoot 'Backups') -TemplatePath $templatePath 2>&1 | Write-Host
+    }
+}
+if (-not (Test-Path $EnvFile)) {
+    throw "Env file not found: $EnvFile and it could not be generated. Run the setup again, or copy the .env.template from $AppDir\config and fill in SESSION_SECRET and the DB_* settings."
+}
 if (-not (Test-Path $NssmPath)) { throw "NSSM not found: $NssmPath" }
+
+# The backend refuses to start without SESSION_SECRET and the DB_* keys (see
+# backend/server.js), and the service would then sit in a restart loop. Report
+# it here, where the operator reads the setup log, before the service is made.
+$envLines = @(Get-Content $EnvFile -ErrorAction SilentlyContinue)
+$missingKeys = @()
+foreach ($key in @('SESSION_SECRET', 'DB_HOST', 'DB_NAME', 'DB_USER')) {
+    $line = $envLines | Where-Object { $_ -match "^\s*$key\s*=\s*(.+)$" } | Select-Object -First 1
+    $value = if ($line -and $line -match "^\s*$key\s*=\s*(.+)$") { $matches[1].Trim() } else { '' }
+    if (-not $value -or $value -match '^__[A-Z0-9_]+__$') { $missingKeys += $key }
+}
+if ($missingKeys.Count -gt 0) {
+    $message = "WARNING: $EnvFile has no value for: $($missingKeys -join ', '). The backend will refuse to start until these are set."
+    Write-Host $message
+    Add-Content -Path (Join-Path $LogsDir 'install-service.log') -Value $message -Encoding UTF8 -ErrorAction SilentlyContinue
+}
 
 # The health probe must target the port the backend actually listens on, which
 # is PORT in the env file (5000 when unset). A fixed 5000 made this script throw
@@ -131,7 +166,7 @@ if (-not $healthy) {
     $tail = ''
     $errLog = Join-Path $LogsDir 'backend-err.log'
     if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 30) -join "`n" }
-    throw "Backend health check failed within 90s. $tail"
+    throw "Backend health check failed within 180s. $tail"
 }
 
 Stop-Transcript | Out-Null
