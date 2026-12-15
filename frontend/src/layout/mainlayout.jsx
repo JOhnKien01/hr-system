@@ -4,7 +4,6 @@ import { Outlet } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
 import SecurityPasscodeGate from "../components/auth/SecurityPasscodeGate";
-import RestorePromptDialog from "../components/ui/RestorePromptDialog";
 import { AccountProvider } from "../context/AccountContext";
 import { SecurityPasscodeProvider } from "../context/SecurityPasscodeContext";
 import { RealtimeProvider } from "../context/RealtimeProvider";
@@ -45,9 +44,6 @@ export default function MainLayout() {
                   <Outlet />
                 </main>
               </div>
-              {/* One-time choice on a new installation: restore a backup or
-                  start fresh. Renders above everything, admin-only. */}
-              <RestorePromptDialog />
             </SecurityPasscodeGate>
           </SecurityPasscodeProvider>
         </RealtimeProvider>

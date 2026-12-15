@@ -28,6 +28,162 @@
     flex-wrap: wrap;
 }
 
+/* ── Restore tip ─────────────────────────── */
+
+.backup-restore-tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.backup-restore-tip > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--primary-color);
+}
+
+.backup-restore-tip p {
+    margin: 0;
+}
+
+.backup-restore-tip strong {
+    color: var(--text-primary);
+}
+
+/* ── Saved Backup File key bar ───────────── */
+
+.backup-filekey-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-secondary);
+}
+
+.backup-filekey-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.backup-filekey-info > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--primary-color);
+}
+
+.backup-filekey-info strong {
+    display: block;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+
+.backup-filekey-info span {
+    display: block;
+}
+
+/* ── Automatic backup schedule ───────────── */
+
+.backup-schedule-panel {
+    margin: 0 0 16px;
+    padding: 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-secondary);
+}
+
+.backup-schedule-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.backup-schedule-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.backup-schedule-title > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--primary-color);
+}
+
+.backup-schedule-title h3 {
+    margin: 0 0 2px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.backup-schedule-title p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.backup-schedule-toggle {
+    margin-top: 0;
+    flex-shrink: 0;
+}
+
+.backup-schedule-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.backup-schedule-grid .backup-transfer-field {
+    margin-top: 8px;
+}
+
+.backup-schedule-note,
+.backup-schedule-last {
+    margin: 10px 0 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.backup-schedule-last {
+    color: var(--text-secondary);
+}
+
+.backup-schedule-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.backup-schedule-loading {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
 /* ── Transfer file dialog ──────────────────
    Fields sit inside the shared ConfirmDialog body. */
 
@@ -45,7 +201,7 @@
     font-weight: 700;
 }
 
-.backup-transfer-field input {
+.backup-transfer-field input:not([type="file"]) {
     width: 100%;
     min-height: 38px;
     padding: 8px 12px;
@@ -57,10 +213,71 @@
     font-size: 14px;
 }
 
-.backup-transfer-field input:focus {
+.backup-transfer-field input:not([type="file"]):focus {
     outline: none;
     border-color: var(--primary-color);
     box-shadow: 0 0 0 3px var(--focus-ring, rgba(37, 99, 235, 0.35));
+}
+
+/* File picker: the native input stays in the DOM for accessibility and
+   keyboard use, while the visible button and file name use the app styles. */
+.backup-transfer-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+}
+
+.backup-transfer-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.backup-transfer-file-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.backup-transfer-file-btn:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.backup-transfer-file-input:focus-visible + .backup-transfer-file-btn {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring, rgba(37, 99, 235, 0.35));
+}
+
+.backup-transfer-file-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.backup-transfer-file-name.is-empty {
+    font-style: italic;
 }
 
 .backup-transfer-error {
@@ -68,6 +285,68 @@
     color: var(--danger-color);
     font-size: 13px;
     text-align: left;
+}
+
+.backup-transfer-note {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.backup-transfer-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.backup-transfer-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--primary-color);
+}
+
+.backup-key-input-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.backup-key-input-row input:not([type="file"]) {
+    flex: 1;
+    min-width: 0;
+}
+
+.backup-key-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.backup-key-copy-btn:hover:not(:disabled) {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.backup-key-copy-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 /* ── Backup overview ───────────────────────
@@ -356,6 +635,14 @@
 .backup-id-cell {
     font-weight: 700;
     color: var(--text-primary) !important;
+}
+
+.backup-id-hint {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
 }
 
 /* Numeric column and the trailing action column align right. */

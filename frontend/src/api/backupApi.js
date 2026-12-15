@@ -55,26 +55,58 @@ export async function restoreLocalBackup(id) {
   return response.json();
 }
 
-export async function exportBackupFile(id, passphrase) {
+export async function getFileKeyStatus() {
+  const response = await fetch(`${BASE}/file-key`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not load the Backup File key status.");
+  return response.json();
+}
+
+export async function saveFileKey(fileKey, hint) {
+  const response = await fetch(`${BASE}/file-key`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileKey, hint }),
+  });
+  if (!response.ok) throw await readError(response, "Could not save the Backup File key.");
+  return response.json();
+}
+
+export async function getBackupSchedule() {
+  const response = await fetch(`${BASE}/schedule`, { credentials: "include" });
+  if (!response.ok) throw await readError(response, "Could not load automatic backup settings.");
+  return response.json();
+}
+
+export async function saveBackupSchedule(settings) {
+  const response = await fetch(`${BASE}/schedule`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  if (!response.ok) throw await readError(response, "Could not save automatic backup settings.");
+  return response.json();
+}
+
+export async function exportBackupFile(id) {
   const response = await fetch(`${BASE}/${encodeURIComponent(id)}/export`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ passphrase }),
   });
   if (!response.ok) throw await readError(response, "Could not create the transfer file.");
   return response.blob();
 }
 
-export async function importBackupFile(file, passphrase) {
+export async function importBackupFile(file, fileKey) {
   const response = await fetch(`${BASE}/import`, {
     method: "POST",
     credentials: "include",
     headers: {
       "Content-Type": "application/octet-stream",
-      // Header values must be ISO-8859-1; encode so any passphrase or file
+      // Header values must be ISO-8859-1; encode so any file key or file
       // name (accents, spaces) survives the trip.
-      "x-backup-passphrase": encodeURIComponent(passphrase),
+      "x-backup-file-key": encodeURIComponent(fileKey || ""),
       "x-backup-filename": encodeURIComponent(file?.name || ""),
     },
     body: file,
@@ -109,12 +141,12 @@ export async function listCloudBackups() {
   return Array.isArray(data.backups) ? data.backups : [];
 }
 
-export async function uploadCloudBackup(id, passphrase) {
+export async function uploadCloudBackup(id) {
   const response = await fetch(`${BASE}/cloud/upload`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, passphrase }),
+    body: JSON.stringify({ id }),
   });
   if (!response.ok) throw await readError(response, "Could not upload to cloud.");
   return response.json();
@@ -140,40 +172,25 @@ export async function deleteCloudBackups(ids) {
   return response.json();
 }
 
-export async function retrieveCloudBackups(ids, passphrase) {
+export async function retrieveCloudBackups(ids, fileKey, hint) {
   const response = await fetch(`${BASE}/cloud/bulk-retrieve`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids, passphrase }),
+    body: JSON.stringify({ ids, fileKey: fileKey || undefined, hint: hint || undefined }),
   });
   if (!response.ok) throw await readError(response, "Could not retrieve cloud backups.");
   return response.json();
 }
 
-export async function retrieveCloudBackup(fileId, passphrase) {
+export async function retrieveCloudBackup(fileId, fileKey, hint) {
   const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/retrieve`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ passphrase }),
+    body: JSON.stringify({ fileKey: fileKey || undefined, hint: hint || undefined }),
   });
   if (!response.ok) throw await readError(response, "Retrieve failed.");
   const data = await response.json();
   return data.backup;
-}
-
-export async function getRestorePromptState() {
-  const response = await fetch(`${BASE}/first-run`, { credentials: "include" });
-  if (!response.ok) throw await readError(response, "Could not check the first-run state.");
-  return response.json();
-}
-
-export async function dismissRestorePrompt() {
-  const response = await fetch(`${BASE}/first-run/dismiss`, {
-    method: "POST",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Could not save your choice.");
-  return response.json();
 }

@@ -72,6 +72,7 @@ async function start() {
   const { startContractEndNotificationScheduler } = require('./utils/contractEndNotificationJob');
   const { startLeaveAccrualScheduler } = require('./utils/leaveAccrualJob');
   const { startHrMaintenanceCleanupScheduler } = require('./utils/hrMaintenanceCleanupJob');
+  const { startBackupScheduleScheduler } = require('./utils/backupScheduleJob');
   const hrMaintenanceService = require('./services/hrMaintenanceService');
 
   const PORT = process.env.PORT;
@@ -87,6 +88,7 @@ async function start() {
     startContractEndNotificationScheduler();
     startLeaveAccrualScheduler();
     startHrMaintenanceCleanupScheduler();
+    startBackupScheduleScheduler();
 
     hrMaintenanceService.runAllChecks({ triggeredBy: 'startup' }).catch(err => {
       console.error('Startup maintenance check failed:', err);

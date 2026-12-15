@@ -161,10 +161,13 @@ async function ensureFolder() {
   return created.id;
 }
 
-async function uploadBackupBuffer(fileBuffer, fileName) {
+async function uploadBackupBuffer(fileBuffer, fileName, description = '', options = {}) {
   const token = await getAccessToken();
   const folderId = await ensureFolder();
   const metadata = { name: fileName, parents: [folderId] };
+  const cleanDescription = String(description || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+  if (cleanDescription) metadata.description = cleanDescription;
+  if (options && options.auto) metadata.appProperties = { hrisAutoBackup: 'true' };
   const boundary = `boundary_${crypto.randomBytes(8).toString('hex')}`;
   const body = Buffer.concat([
     Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`),
@@ -194,7 +197,7 @@ async function listCloudBackups() {
   const token = await getAccessToken();
   const folderId = await ensureFolder();
   const q = `'${folderId}' in parents and trashed=false`;
-  const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,createdTime,md5Checksum)&orderBy=createdTime desc`;
+  const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,createdTime,md5Checksum,description,appProperties)&orderBy=createdTime desc`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   ensureAuthorized(res);
   const data = await res.json();
