@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const { requireSession } = require('../middleware/auth');
 const backupService = require('../utils/backupService');
 const driveService = require('../utils/driveService');
+const { pool } = require('../config/db');
 
 const router = express.Router();
 
@@ -32,6 +33,43 @@ function getAllowedRedirectUri() {
   if (cloudUris.length) return cloudUris[0];
   return DEFAULT_REDIRECT_URI;
 }
+
+// ── First-run restore prompt ───────────────────────────────────────────────
+// A new installation has an empty personnel table, so the first administrator
+// is offered a one-time choice: restore a backup now, or start fresh. The
+// "Start fresh" choice is stored in app_state so the prompt does not return.
+// After a restore the personnel table has rows, so `fresh` is already false.
+const RESTORE_PROMPT_KEY = 'restore_prompt_dismissed';
+
+router.get('/first-run', async (_req, res, next) => {
+  try {
+    const [[counts]] = await pool.query('SELECT COUNT(*) AS cnt FROM personnel');
+    const fresh = Number(counts?.cnt || 0) === 0;
+    let dismissed = false;
+    if (fresh) {
+      const [rows] = await pool.execute(
+        'SELECT state_value FROM app_state WHERE state_key = ?',
+        [RESTORE_PROMPT_KEY]
+      );
+      dismissed = rows[0]?.state_value === '1';
+    }
+    return res.json({ fresh, dismissed, showPrompt: fresh && !dismissed });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/first-run/dismiss', async (_req, res, next) => {
+  try {
+    await pool.execute(
+      "INSERT INTO app_state (state_key, state_value) VALUES (?, '1') ON DUPLICATE KEY UPDATE state_value = '1'",
+      [RESTORE_PROMPT_KEY]
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // ── Local backups ──────────────────────────────────────────────────────────
 router.get('/', async (_req, res, next) => {

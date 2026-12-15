@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-15 - One-time restore prompt on a new installation
+
+- **Module:** backend `routes/backupRoutes.js`, `migrations/migrate_app_state.js`; frontend `components/ui/RestorePromptDialog.jsx`, `layout/mainlayout.jsx`, `api/backupApi.js`; docs — `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** After a fresh install the first administrator gets a one-time dialog on app start: **Start fresh** or **Restore from backup**. Restore opens Settings → Backup & Restore (local files, Google Drive connect/retrieve); Start fresh writes `app_state.restore_prompt_dismissed` so the prompt does not return. The prompt shows only while `personnel` is empty and the flag is unset, so it stops on its own after a restore and never shows for non-admins (`GET /api/backups/first-run`, `POST /api/backups/first-run/dismiss`, admin-only).
+- **Checks:** `node --check` on `backupRoutes.js` and the migration; `eslint` on the three frontend files; `vite build` OK. **Not run:** the endpoints and dialog were not exercised against a database or in a browser.
+- **DB/breaking changes:** new table `app_state` (migration `migrate_app_state.js`, applied by auto-migrate at backend start).
+
 ## 2026-12-15 - A pending restart no longer blocks the MySQL install
 
 - **Module:** `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
