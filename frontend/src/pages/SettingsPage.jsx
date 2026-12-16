@@ -5,7 +5,6 @@ import {
   Palette,
   ShieldCheck,
   Lock,
-  SlidersHorizontal,
   CalendarClock,
   CalendarDays,
   Info,
@@ -76,20 +75,6 @@ export default function SettingsPage() {
       </Helmet>
 
       <div className="page-shell settings-page">
-        <div className="settings-page-header">
-          <div className="settings-page-title-row">
-            <span className="settings-page-title-icon" aria-hidden="true">
-              <SlidersHorizontal size={22} />
-            </span>
-            <div>
-              <h1 className="page-title">Settings</h1>
-              <p className="settings-page-subtitle">
-                Personal preferences, account security and the HR rules that every module reads.
-              </p>
-            </div>
-          </div>
-        </div>
-
         <div className="settings-layout">
           <nav className="settings-nav" aria-label="Settings categories">
             {CATEGORY_GROUPS.map((group) => (

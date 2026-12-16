@@ -128,8 +128,7 @@ export default function SettingsAutoFill() {
   const header = (
     <SettingsPageHeader
       icon={<Wand2 size={18} />}
-      title="Export Auto Fill"
-      description="These values prefill the signatory blocks of Service Record, Leave Record, Certificate of Employment and Contract of Service exports. Service Record and Leave Record have their own fields. Every field stays editable in the export window."
+             title="Settings / Export Auto Fill"
     />
   );
 

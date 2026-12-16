@@ -44,8 +44,7 @@ export default function DisplaySettings() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<Palette size={18} />}
-        title="Appearance & Preferences"
-        description="Choose the colour theme for this workstation. The change applies at once and is remembered on this computer."
+        title="Settings / Appearance & Preferences"
       />
 
       <SettingsSection

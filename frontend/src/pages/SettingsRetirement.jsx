@@ -116,8 +116,7 @@ export default function SettingsRetirement() {
   const header = (
     <SettingsPageHeader
       icon={<CalendarClock size={18} />}
-      title="Retirement & Archiving"
-      description="Decide when personnel who reached mandatory retirement move to the archive. The hourly job reads these values."
+               title="Settings / Retirement & Archiving"
       actions={
         <span className={`settings-pill ${enabled ? "settings-pill--success" : "settings-pill--neutral"}`}>
           {enabled ? "Automatic archiving on" : "Automatic archiving off"}

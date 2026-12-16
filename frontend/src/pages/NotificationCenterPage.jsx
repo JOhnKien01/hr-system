@@ -51,9 +51,6 @@ export default function NotificationCenterPage() {
           <header className="notification-center-page-header">
             <div className="notification-center-page-heading">
               <h1 className="page-title">Notification Center</h1>
-              <p className="page-description">
-                System notifications addressed to you. Archived notifications are kept for reference and are never deleted.
-              </p>
               {hook.counts.unread > 0 && (
                 <p className="notification-center-unread-count">
                   {hook.counts.unread} unread notification{hook.counts.unread > 1 ? "s" : ""}

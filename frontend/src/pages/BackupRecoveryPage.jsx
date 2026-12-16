@@ -701,8 +701,7 @@ export default function BackupRecoveryPage() {
       <div className="settings-content-card backup-page">
         <SettingsPageHeader
           icon={<Database size={18} />}
-          title="Backup & Restore"
-          description="Snapshot the database, keep copies on this computer and in Google Drive, and restore a known good state when you need it."
+                     title="Settings / Backup & Restore"
           actions={
             <div className="backup-header-actions">
               <button
@@ -938,7 +937,12 @@ export default function BackupRecoveryPage() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="backup-empty">Loading…</td>
+                    <td colSpan={7} className="backup-empty">
+                      <div className="backup-loading">
+                        <RotateCw size={18} className="spin" aria-hidden="true" />
+                        <span>Loading…</span>
+                      </div>
+                    </td>
                   </tr>
                 )}
                 {!loading && backups.length === 0 && (
@@ -1083,7 +1087,12 @@ export default function BackupRecoveryPage() {
               <tbody>
                 {cloudLoading && (
                   <tr>
-                    <td colSpan={6} className="backup-empty">Loading…</td>
+                    <td colSpan={6} className="backup-empty">
+                      <div className="backup-loading">
+                        <RotateCw size={18} className="spin" aria-hidden="true" />
+                        <span>Loading…</span>
+                      </div>
+                    </td>
                   </tr>
                 )}
                 {!cloudLoading && !cloudStatus.connected && (
