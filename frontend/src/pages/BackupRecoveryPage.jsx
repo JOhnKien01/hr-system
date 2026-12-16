@@ -937,7 +937,12 @@ export default function BackupRecoveryPage() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="backup-empty">Loading…</td>
+                    <td colSpan={7} className="backup-empty">
+                      <div className="backup-loading">
+                        <RotateCw size={18} className="spin" aria-hidden="true" />
+                        <span>Loading…</span>
+                      </div>
+                    </td>
                   </tr>
                 )}
                 {!loading && backups.length === 0 && (
@@ -1082,7 +1087,12 @@ export default function BackupRecoveryPage() {
               <tbody>
                 {cloudLoading && (
                   <tr>
-                    <td colSpan={6} className="backup-empty">Loading…</td>
+                    <td colSpan={6} className="backup-empty">
+                      <div className="backup-loading">
+                        <RotateCw size={18} className="spin" aria-hidden="true" />
+                        <span>Loading…</span>
+                      </div>
+                    </td>
                   </tr>
                 )}
                 {!cloudLoading && !cloudStatus.connected && (
