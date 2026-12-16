@@ -29,6 +29,11 @@
   `install-check.txt` names the runtime and the MSI path. The next VM run should be made with a
   rebuilt setup (`npm run installer:build`) — the current `installer/output` build predates the fix —
   and the runtime state must be confirmed with a screenshot of `install-check.txt`.
+  **Update 2026-12-16:** the rerun installed the MySQL MSI but stopped at
+  `Refusing to overwrite the existing MySQL data directory 'C:\ProgramData\HRIS\MySQL\Data'`:
+  an earlier run had created the data directory and left no `MySQL84` service. `setup-database.ps1`
+  now registers `MySQL84` on that directory and logs in with a blank root password or the saved
+  password instead of refusing (see CHANGELOG 2026-12-16). Rebuild the setup and rerun on the VM.
   **Gaps found in the 2026-12-14 audit, not fixed:** (a) an upgraded `.env` that
   lacks `BACKUP_DIR` keeps the `# WARNING: new keys need a value` line forever, so
   `check-install.txt` warns on every run and backups fall back to a path inside the

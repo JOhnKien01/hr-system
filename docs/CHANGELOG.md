@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Interrupted fresh install reuses the existing MySQL data directory
+
+- **Module:** `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `TODO.md`.
+- **Summary:** The clean-machine test log (`temp logs/test/install-check.txt`, 2026-12-16 08:11) stopped with `Refusing to overwrite the existing MySQL data directory 'C:\ProgramData\HRIS\MySQL\Data' because no MySQL service is registered.` An earlier setup run had created the data directory but left no `MySQL84` service behind, and every retry hit the same refusal. The fresh-install path now registers `MySQL84` on the existing data directory, starts it, and logs in with an empty root password (an interrupted `--initialize-insecure` run) or the password in `db-settings.json` / `.env`. A blank root password is replaced with a new one, `db-settings.json` is written before the schema steps, and `init-config.ps1` then sets the application account from it. If no password opens the directory, the service is removed again and setup stops with a message that keeps the data in place and says to rename or delete the folder only if it is not needed.
+- **Checks:** `Parser::ParseFile` OK on `setup-database.ps1`. **Not run:** no setup installed and the recovery branch was not exercised on a machine with an existing data directory.
+
 ## 2026-12-15 - Automatic daily backups with optional Google Drive upload and retention
 
 - **Module:** backend `utils/backupScheduleJob.js` (new), `utils/backupService.js`, `utils/driveService.js`, `routes/backupRoutes.js`, `server.js`, `tests/backupSchedule.test.js` (new); frontend `pages/BackupRecoveryPage.jsx`, `api/backupApi.js`, `styles/pages/BackupRecovery.css`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `DATABASE_GUIDE.md`, `ARCHITECTURE.md`.

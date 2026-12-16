@@ -669,57 +669,153 @@ if (-not $mysqlBin) {
 $mysqld = Join-Path $mysqlBin 'mysqld.exe'
 $mysqlExe = Join-Path $mysqlBin 'mysql.exe'
 
+$reuseDataDir = $false
 if (Test-Path $DataDir) {
     # Never wipe an existing datadir: it may hold the live HRIS database after
-    # the MySQL service was unregistered or renamed.
+    # the MySQL service was unregistered or renamed, or the data of an earlier
+    # setup run that was interrupted (for example by the pending restart) after
+    # initialization but before the service registration.
     if (Get-ChildItem -Path $DataDir -Force -ErrorAction SilentlyContinue | Select-Object -First 1) {
-        throw "Refusing to overwrite the existing MySQL data directory '$DataDir' because no MySQL service is registered. Start or re-register the MySQL service instead of reinstalling."
+        $reuseDataDir = $true
     }
 } else {
     New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
 }
 
-$r = Invoke-Native -FilePath $mysqld -Arguments @('--initialize-insecure', "--datadir=$DataDir")
-if ($r.ExitCode -ne 0) {
-    throw "mysqld --initialize-insecure failed (exit $($r.ExitCode)): $($r.Output.Trim())"
-}
+$rootPwd = $null
+if ($reuseDataDir) {
+    # Register MySQL84 on the data directory in place instead of refusing.
+    # Registering the service is harmless; the login check below decides whether
+    # the data can be used, and the service is removed again when it cannot.
+    $note = "Existing MySQL data directory '$DataDir' found with no registered MySQL service; registering MySQL84 on it instead of re-initializing."
+    Write-Host $note
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] NOTE: $note" -Encoding UTF8 } catch {}
 
-$r = Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84')
-Start-Sleep -Seconds 1
-$r = Invoke-Native -FilePath $mysqld -Arguments @('--install', 'MySQL84', "--datadir=$DataDir")
-if ($r.ExitCode -ne 0) {
-    throw "Failed to register the MySQL84 service (exit $($r.ExitCode)): $($r.Output.Trim())"
-}
-
-Start-Service -Name 'MySQL84'
-
-$ready = $false
-$deadline = (Get-Date).AddSeconds(60)
-while ((Get-Date) -lt $deadline) {
-    if ((Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0) {
-        $ready = $true
-        break
+    $r = Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84')
+    Start-Sleep -Seconds 1
+    $r = Invoke-Native -FilePath $mysqld -Arguments @('--install', 'MySQL84', "--datadir=$DataDir")
+    if ($r.ExitCode -ne 0) {
+        throw "Failed to register the MySQL84 service on the existing data directory '$DataDir' (exit $($r.ExitCode)): $($r.Output.Trim())"
     }
-    Start-Sleep -Seconds 2
-}
-if (-not $ready) { throw "MySQL84 did not become ready within 60s." }
+    try {
+        Start-Service -Name 'MySQL84' -ErrorAction Stop
+    } catch {
+        Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84') | Out-Null
+        throw "Could not start the MySQL84 service on the existing data directory '$DataDir': $($_.Exception.Message)"
+    }
 
-$rootPwd = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
-$r = Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-e', "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPwd';")
-if ($r.ExitCode -ne 0) {
-    throw "Failed to set MySQL root password: $($r.Output.Trim())"
+    $ready = $false
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-TcpPort -Port 3306) { $ready = $true; break }
+        Start-Sleep -Seconds 2
+    }
+    if (-not $ready) {
+        Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84') | Out-Null
+        throw "MySQL84 did not become ready within 60s on the existing data directory '$DataDir'."
+    }
+
+    $candidatePasswords = New-Object System.Collections.Generic.List[string]
+    $candidatePasswords.Add('') | Out-Null
+    $settingsFile = Join-Path $ConfigDir 'db-settings.json'
+    if (Test-Path $settingsFile) {
+        try {
+            $prevSettings = Get-Content $settingsFile -Raw | ConvertFrom-Json
+            foreach ($key in @('Password', 'AppPassword')) {
+                $value = [string]$prevSettings.$key
+                if ($value) { $candidatePasswords.Add($value) | Out-Null }
+            }
+        } catch {}
+    }
+    $existingEnv = Join-Path $ConfigDir '.env'
+    if (Test-Path $existingEnv) {
+        try {
+            $line = Get-Content $existingEnv | Where-Object { $_ -match '^DB_PASSWORD=' } | Select-Object -First 1
+            if ($line) {
+                $value = $line.Substring('DB_PASSWORD='.Length)
+                if ($value) { $candidatePasswords.Add($value) | Out-Null }
+            }
+        } catch {}
+    }
+
+    foreach ($candidate in ($candidatePasswords | Select-Object -Unique)) {
+        if (Test-MySqlLogin -MysqlExe $mysqlExe -Password $candidate -Port 3306) { $rootPwd = $candidate; break }
+    }
+    if ($null -eq $rootPwd) {
+        Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84') | Out-Null
+        throw "The existing MySQL data directory '$DataDir' could not be opened with an empty root password or the password saved in $ConfigDir. The data was left in place. If this data is not needed, rename or delete '$DataDir' and run setup again; if it is needed, start MySQL on that directory and record its root password in db-settings.json."
+    }
+    # A directory initialized by an interrupted run still has a blank root
+    # password; give it one now so the finished install is not left open.
+    if ($rootPwd -eq '') {
+        $newRootPwd = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+        $r = Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-e', "ALTER USER 'root'@'localhost' IDENTIFIED BY '$newRootPwd';")
+        if ($r.ExitCode -ne 0) {
+            Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84') | Out-Null
+            throw "Failed to set the MySQL root password on the existing data directory '$DataDir': $($r.Output.Trim())"
+        }
+        $rootPwd = $newRootPwd
+    }
+    Write-Host "Reusing the existing MySQL data directory '$DataDir'."
+} else {
+    $r = Invoke-Native -FilePath $mysqld -Arguments @('--initialize-insecure', "--datadir=$DataDir")
+    if ($r.ExitCode -ne 0) {
+        throw "mysqld --initialize-insecure failed (exit $($r.ExitCode)): $($r.Output.Trim())"
+    }
+
+    $r = Invoke-Native -FilePath $mysqld -Arguments @('--remove', 'MySQL84')
+    Start-Sleep -Seconds 1
+    $r = Invoke-Native -FilePath $mysqld -Arguments @('--install', 'MySQL84', "--datadir=$DataDir")
+    if ($r.ExitCode -ne 0) {
+        throw "Failed to register the MySQL84 service (exit $($r.ExitCode)): $($r.Output.Trim())"
+    }
+
+    Start-Service -Name 'MySQL84'
+
+    $ready = $false
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
+        if ((Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-N', '-B', '-e', 'SELECT 1;')).ExitCode -eq 0) {
+            $ready = $true
+            break
+        }
+        Start-Sleep -Seconds 2
+    }
+    if (-not $ready) { throw "MySQL84 did not become ready within 60s." }
+
+    $rootPwd = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+    $r = Invoke-MySql -MysqlExe $mysqlExe -Password '' -Port 3306 -Arguments @('-e', "ALTER USER 'root'@'localhost' IDENTIFIED BY '$rootPwd';")
+    if ($r.ExitCode -ne 0) {
+        throw "Failed to set MySQL root password: $($r.Output.Trim())"
+    }
+
+    $r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @('-e', 'SELECT 1;')
+    if ($r.ExitCode -ne 0) {
+        throw "MySQL root password verification failed: $($r.Output.Trim())"
+    }
+
+    # Record the credentials as soon as they are known. Everything below can still
+    # fail (schema import, user creation), and without this file a later setup run
+    # would see MySQL84 with no password to log in with - the install could never be
+    # repaired without re-initializing the data directory. The final write at the
+    # end of this script adds the application account.
+    @{
+        Installed   = $true
+        Host        = 'localhost'
+        Port        = 3306
+        Name        = 'hris'
+        User        = 'root'
+        Password    = $rootPwd
+        Service     = 'MySQL84'
+        AppUser     = 'root'
+        AppPassword = $rootPwd
+        MysqlBin    = (Split-Path -Parent $mysqlExe)
+    } | ConvertTo-Json | Set-Content (Join-Path $ConfigDir 'db-settings.json')
 }
 
-$r = Invoke-MySql -MysqlExe $mysqlExe -Password $rootPwd -Port 3306 -Arguments @('-e', 'SELECT 1;')
-if ($r.ExitCode -ne 0) {
-    throw "MySQL root password verification failed: $($r.Output.Trim())"
-}
-
-# Record the credentials as soon as they are known. Everything below can still
-# fail (schema import, user creation), and without this file a later setup run
-# would see MySQL84 with no password to log in with - the install could never be
-# repaired without re-initializing the data directory. The final write at the
-# end of this script adds the application account.
+# Record the root credentials before the schema and the application account
+# are written: a failure below must not leave a data directory that a later
+# run cannot log in to.
 @{
     Installed   = $true
     Host        = 'localhost'
