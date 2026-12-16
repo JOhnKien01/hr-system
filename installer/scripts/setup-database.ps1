@@ -46,7 +46,12 @@ function Get-MsiFailureDetail {
 }
 
 # MySQL 8.4 ships no runtime of its own; without the VC++ 2019/2022 runtime the
-# MSI fails with 1603 and the log only says "returned actual error code".
+# MSI stops with 1603. Its launch condition reads Major = 14 and Minor >= 20
+# from HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64 (and the
+# 32-bit view), so this check must read the same values. The old check accepted
+# System32\vcruntime140*.dll, but other programs can copy those files without
+# registering the runtime; setup then skipped vc_redist and the MSI failed with
+# "requires Visual Studio 2019 x64 Redistributable" on the test PC (1.3.13).
 function Test-VcRuntime {
     $paths = @(
         'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
@@ -54,14 +59,9 @@ function Test-VcRuntime {
     )
     foreach ($path in $paths) {
         $key = Get-ItemProperty -Path $path -ErrorAction SilentlyContinue
-        if ($key -and $key.Installed -eq 1) { return $true }
+        if ($key -and [int]$key.Major -eq 14 -and [int]$key.Minor -ge 20) { return $true }
     }
-    # Secondary signal: some machines carry the runtime without the marker key.
-    # Both files are required: vcruntime140.dll alone is the older 2015 runtime,
-    # and MySQL 8.4 needs vcruntime140_1.dll as well.
-    $hasMain = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140.dll')
-    $hasExtra = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140_1.dll')
-    return ($hasMain -and $hasExtra)
+    return $false
 }
 
 # Setup ships vc_redist.x64.exe next to nssm.exe. Installing it here is what
@@ -850,6 +850,10 @@ if ($proc.ExitCode -notin @(0, 3010, 1641)) {
         $busy = Get-MsiBusyDetail
         $busyNote = if ($busy) { " Running: $busy." } else { '' }
         $hint = " Another installation kept Windows Installer busy for about $([math]::Round(($maxMsiAttempts - 1) * $msiRetryDelaySec / 60)) min.$busyNote Restart Windows, then run setup again."
+    }
+    if ($detail -match 'requires Visual Studio 2019 x64 Redistributable') {
+        $vcPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools\vc_redist.x64.exe'
+        $hint += " The MySQL installer did not find the Visual C++ 2019 x64 runtime (registry Major 14, Minor 20 or newer). Run $vcPath by hand, then run setup again."
     }
     if (-not (Test-VcRuntime)) {
         $hint += " No Microsoft Visual C++ 2015-2022 x64 runtime was found; MySQL needs it. Install vc_redist.x64.exe, then run setup again."

@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Version 1.3.14 built and published (Visual C++ runtime check matches the MySQL MSI)
+
+- **Module:** `installer/scripts/setup-database.ps1`, `installer/scripts/check-install.ps1`, `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.13 test log (`temp logs/test/install-check (2).txt`, 2026-12-16 14:21) showed `msiexec failed with code 1603`; the MySQL MSI LaunchCondition said `This application requires Visual Studio 2019 x64 Redistributable`. The MSI checks `VS14REDISTX64_64_MAJOR = 14 AND VS14REDISTX64_64_MINOR >= 20` (or the 32-bit view). `Test-VcRuntime` accepted `Installed = 1` or `System32\vcruntime140.dll`/`vcruntime140_1.dll`; the test PC had the DLLs, so setup skipped `vc_redist.x64.exe` and the MSI refused to install. Both scripts now read `Major = 14` and `Minor >= 20` (the DLL fallback is removed), and the MSI failure hint names the registry values and the `vc_redist.x64.exe` path. No `MySQL84` service was registered, so the port and backend errors were symptoms, not a port bug. `check:version` passed; `npm run installer:build` produced `installer/output/DOTr-HRIS-Setup-1.3.14.exe` (287,834,680 bytes, `sha256:54bdaa73…e029`, signed `CN=jjcompany`, ISCC compile 256 s). **Not verified:** no setup was installed; the new check was not run on the test PC.
+
 ## 2026-12-16 - Version 1.3.13 built and published (MySQL MSI retry on busy Windows Installer)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.

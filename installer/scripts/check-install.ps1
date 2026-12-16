@@ -233,8 +233,10 @@ function Test-TcpPort {
 }
 
 # MySQL 8.4 stops with 1603 on a machine without the Microsoft Visual C++
-# 2015-2022 x64 runtime. setup-database.ps1 installs the copy shipped in
-# {app}\tools; this test only reports whether that worked.
+# 2015-2022 (14.20 or newer) x64 runtime. setup-database.ps1 installs the copy
+# shipped in {app}\tools; this test reads the same registry values as the MSI
+# launch condition (Major = 14, Minor >= 20). Do not accept the DLL files alone:
+# other programs can copy them without registering the runtime.
 function Test-VcRuntimeInstalled {
     $paths = @(
         'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
@@ -242,13 +244,9 @@ function Test-VcRuntimeInstalled {
     )
     foreach ($path in $paths) {
         $key = Get-ItemProperty -Path $path -ErrorAction SilentlyContinue
-        if ($key -and $key.Installed -eq 1) { return $true }
+        if ($key -and [int]$key.Major -eq 14 -and [int]$key.Minor -ge 20) { return $true }
     }
-    # Both files: vcruntime140.dll alone is the older 2015 runtime, and MySQL
-    # 8.4 needs vcruntime140_1.dll too.
-    $hasMain = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140.dll')
-    $hasExtra = Test-Path (Join-Path $env:SystemRoot 'System32\vcruntime140_1.dll')
-    return ($hasMain -and $hasExtra)
+    return $false
 }
 
 function Get-BackendService {
