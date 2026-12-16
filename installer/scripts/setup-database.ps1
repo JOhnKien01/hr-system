@@ -115,6 +115,37 @@ function Invoke-Native {
     }
 }
 
+# mysql.exe looks for account plugins such as caching_sha2_password.dll inside
+# lib\plugin next to bin. A client found elsewhere (PATH, a copied exe) fails
+# with "Plugin caching_sha2_password could not be loaded", so pass the folder
+# explicitly when it exists.
+function Test-MySql8Client {
+    param([string]$Exe)
+    if (-not $Exe) { return $false }
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $text = (& $Exe --version 2>&1 | Out-String)
+        return ($text -match '(?i)Ver\s+[89]\.|Distrib\s+[89]\.')
+    } catch {
+        return $false
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+}
+
+function Get-MysqlPluginDir {
+    param([string]$MysqlExe)
+    if (-not $MysqlExe) { return '' }
+    $baseDir = Split-Path -Parent (Split-Path -Parent $MysqlExe)
+    if (-not $baseDir) { return '' }
+    foreach ($rel in @('lib\plugin', 'lib\mysql\plugin', 'plugins')) {
+        $candidate = Join-Path $baseDir $rel
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+    return ''
+}
+
 function Invoke-MySql {
     param(
         [string]$MysqlExe,
@@ -124,7 +155,10 @@ function Invoke-MySql {
     )
     # The port and TCP are explicit: mysql.exe otherwise uses the default 3306
     # (or a named pipe), so an existing server on another port would be missed.
-    return Invoke-Native -FilePath $MysqlExe -Arguments (@('-u', 'root', "--password=$Password", '--protocol=TCP', '--host=127.0.0.1', "--port=$Port") + $Arguments)
+    $cliArgs = @('-u', 'root', "--password=$Password", '--protocol=TCP', '--host=127.0.0.1', "--port=$Port")
+    $pluginDir = Get-MysqlPluginDir -MysqlExe $MysqlExe
+    if ($pluginDir) { $cliArgs += "--plugin-dir=$pluginDir" }
+    return Invoke-Native -FilePath $MysqlExe -Arguments ($cliArgs + $Arguments)
 }
 
 function Test-TcpPort {
@@ -228,10 +262,13 @@ function Test-DbUserLogin {
         [int]$Port,
         [string]$Database
     )
-    $r = Invoke-Native -FilePath $MysqlExe -Arguments @(
+    $cliArgs = @(
         '-u', $User, "--password=$Password", '--protocol=TCP', '--host=127.0.0.1',
         "--port=$Port", $Database, '-N', '-B', '-e', 'SELECT 1;'
     )
+    $pluginDir = Get-MysqlPluginDir -MysqlExe $MysqlExe
+    if ($pluginDir) { $cliArgs += "--plugin-dir=$pluginDir" }
+    $r = Invoke-Native -FilePath $MysqlExe -Arguments $cliArgs
     return ($r.ExitCode -eq 0)
 }
 
@@ -400,7 +437,17 @@ if ($mysqlServices.Count -gt 0) {
         if ($hit) { $exeCandidates += $hit.Path }
     }
     foreach ($candidate in $exeCandidates) {
-        if ($candidate -and (Test-Path $candidate)) { $mysqlExe = $candidate; break }
+        if ($candidate -and (Test-Path $candidate) -and (Test-MySql8Client -Exe $candidate)) { $mysqlExe = $candidate; break }
+    }
+    if (-not $mysqlExe) {
+        foreach ($candidate in $exeCandidates) {
+            if ($candidate -and (Test-Path $candidate) -and (Get-MysqlPluginDir -MysqlExe $candidate)) { $mysqlExe = $candidate; break }
+        }
+    }
+    if (-not $mysqlExe) {
+        foreach ($candidate in $exeCandidates) {
+            if ($candidate -and (Test-Path $candidate)) { $mysqlExe = $candidate; break }
+        }
     }
     if (-not $mysqlExe) {
         $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1

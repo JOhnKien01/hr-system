@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Login probes use a MySQL 8+ client with its plugin folder, and repair the app account password
+
+- **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`, `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.9 test screenshot showed the login probe failed with `ERROR 1045 (28000): Plugin caching_sha2_password could not be loaded ... Library path is 'caching_sha2_password.dll'`, and then reported both the `.env` account and the `db-settings.json` account as wrong. That error comes from an old MySQL 5.7 or MariaDB client, not from a wrong password. All three scripts now pick a MySQL 8+ client first (`mysql.exe --version` reports `Ver 8.` or `9.`), prefer one whose `lib\plugin` folder exists, pass `--plugin-dir=<exe base>\lib\plugin` to every `mysql.exe` call, and log the chosen client and plugin folder. When a login still fails with a plugin load error, `check-install.ps1` reports it as a client tool problem, not as a wrong password. When the login fails on credentials, both scripts now repair it: first they copy the working application account from `db-settings.json` into `.env`; if that account does not log in either, they use the saved root login to set a new 24-character password on the application account (rights on the `hris` database only), verify the new login, and write `db-settings.json` and `.env`.
+- **Checks:** `Parser::ParseFile` OK on all three scripts; the local `mysql.exe` reports `Ver 8.0.46`, which matches the version test. **Not run:** no setup installed and the repair path was not run against a real MySQL account on the test PC.
+
 ## 2026-12-16 - Login probes find mysql.exe in custom MySQL folders and always report
 
 - **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`; docs — `CHANGELOG.md`.
