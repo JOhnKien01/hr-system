@@ -791,22 +791,74 @@ if (-not (Test-VcRuntime)) {
     Write-Host 'Microsoft Visual C++ 2015-2022 x64 runtime is now installed.'
 }
 
+# Names the MSI-based work that currently holds Windows Installer, so a
+# persistent 1618 names the blocker instead of only the error code.
+function Get-MsiBusyDetail {
+    $lines = @()
+    try {
+        $procs = @(Get-CimInstance Win32_Process -Filter "Name='msiexec.exe'" -ErrorAction SilentlyContinue)
+        foreach ($p in $procs) {
+            $cmd = [string]$p.CommandLine
+            if ($cmd -match '(?i)\s/V\s*$' -or -not $cmd) { continue }
+            if ($cmd.Length -gt 140) { $cmd = $cmd.Substring(0, 140) + '...' }
+            $lines += "msiexec.exe PID $($p.ProcessId): $cmd"
+        }
+    } catch {}
+    try {
+        foreach ($name in @('TrustedInstaller', 'wuauserv')) {
+            $s = Get-Service -Name $name -ErrorAction SilentlyContinue
+            if ($s -and $s.Status -eq 'Running') { $lines += "$name service" }
+        }
+    } catch {}
+    return ($lines -join '; ')
+}
+
 $msiLog = Join-Path $ConfigDir 'mysql-install.log'
-$proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$MsiPath`" /qn /norestart /l*v `"$msiLog`"" -Wait -PassThru
+$msiArgs = "/i `"$MsiPath`" /qn /norestart /l*v `"$msiLog`""
+# Error 1618 (ERROR_INSTALL_ALREADY_RUNNING) means another MSI transaction
+# (Windows Update, another installer, a vendor updater) holds Windows
+# Installer. It is often gone a minute later, so wait and retry; the old
+# single attempt aborted the database step and left the machine with no
+# MySQL service and a Paused backend.
+$maxMsiAttempts = 24
+$msiRetryDelaySec = 20
+$proc = $null
+for ($attempt = 1; $attempt -le $maxMsiAttempts; $attempt++) {
+    $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList $msiArgs -Wait -PassThru
+    if ($proc.ExitCode -ne 1618) { break }
+    if ($attempt -eq $maxMsiAttempts) { break }
+    $busy = Get-MsiBusyDetail
+    $note = "msiexec returned 1618 (another installation in progress) on attempt $attempt of $maxMsiAttempts."
+    if ($busy) { $note += " Running: $busy." }
+    $note += " Waiting $msiRetryDelaySec s and retrying."
+    Write-Host $note
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] $note" -Encoding UTF8 } catch {}
+    Start-Sleep -Seconds $msiRetryDelaySec
+}
+if ($proc.ExitCode -eq 1618) {
+    $busy = Get-MsiBusyDetail
+    $busyNote = if ($busy) { " Running: $busy." } else { '' }
+    try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] msiexec returned 1618 after $maxMsiAttempts attempts (about $([math]::Round(($maxMsiAttempts - 1) * $msiRetryDelaySec / 60)) min).$busyNote" -Encoding UTF8 } catch {}
+}
 # 3010 (success, restart required) and 1641 (success, restart started) are not
 # failures; MySQL's MSI returns them on a fresh machine, and treating them as
 # errors aborted the database step before the server was initialized.
 if ($proc.ExitCode -notin @(0, 3010, 1641)) {
     $detail = Get-MsiFailureDetail -Path $msiLog
     $hint = ''
+    if ($proc.ExitCode -eq 1618) {
+        $busy = Get-MsiBusyDetail
+        $busyNote = if ($busy) { " Running: $busy." } else { '' }
+        $hint = " Another installation kept Windows Installer busy for about $([math]::Round(($maxMsiAttempts - 1) * $msiRetryDelaySec / 60)) min.$busyNote Restart Windows, then run setup again."
+    }
     if (-not (Test-VcRuntime)) {
-        $hint = " No Microsoft Visual C++ 2015-2022 x64 runtime was found; MySQL needs it. Install vc_redist.x64.exe, then run setup again."
+        $hint += " No Microsoft Visual C++ 2015-2022 x64 runtime was found; MySQL needs it. Install vc_redist.x64.exe, then run setup again."
     }
     $msiService = Get-Service -Name 'msiserver' -ErrorAction SilentlyContinue
     if (-not $msiService -or $msiService.StartType -eq 'Disabled') {
         $hint += ' The Windows Installer service (msiserver) is disabled; enable it and run setup again.'
     }
-    if ($pendingReboot) {
+    if ($pendingReboot -and $proc.ExitCode -ne 1618) {
         $hint += " Windows reports a pending restart ($($pendingReasons -join ', ')); restart Windows and run setup again."
     }
     # The MSI path is quoted so the operator can run the same installer by hand
