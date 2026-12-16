@@ -106,7 +106,7 @@ export default function SettingsSecurity() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<ShieldCheck size={18} />}
-                 title="Security"
+                 title="Settings / Security"
         actions={
           <span className={`settings-pill ${hasPasscode ? "settings-pill--success" : "settings-pill--warning"}`}>
             {hasPasscode ? (

@@ -14,7 +14,7 @@ export default function SettingsComingSoon({ title, description, items = [] }) {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<Lock size={18} />}
-                 title={title}
+                 title={`Settings / ${title}`}
         actions={<span className="settings-pill settings-pill--warning">Coming Soon</span>}
       />
 

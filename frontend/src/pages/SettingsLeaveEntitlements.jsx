@@ -84,7 +84,7 @@ export default function SettingsLeaveEntitlements() {
   const header = (
     <SettingsPageHeader
       icon={<CalendarDays size={18} />}
-             title="Leave Entitlements"
+             title="Settings / Leave Entitlements"
     />
   );
 

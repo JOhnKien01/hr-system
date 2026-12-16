@@ -132,7 +132,7 @@ export default function SettingsAbout() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<Info size={18} />}
-                 title="About"
+                 title="Settings / About"
       />
 
       <SettingsSection icon={<AppWindow size={16} />} title="Application" flush>

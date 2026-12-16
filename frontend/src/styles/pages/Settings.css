@@ -226,8 +226,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border-radius: 10px;
     background: var(--bg-tertiary, #eef1f5);
     color: var(--primary-color, #2563eb);
@@ -240,7 +240,7 @@
 
 .settings-page-head-title {
     margin: 0;
-    font-size: var(--font-size-section-title, 18px);
+    font-size: 22px;
     font-weight: 700;
     line-height: 1.3;
     color: var(--text-primary, #0f172a);

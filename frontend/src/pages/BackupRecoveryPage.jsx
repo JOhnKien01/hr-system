@@ -701,7 +701,7 @@ export default function BackupRecoveryPage() {
       <div className="settings-content-card backup-page">
         <SettingsPageHeader
           icon={<Database size={18} />}
-                     title="Backup & Restore"
+                     title="Settings / Backup & Restore"
           actions={
             <div className="backup-header-actions">
               <button

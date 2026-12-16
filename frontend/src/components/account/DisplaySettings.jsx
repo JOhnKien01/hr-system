@@ -44,7 +44,7 @@ export default function DisplaySettings() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<Palette size={18} />}
-        title="Appearance & Preferences"
+        title="Settings / Appearance & Preferences"
       />
 
       <SettingsSection

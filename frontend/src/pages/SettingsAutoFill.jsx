@@ -128,7 +128,7 @@ export default function SettingsAutoFill() {
   const header = (
     <SettingsPageHeader
       icon={<Wand2 size={18} />}
-             title="Export Auto Fill"
+             title="Settings / Export Auto Fill"
     />
   );
 

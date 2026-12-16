@@ -115,7 +115,7 @@ export default function SettingsConfiguration() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<ServerCog size={18} />}
-                 title="Configuration"
+                 title="Settings / Configuration"
         actions={
           <button
             type="button"
