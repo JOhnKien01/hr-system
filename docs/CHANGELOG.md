@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Version 1.3.12: setup trusts the publisher certificate automatically
+
+- **Module:** `installer/hris.iss`, `installer/sign-artifacts.js`, `installer/certs-public/dotr-hris-codesign.cer` (new, public cert only); docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** setup exes were signed with the self-signed `CN=jjcompany` certificate, but Windows showed `Unknown publisher` because the certificate was not trusted on the PC. Setup now ships the public certificate, adds it to the machine's Trusted Root and Trusted Publishers stores with `certutil.exe`, and removes it on uninstall. The build fails when the signing key does not match the shipped public certificate. The first UAC prompt still shows `Unknown publisher`, because Windows shows it before setup runs; later prompts and the app exe show `jjcompany`.
+- **Checks:** `npm run installer:build` and `check:version` (see `CURRENT_STATE.md`). **Not run:** no setup installed on the test PC.
+
 ## 2026-12-16 - Database login checks and repair use the backend driver, not mysql.exe
 
 - **Module:** `installer/scripts/db-tool.js` (new), `installer/scripts/check-install.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/setup-database.ps1`, `installer/hris.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.

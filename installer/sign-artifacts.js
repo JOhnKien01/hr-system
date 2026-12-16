@@ -67,17 +67,34 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
+// Setup installs certs-public/dotr-hris-codesign.cer into the machine stores,
+// so the exe must be signed with exactly that certificate.
+const publicCertPath = path.join(__dirname, 'certs-public', 'dotr-hris-codesign.cer');
+if (!fs.existsSync(publicCertPath)) {
+  console.error(`Public certificate missing: ${publicCertPath}. Copy it from installer/certs/.`);
+  process.exit(1);
+}
+
 // The certificate is self-signed, so a fresh office PC reports NotTrusted until
-// the .cer is installed. What matters here is that a signature exists and names
-// the expected publisher.
+// setup adds the public certificate. What matters here is that a signature
+// exists, names the expected publisher, and matches the shipped certificate.
 const verify = execFileSync(
   'powershell.exe',
-  ['-NoProfile', '-Command', `(Get-AuthenticodeSignature -LiteralPath '${file.replace(/'/g, "''")}') | Select-Object Status, @{n='Subject';e={$_.SignerCertificate.Subject}} | ConvertTo-Json -Compress`],
+  ['-NoProfile', '-Command', `(Get-AuthenticodeSignature -LiteralPath '${file.replace(/'/g, "''")}') | Select-Object Status, @{n='Subject';e={$_.SignerCertificate.Subject}}, @{n='Thumbprint';e={$_.SignerCertificate.Thumbprint}} | ConvertTo-Json -Compress`],
   { encoding: 'utf8' }
 ).trim();
 const result = JSON.parse(verify);
 if (!result.Subject || !result.Subject.includes('jjcompany')) {
   console.error(`Signature check failed for ${file}: ${verify}`);
+  process.exit(1);
+}
+const publicCertThumb = execFileSync(
+  'powershell.exe',
+  ['-NoProfile', '-Command', `(New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 '${publicCertPath.replace(/'/g, "''")}').Thumbprint`],
+  { encoding: 'utf8' }
+).trim();
+if ((result.Thumbprint || '').toUpperCase() !== publicCertThumb.toUpperCase()) {
+  console.error(`Signer thumbprint ${result.Thumbprint} does not match shipped certificate ${publicCertThumb}. Copy the current .cer from installer/certs/ to installer/certs-public/.`);
   process.exit(1);
 }
 console.log(`Signed ${path.basename(file)} with ${result.Subject} (status on this PC: ${result.Status}).`);
