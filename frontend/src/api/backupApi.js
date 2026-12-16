@@ -19,8 +19,8 @@ export async function listBackups() {
   return Array.isArray(data.backups) ? data.backups : [];
 }
 
-export async function createBackup() {
-  const response = await fetch(`${BASE}`, { method: "POST", credentials: "include" });
+export async function createBackup(signal) {
+  const response = await fetch(`${BASE}`, { method: "POST", credentials: "include", signal });
   if (!response.ok) throw await readError(response, "Could not create backup.");
   const data = await response.json();
   return data.backup;
@@ -55,23 +55,6 @@ export async function restoreLocalBackup(id) {
   return response.json();
 }
 
-export async function getFileKeyStatus() {
-  const response = await fetch(`${BASE}/file-key`, { credentials: "include" });
-  if (!response.ok) throw await readError(response, "Could not load the Backup File key status.");
-  return response.json();
-}
-
-export async function saveFileKey(fileKey, hint) {
-  const response = await fetch(`${BASE}/file-key`, {
-    method: "PUT",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fileKey, hint }),
-  });
-  if (!response.ok) throw await readError(response, "Could not save the Backup File key.");
-  return response.json();
-}
-
 export async function getBackupSchedule() {
   const response = await fetch(`${BASE}/schedule`, { credentials: "include" });
   if (!response.ok) throw await readError(response, "Could not load automatic backup settings.");
@@ -94,24 +77,23 @@ export async function exportBackupFile(id) {
     method: "POST",
     credentials: "include",
   });
-  if (!response.ok) throw await readError(response, "Could not create the transfer file.");
+  if (!response.ok) throw await readError(response, "Could not create the backup file.");
   return response.blob();
 }
 
-export async function importBackupFile(file, fileKey) {
+export async function importBackupFile(file) {
   const response = await fetch(`${BASE}/import`, {
     method: "POST",
     credentials: "include",
     headers: {
       "Content-Type": "application/octet-stream",
-      // Header values must be ISO-8859-1; encode so any file key or file
-      // name (accents, spaces) survives the trip.
-      "x-backup-file-key": encodeURIComponent(fileKey || ""),
+      // Header values must be ISO-8859-1; encode so any file name (accents,
+      // spaces) survives the trip.
       "x-backup-filename": encodeURIComponent(file?.name || ""),
     },
     body: file,
   });
-  if (!response.ok) throw await readError(response, "Could not import the transfer file.");
+  if (!response.ok) throw await readError(response, "Could not import the backup file.");
   const data = await response.json();
   return data.backup;
 }
@@ -172,23 +154,21 @@ export async function deleteCloudBackups(ids) {
   return response.json();
 }
 
-export async function retrieveCloudBackups(ids, fileKey, hint) {
+export async function retrieveCloudBackups(ids) {
   const response = await fetch(`${BASE}/cloud/bulk-retrieve`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids, fileKey: fileKey || undefined, hint: hint || undefined }),
+    body: JSON.stringify({ ids }),
   });
   if (!response.ok) throw await readError(response, "Could not retrieve cloud backups.");
   return response.json();
 }
 
-export async function retrieveCloudBackup(fileId, fileKey, hint) {
+export async function retrieveCloudBackup(fileId) {
   const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/retrieve`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fileKey: fileKey || undefined, hint: hint || undefined }),
   });
   if (!response.ok) throw await readError(response, "Retrieve failed.");
   const data = await response.json();

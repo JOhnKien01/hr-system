@@ -48,6 +48,7 @@ export default function ConfirmDialog({
   cancelLabel = "Cancel",
   danger = true,
   busy = false,
+  confirmDisabled = false,
   icon,
   onConfirm,
   onCancel,
@@ -146,7 +147,7 @@ export default function ConfirmDialog({
             type="button"
             className={danger ? "confirm-danger-btn" : "confirm-primary-btn"}
             onClick={handleConfirm}
-            disabled={busy || !countdownReady}
+            disabled={busy || !countdownReady || confirmDisabled}
           >
             {busy ? "Working…" : confirmLabel}
           </button>

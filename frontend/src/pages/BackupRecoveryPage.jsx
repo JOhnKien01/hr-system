@@ -13,16 +13,14 @@ import {
   FileDown,
   FileUp,
   Info,
-  KeyRound,
-  Copy,
   Clock,
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { SettingsPageHeader } from "../components/settings/SettingsBlocks";
-import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
-import { listBackups, createBackup, deleteBackup, deleteBackups, restoreLocalBackup, exportBackupFile, importBackupFile, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, deleteCloudBackups, retrieveCloudBackup, retrieveCloudBackups, getFileKeyStatus, saveFileKey, getBackupSchedule, saveBackupSchedule } from "../api/backupApi";
+import { showCreate, showDelete, showError, showInfo, showSuccess } from "../utils/toast";
+import { listBackups, createBackup, deleteBackup, deleteBackups, restoreLocalBackup, exportBackupFile, importBackupFile, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup, deleteCloudBackups, retrieveCloudBackup, retrieveCloudBackups, getBackupSchedule, saveBackupSchedule } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
 
 function formatRelativeTime(timestamp) {
@@ -56,8 +54,9 @@ function normalizeBackup(b) {
   };
 }
 
-// Cloud files are `.hrisbackup` transfer files now; older uploads used
-// `.sql.gz.enc` and may still be listed from Google Drive.
+// Cloud uploads are plain MySQL dump files (`.sql`). Older uploads are
+// `.sql.gz.enc` files made with the old computer key (retrieve on the same
+// computer only) or `.hrisbackup` files that needed the removed File key.
 const DEFAULT_SCHEDULE = {
   enabled: false,
   time: "02:00",
@@ -66,19 +65,23 @@ const DEFAULT_SCHEDULE = {
   keepCloud: 14,
 };
 
-const CLOUD_BACKUP_EXT = /\.(hrisbackup|sql\.gz\.enc)$/i;
+const CLOUD_BACKUP_EXT = /\.(hrisbackup|sql\.gz\.enc|sql)$/i;
 
 function mapCloudFiles(files) {
   return files.map((f) => {
-    const legacy = /\.sql\.gz\.enc$/i.test(String(f.name || ""));
+    const name = String(f.name || "");
+    const legacy = /\.sql\.gz\.enc$/i.test(name);
+    const legacyTransfer = /\.hrisbackup$/i.test(name);
+    const plainDump = /\.sql$/i.test(name);
     return {
       id: f.id,
-      label: String(f.name || f.id).replace(CLOUD_BACKUP_EXT, ""),
+      label: name.replace(CLOUD_BACKUP_EXT, "") || f.id,
       createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
       size: (Number(f.size) || 0) / (1024 * 1024),
-      status: legacy ? "legacy" : "synced",
+      status: legacyTransfer ? "old format" : legacy ? "legacy" : plainDump ? "sql dump" : "synced",
       legacy,
-      hint: String(f.description || "").trim(),
+      legacyTransfer,
+      canRetrieve: !legacyTransfer,
     };
   });
 }
@@ -87,6 +90,7 @@ export default function BackupRecoveryPage() {
   const [backups, setBackups] = useState([]);
   const [restoreLogs, setRestoreLogs] = useState([]);
   const [creating, setCreating] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("local");
@@ -101,22 +105,14 @@ export default function BackupRecoveryPage() {
   const [selectedCloudIds, setSelectedCloudIds] = useState(() => new Set());
   const [contextMenu, setContextMenu] = useState(null);
   const contextMenuRef = useRef(null);
+  const cancelButtonRef = useRef(null);
+  const createAbortRef = useRef(null);
   const [confirmState, setConfirmState] = useState(null);
   const [transferDialog, setTransferDialog] = useState(null);
-  const [transferFileKey, setTransferFileKey] = useState("");
   const [transferFile, setTransferFile] = useState(null);
   const [transferError, setTransferError] = useState("");
   const [transferBusy, setTransferBusy] = useState(false);
-  const [useOtherKey, setUseOtherKey] = useState(false);
-  const [fileKeyStatus, setFileKeyStatus] = useState({ configured: false, hint: "" });
-  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
-  const [newFileKey, setNewFileKey] = useState("");
-  const [newFileKeyConfirm, setNewFileKeyConfirm] = useState("");
-  const [newFileKeyHint, setNewFileKeyHint] = useState("");
-  const [fileKeySavedChecked, setFileKeySavedChecked] = useState(false);
-  const [fileKeyError, setFileKeyError] = useState("");
-  const [fileKeyBusy, setFileKeyBusy] = useState(false);
-  const [keyCopied, setKeyCopied] = useState(false);
+  const [transferAck, setTransferAck] = useState(false);
   const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE);
   const [scheduleLastRun, setScheduleLastRun] = useState(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
@@ -150,17 +146,6 @@ export default function BackupRecoveryPage() {
     }
   };
 
-  const loadFileKeyStatus = async () => {
-    try {
-      const status = await getFileKeyStatus();
-      const next = { configured: Boolean(status?.configured), hint: status?.hint || "" };
-      setFileKeyStatus(next);
-      return next;
-    } catch {
-      return null;
-    }
-  };
-
   const loadSchedule = async () => {
     setScheduleLoading(true);
     try {
@@ -191,65 +176,8 @@ export default function BackupRecoveryPage() {
     }
   };
 
-  const openKeyDialog = () => {
-    setNewFileKey("");
-    setNewFileKeyConfirm("");
-    setNewFileKeyHint(fileKeyStatus.hint || "");
-    setFileKeySavedChecked(false);
-    setFileKeyError("");
-    setKeyCopied(false);
-    setKeyDialogOpen(true);
-  };
-
-  const closeKeyDialog = () => {
-    if (fileKeyBusy) return;
-    setKeyDialogOpen(false);
-    setFileKeyError("");
-  };
-
-  const handleCopyFileKey = async () => {
-    if (!newFileKey) return;
-    try {
-      await navigator.clipboard.writeText(newFileKey);
-      setKeyCopied(true);
-    } catch {
-      setFileKeyError("Could not copy. Select the File key and copy it by hand.");
-    }
-  };
-
-  const handleSaveFileKey = async () => {
-    if (fileKeyBusy) return;
-    if (newFileKey.length < 8) {
-      setFileKeyError("Use a File key with at least 8 characters.");
-      return;
-    }
-    if (newFileKey !== newFileKeyConfirm) {
-      setFileKeyError("The two File keys do not match.");
-      return;
-    }
-    if (!fileKeySavedChecked) {
-      setFileKeyError("Confirm that you saved this File key in a safe place.");
-      return;
-    }
-    setFileKeyBusy(true);
-    setFileKeyError("");
-    try {
-      const status = await saveFileKey(newFileKey, newFileKeyHint);
-      setFileKeyStatus({ configured: Boolean(status?.configured), hint: status?.hint || "" });
-      setKeyDialogOpen(false);
-      setNewFileKey("");
-      setNewFileKeyConfirm("");
-      showSuccess("Backup File key saved.");
-    } catch (err) {
-      setFileKeyError(err.message || "Could not save the Backup File key.");
-    } finally {
-      setFileKeyBusy(false);
-    }
-  };
-
   useEffect(() => {
     loadBackups();
-    loadFileKeyStatus();
     loadSchedule();
     (async () => {
       try {
@@ -301,17 +229,59 @@ export default function BackupRecoveryPage() {
 
   const handleCreateBackup = async () => {
     if (creating) return;
+    const controller = new AbortController();
+    createAbortRef.current = controller;
+    setCancelling(false);
     setCreating(true);
     try {
-      const created = await createBackup();
+      const created = await createBackup(controller.signal);
+      if (controller.signal.aborted) return;
       setBackups((prev) => [normalizeBackup(created), ...prev]);
       showCreate(`Backup ${created.id} created.`, { key: "backup-create" });
     } catch (err) {
+      if (controller.signal.aborted || err?.name === "AbortError") {
+        showInfo("Backup cancelled.");
+        return;
+      }
       showError(err.message || "Could not create backup.");
     } finally {
+      if (createAbortRef.current === controller) createAbortRef.current = null;
       setCreating(false);
+      setCancelling(false);
     }
   };
+
+  const handleCancelBackup = () => {
+    if (!creating || cancelling) return;
+    setCancelling(true);
+    createAbortRef.current?.abort();
+  };
+
+  // While a backup is running, keep focus on the modal and page scroll locked
+  // so other actions cannot start in parallel. Escape cancels the backup.
+  useEffect(() => {
+    if (!creating) return undefined;
+    const previousFocus = document.activeElement;
+    const onKeyDown = (event) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        cancelButtonRef.current?.focus();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        createAbortRef.current?.abort();
+        setCancelling(true);
+      }
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown, true);
+    cancelButtonRef.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
+  }, [creating]);
 
   useEffect(() => {
     if (!contextMenu) return undefined;
@@ -492,48 +462,34 @@ export default function BackupRecoveryPage() {
   };
 
   const openExportDialog = (backup) => {
-    if (!fileKeyStatus.configured) {
-      showError("Set a Backup File key first.");
-      openKeyDialog();
-      return;
-    }
     setTransferDialog({ mode: "export", backup });
-    setTransferFileKey("");
     setTransferFile(null);
     setTransferError("");
-    setUseOtherKey(false);
+    setTransferAck(false);
   };
 
   const openImportDialog = () => {
     setTransferDialog({ mode: "import" });
-    setTransferFileKey("");
     setTransferFile(null);
     setTransferError("");
-    setUseOtherKey(false);
+    setTransferAck(false);
   };
 
   const openCloudUploadDialog = (ids) => {
-    if (!fileKeyStatus.configured) {
-      showError("Set a Backup File key first.");
-      openKeyDialog();
-      return;
-    }
     setTransferDialog({ mode: "cloud-upload", ids });
-    setTransferFileKey("");
     setTransferFile(null);
     setTransferError("");
-    setUseOtherKey(false);
+    setTransferAck(false);
   };
 
   const openCloudRetrieveDialog = (ids, label) => {
     const selected = ids.map((id) => cloudBackups.find((b) => b.id === id)).filter(Boolean);
-    const legacyOnly = ids.length > 0 && selected.length === ids.length && selected.every((b) => b.legacy);
-    const hints = [...new Set(selected.map((b) => b.hint).filter(Boolean))];
-    setTransferDialog({ mode: "cloud-retrieve", ids, label, legacyOnly, hints });
-    setTransferFileKey("");
+    const allSelected = ids.length > 0 && selected.length === ids.length;
+    const legacyOnly = allSelected && selected.every((b) => b.legacy);
+    setTransferDialog({ mode: "cloud-retrieve", ids, label, legacyOnly });
     setTransferFile(null);
     setTransferError("");
-    setUseOtherKey(false);
+    setTransferAck(false);
   };
 
   const closeTransferDialog = () => {
@@ -545,21 +501,13 @@ export default function BackupRecoveryPage() {
   const handleTransferConfirm = async () => {
     if (!transferDialog || transferBusy) return;
     const mode = transferDialog.mode;
-    const needsKeyInput = mode !== "export" && mode !== "cloud-upload"
-      && !(mode === "cloud-retrieve" && transferDialog.legacyOnly)
-      && (!fileKeyStatus.configured || useOtherKey);
-    if (needsKeyInput && transferFileKey.length < 8) {
-      setTransferError("Use a File key with at least 8 characters.");
-      return;
-    }
+    if (mode === "export" && !transferAck) return;
 
     if (mode === "import" && !transferFile) {
-      setTransferError("Choose a transfer file first.");
+      setTransferError("Choose a .sql backup file first.");
       return;
     }
 
-    const suppliedKey = needsKeyInput ? transferFileKey : "";
-    const cloudHint = transferDialog.hints?.[0] || "";
     setTransferBusy(true);
     setTransferError("");
     try {
@@ -568,20 +516,19 @@ export default function BackupRecoveryPage() {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${transferDialog.backup.id}.hrisbackup`;
+        link.download = `${transferDialog.backup.id}.sql`;
         document.body.appendChild(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setTransferDialog(null);
-        showSuccess(`Transfer file for ${transferDialog.backup.id} saved.`);
+        showSuccess(`Backup file for ${transferDialog.backup.id} saved.`);
         return;
       }
 
       if (mode === "import") {
-        const imported = await importBackupFile(transferFile, suppliedKey);
+        const imported = await importBackupFile(transferFile);
         const result = await restoreLocalBackup(imported.id);
-        await loadFileKeyStatus();
         setTransferDialog(null);
         showSuccess(
           `Restored from ${imported.id}. Safety backup ${result?.safetyBackup?.id || ""} created. Sign in again with the account from the backup.`.trim()
@@ -600,7 +547,7 @@ export default function BackupRecoveryPage() {
         let uploaded = 0;
         let skipped = 0;
         for (const id of ids) {
-          if (cloudNames.has(`${id}.hrisbackup`)) {
+          if (cloudNames.has(`${id}.sql`)) {
             skipped += 1;
             continue;
           }
@@ -625,13 +572,11 @@ export default function BackupRecoveryPage() {
         setRetrieving(true);
         let okCount = 0;
         if (ids.length === 1) {
-          const retrieved = await retrieveCloudBackup(ids[0], suppliedKey, cloudHint);
-          await loadFileKeyStatus();
+          const retrieved = await retrieveCloudBackup(ids[0]);
           setTransferDialog(null);
           showSuccess(`Retrieved cloud backup as local backup ${retrieved?.id || ""}.`.trim());
         } else {
-          const res = await retrieveCloudBackups(ids, suppliedKey, cloudHint);
-          await loadFileKeyStatus();
+          const res = await retrieveCloudBackups(ids);
           okCount = (res?.results || []).filter((r) => r.ok).length;
           setTransferDialog(null);
           showSuccess(`Retrieved ${okCount} cloud backup(s) to local.`);
@@ -721,49 +666,31 @@ export default function BackupRecoveryPage() {
     });
 
   const transferMode = transferDialog?.mode;
-  const transferNeedsKeyInput = transferMode !== "export"
-    && transferMode !== "cloud-upload"
-    && !(transferMode === "cloud-retrieve" && transferDialog?.legacyOnly)
-    && (!fileKeyStatus.configured || useOtherKey);
-  const transferCanUseSavedKey = (transferMode === "import"
-    || (transferMode === "cloud-retrieve" && !transferDialog?.legacyOnly))
-    && fileKeyStatus.configured;
-  const savedKeyHint = fileKeyStatus.hint ? ` Hint: ${fileKeyStatus.hint}.` : "";
-  const cloudHints = (transferDialog?.hints || []).filter(Boolean);
-  const cloudHintText = cloudHints.length ? ` Hint from uploader: ${cloudHints.join("; ")}.` : "";
   const transferTitles = {
-    export: "Save a transfer file",
+    export: "Save transfer file",
     import: "Restore from a file",
     "cloud-upload": "Upload to Google Drive",
     "cloud-retrieve": "Retrieve from Google Drive",
   };
   const transferMessages = {
     export:
-      `This file is locked with this computer's Backup File key.${savedKeyHint} Use the file and the same key to restore it on another computer.`,
+      "This saves a plain MySQL dump (.sql) file for another computer. Use Restore from file on that computer to import it.",
     import:
-      transferCanUseSavedKey && !useOtherKey
-        ? `Choose a transfer file from your old computer. It will be unlocked with this computer's saved Backup File key.${savedKeyHint} The current database is replaced after a safety backup is created. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.`
-        : "Choose a transfer file from your old computer and enter its File key. The current database is replaced after a safety backup is created. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
+      "Choose a plain MySQL dump (.sql) file from your computer. The current database is replaced after a safety backup is created. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
     "cloud-upload":
-      `The cloud copy is locked with this computer's Backup File key.${savedKeyHint} Retrieve it on another computer with the same key.`,
+      "The backup is uploaded as a plain MySQL dump (.sql). It is not encrypted, so anyone with access to this Google Drive account can read it.",
     "cloud-retrieve":
-      transferCanUseSavedKey && !useOtherKey
-        ? `This computer's saved Backup File key unlocks the cloud backup.${savedKeyHint}${cloudHintText} The snapshot is saved as a local backup; it does not change the current database yet.`
-        : `Enter the File key used when this backup was uploaded.${cloudHintText} The snapshot is saved as a local backup; it does not change the current database yet.`,
+      transferDialog?.legacyOnly
+        ? "This backup was uploaded by an older version and uses this computer's key. The snapshot is saved as a local backup; it does not change the current database yet."
+        : "This file is a plain MySQL dump. The snapshot is saved as a local backup; it does not change the current database yet.",
   };
-  const transferMessage =
-    transferMode === "cloud-retrieve" && transferDialog?.legacyOnly
-      ? "This backup was uploaded by an older version and uses this computer's key. The snapshot is saved as a local backup; it does not change the current database yet."
-      : transferMessages[transferMode] || "";
+  const transferMessage = transferMessages[transferMode] || "";
   const transferLabels = {
     export: "Create file",
     import: "Restore",
     "cloud-upload": "Upload",
     "cloud-retrieve": "Retrieve",
   };
-  const keyDialogMessage = fileKeyStatus.configured
-    ? `Changing the key affects new files and uploads only. Older backups still need the key used when they were made.${fileKeyStatus.hint ? ` Current hint: ${fileKeyStatus.hint}.` : ""}`
-    : "This one File key protects every transfer file you save and every backup you upload to Google Drive. Record it in a password manager or the office safe. You will need it to restore on another computer.";
 
   return (
     <>
@@ -803,34 +730,12 @@ export default function BackupRecoveryPage() {
           <Info size={16} aria-hidden="true" />
           <p>
             <strong>Moving to a new computer or recovering old data?</strong> Use{" "}
-            <strong>Restore from file</strong> with a backup transfer file and its
-            File key. You can also open <strong>Cloud backups (Google Drive)</strong>,
-            connect Google Drive, and retrieve a backup with its File key. Restoring
-            replaces all current data, and you will sign in again with the account from
-            the backup.
+            <strong>Restore from file</strong> with a plain .sql backup file. You can
+            also open <strong>Cloud backups (Google Drive)</strong>, connect Google
+            Drive, and retrieve a backup. Backup files are plain MySQL dump files.
+            Restoring replaces all current data, and you will sign in again with the
+            account from the backup.
           </p>
-        </div>
-
-        <div className="backup-filekey-bar" role="group" aria-label="Backup File key">
-          <div className="backup-filekey-info">
-            <KeyRound size={16} aria-hidden="true" />
-            <div>
-              <strong>Backup File key</strong>
-              <span>
-                {fileKeyStatus.configured
-                  ? `Saved on this computer.${fileKeyStatus.hint ? ` Hint: ${fileKeyStatus.hint}` : ""}`
-                  : "Not set. Set one key before saving a transfer file or uploading to Google Drive."}
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="settings-save-btn settings-save-btn--ghost"
-            onClick={openKeyDialog}
-          >
-            <KeyRound size={15} aria-hidden="true" />
-            {fileKeyStatus.configured ? "Change File key" : "Set File key"}
-          </button>
         </div>
 
         <section className="backup-schedule-panel" aria-label="Automatic backups">
@@ -842,18 +747,19 @@ export default function BackupRecoveryPage() {
                 <p>Create one backup every day at a set Philippine time. Manual backups are not changed.</p>
               </div>
             </div>
-            <label className="backup-transfer-check backup-schedule-toggle">
-              <input
-                type="checkbox"
-                checked={schedule.enabled}
-                onChange={(event) =>
-                  setSchedule((prev) => ({ ...prev, enabled: event.target.checked }))
-                }
-                disabled={scheduleLoading || scheduleSaving}
-              />
-              <span>Enable daily backup</span>
-            </label>
           </div>
+
+          <label className="backup-transfer-check backup-schedule-enable">
+            <input
+              type="checkbox"
+              checked={schedule.enabled}
+              onChange={(event) =>
+                setSchedule((prev) => ({ ...prev, enabled: event.target.checked }))
+              }
+              disabled={scheduleLoading || scheduleSaving}
+            />
+            <span>Enable daily backup</span>
+          </label>
 
           <div className="backup-schedule-grid">
             <label className="backup-transfer-field">
@@ -903,21 +809,23 @@ export default function BackupRecoveryPage() {
             </label>
           </div>
 
-          <label className="backup-transfer-check">
-            <input
-              type="checkbox"
-              checked={schedule.uploadCloud}
-              onChange={(event) =>
-                setSchedule((prev) => ({ ...prev, uploadCloud: event.target.checked }))
-              }
-              disabled={scheduleLoading || scheduleSaving}
-            />
-            <span>Also upload each automatic backup to Google Drive</span>
-          </label>
-          <p className="backup-schedule-note">
-            Cloud upload needs Google Drive connected and a saved Backup File key. If either is missing,
-            the local backup still runs and the upload is skipped.
-          </p>
+          <div className="backup-schedule-cloud-option">
+            <label className="backup-transfer-check">
+              <input
+                type="checkbox"
+                checked={schedule.uploadCloud}
+                onChange={(event) =>
+                  setSchedule((prev) => ({ ...prev, uploadCloud: event.target.checked }))
+                }
+                disabled={scheduleLoading || scheduleSaving}
+              />
+              <span>Also upload each automatic backup to Google Drive</span>
+            </label>
+            <p className="backup-schedule-note">
+              Cloud upload needs Google Drive connected. If it is not connected,
+              the local backup still runs and the upload is skipped.
+            </p>
+          </div>
           <p className="backup-schedule-last">
             {scheduleLastRun
               ? `Last automatic run: ${scheduleLastRun.at ? formatStamp(scheduleLastRun.at) : scheduleLastRun.date} — ${
@@ -1121,11 +1029,21 @@ export default function BackupRecoveryPage() {
           <header className="backup-section-header">
             <div className="backup-section-heading">
               <h3>Cloud backups (Google Drive)</h3>
-              <p>Encrypted snapshots stored offsite. Restore replaces local data.</p>
+              <p>Plain MySQL dump files stored in Google Drive. Retrieve one to local storage.</p>
             </div>
             <div className="backup-actions">
               {!cloudStatus.connected && (
-                <button type="button" className="settings-save-btn" onClick={handleConnectCloud} disabled={!cloudStatus.configured}>
+                <button
+                  type="button"
+                  className="settings-save-btn"
+                  onClick={handleConnectCloud}
+                  disabled={!cloudStatus.configured}
+                  title={
+                    !cloudStatus.configured
+                      ? "Google Drive keys are missing in the backend env file."
+                      : undefined
+                  }
+                >
                   Connect Google Drive
                 </button>
               )}
@@ -1137,6 +1055,12 @@ export default function BackupRecoveryPage() {
 
             </div>
           </header>
+          {!cloudStatus.configured && (
+            <p className="backup-cloud-config-note" role="status">
+              Google Drive is not set up on this backend. Add GOOGLE_CLIENT_ID and
+              GOOGLE_CLIENT_SECRET to the env file the backend uses, then restart the backend.
+            </p>
+          )}
           <div className="backup-table-wrapper">
             <table className="backup-table">
               <thead>
@@ -1214,9 +1138,13 @@ export default function BackupRecoveryPage() {
                         <button
                           type="button"
                           className="backup-action-btn"
-                          title={`Retrieve ${backup.label || backup.id} from cloud to local`}
+                          title={
+                            backup.legacyTransfer
+                              ? "Old File-key backup. This format is no longer supported."
+                              : `Retrieve ${backup.label || backup.id} from cloud to local`
+                          }
                           aria-label={`Retrieve ${backup.id}`}
-                          disabled={retrieving}
+                          disabled={retrieving || backup.legacyTransfer}
                           onClick={() => handleRetrieveCloud(backup)}
                         >
                           <Download size={15} />
@@ -1445,6 +1373,34 @@ export default function BackupRecoveryPage() {
         </div>
       )}
 
+      {creating && (
+        <div
+          className="backup-busy-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="backup-busy-title"
+          aria-describedby="backup-busy-desc"
+        >
+          <div className="backup-busy-card">
+            <RotateCw size={28} className="spin backup-busy-icon" aria-hidden="true" />
+            <h3 id="backup-busy-title">Creating backup…</h3>
+            <p id="backup-busy-desc">
+              The system is copying the database. This can take several minutes on a large or
+              remote database. You can cancel and try again later.
+            </p>
+            <button
+              type="button"
+              className="backup-busy-cancel"
+              ref={cancelButtonRef}
+              onClick={handleCancelBackup}
+              disabled={cancelling}
+            >
+              {cancelling ? "Cancelling…" : "Cancel backup"}
+            </button>
+          </div>
+        </div>
+      )}
+
       <ConfirmDialog
         open={Boolean(confirmState)}
         title={confirmState?.title}
@@ -1467,17 +1423,34 @@ export default function BackupRecoveryPage() {
         confirmLabel={transferLabels[transferMode] || "Continue"}
         danger={transferMode === "import"}
         busy={transferBusy}
+        confirmDisabled={transferMode === "export" && !transferAck}
         onConfirm={handleTransferConfirm}
         onCancel={closeTransferDialog}
       >
+        {transferMode === "export" && (
+          <div className="backup-transfer-warning" role="note">
+            <p>
+              This file is not encrypted. Anyone who can open it can read all HR data. Save it
+              only in a secured folder, and delete it after you restore it.
+            </p>
+            <label className="backup-transfer-check">
+              <input
+                type="checkbox"
+                checked={transferAck}
+                onChange={(event) => setTransferAck(event.target.checked)}
+              />
+              I understand this file is not protected.
+            </label>
+          </div>
+        )}
         {transferMode === "import" && (
           <div className="backup-transfer-field">
-            <span>Transfer file</span>
+            <span>Backup file (.sql)</span>
             <label className="backup-transfer-file">
               <input
                 type="file"
                 className="backup-transfer-file-input"
-                accept=".hrisbackup,.enc,.gz"
+                accept=".sql"
                 onChange={(event) => {
                   setTransferFile(event.target.files?.[0] || null);
                   setTransferError("");
@@ -1493,110 +1466,9 @@ export default function BackupRecoveryPage() {
             </label>
           </div>
         )}
-        {transferCanUseSavedKey && (
-          <label className="backup-transfer-check">
-            <input
-              type="checkbox"
-              checked={useOtherKey}
-              onChange={(event) => {
-                setUseOtherKey(event.target.checked);
-                setTransferFileKey("");
-                setTransferError("");
-              }}
-              disabled={transferBusy}
-            />
-            <span>Use a different File key</span>
-          </label>
-        )}
-        {transferNeedsKeyInput && (
-          <label className="backup-transfer-field">
-            <span>File key</span>
-            <input
-              type="password"
-              value={transferFileKey}
-              onChange={(event) => setTransferFileKey(event.target.value)}
-              autoComplete="current-password"
-              autoFocus={transferMode !== "import"}
-            />
-          </label>
-        )}
         {transferError && (
           <p className="backup-transfer-error" role="alert">
             {transferError}
-          </p>
-        )}
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={keyDialogOpen}
-        title={fileKeyStatus.configured ? "Change Backup File key" : "Set Backup File key"}
-        message={keyDialogMessage}
-        confirmLabel="Save key"
-        busy={fileKeyBusy}
-        onConfirm={handleSaveFileKey}
-        onCancel={closeKeyDialog}
-      >
-        <div className="backup-transfer-field">
-          <span>File key</span>
-          <div className="backup-key-input-row">
-            <input
-              type="text"
-              value={newFileKey}
-              onChange={(event) => {
-                setNewFileKey(event.target.value);
-                setKeyCopied(false);
-              }}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="At least 8 characters"
-              autoFocus
-            />
-            <button
-              type="button"
-              className="backup-key-copy-btn"
-              onClick={handleCopyFileKey}
-              disabled={!newFileKey}
-            >
-              <Copy size={15} aria-hidden="true" />
-              {keyCopied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        </div>
-        <label className="backup-transfer-field">
-          <span>Repeat File key</span>
-          <input
-            type="text"
-            value={newFileKeyConfirm}
-            onChange={(event) => setNewFileKeyConfirm(event.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </label>
-        <label className="backup-transfer-field">
-          <span>Hint (optional)</span>
-          <input
-            type="text"
-            value={newFileKeyHint}
-            onChange={(event) => setNewFileKeyHint(event.target.value)}
-            maxLength={120}
-            placeholder="Example: office safe, 2026"
-          />
-          <small className="backup-transfer-note">
-            Shown with the backup to help you remember the key. Do not type the key itself here.
-          </small>
-        </label>
-        <label className="backup-transfer-check">
-          <input
-            type="checkbox"
-            checked={fileKeySavedChecked}
-            onChange={(event) => setFileKeySavedChecked(event.target.checked)}
-            disabled={fileKeyBusy}
-          />
-          <span>I saved this File key in a safe place.</span>
-        </label>
-        {fileKeyError && (
-          <p className="backup-transfer-error" role="alert">
-            {fileKeyError}
           </p>
         )}
       </ConfirmDialog>

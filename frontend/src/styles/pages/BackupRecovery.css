@@ -58,47 +58,6 @@
     color: var(--text-primary);
 }
 
-/* ── Saved Backup File key bar ───────────── */
-
-.backup-filekey-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin: 0 0 16px;
-    padding: 10px 14px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: var(--bg-secondary);
-}
-
-.backup-filekey-info {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    min-width: 0;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 1.45;
-}
-
-.backup-filekey-info > svg {
-    flex-shrink: 0;
-    margin-top: 2px;
-    color: var(--primary-color);
-}
-
-.backup-filekey-info strong {
-    display: block;
-    color: var(--text-primary);
-    font-size: 13px;
-}
-
-.backup-filekey-info span {
-    display: block;
-}
-
 /* ── Automatic backup schedule ───────────── */
 
 .backup-schedule-panel {
@@ -144,20 +103,48 @@
     line-height: 1.4;
 }
 
-.backup-schedule-toggle {
-    margin-top: 0;
-    flex-shrink: 0;
+.backup-schedule-panel .backup-transfer-check {
+    align-items: flex-start;
+    color: var(--text-primary);
+}
+
+.backup-schedule-panel .backup-transfer-check input[type="checkbox"] {
+    margin-top: 2px;
+}
+
+.backup-schedule-enable {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-tertiary);
+    font-weight: 600;
 }
 
 .backup-schedule-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 12px;
-    margin-top: 4px;
+    margin-top: 12px;
 }
 
 .backup-schedule-grid .backup-transfer-field {
-    margin-top: 8px;
+    margin-top: 0;
+}
+
+.backup-schedule-cloud-option {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-light);
+}
+
+.backup-schedule-cloud-option .backup-transfer-check {
+    margin-top: 0;
+}
+
+.backup-schedule-cloud-option .backup-schedule-note {
+    margin-top: 6px;
+    padding-left: 24px;
 }
 
 .backup-schedule-note,
@@ -287,6 +274,33 @@
     text-align: left;
 }
 
+.backup-transfer-warning {
+    margin: 14px 0 18px;
+    padding: 12px 14px;
+    border: 1px solid var(--warning-color, #b45309);
+    border-radius: 8px;
+    background: var(--warning-bg, #fff7e6);
+    color: var(--text-primary, #0f172a);
+    text-align: left;
+}
+
+.backup-transfer-warning p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.backup-transfer-warning .backup-transfer-check {
+    margin-top: 10px;
+    color: var(--text-primary, #0f172a);
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.backup-transfer-warning .backup-transfer-check input[type="checkbox"] {
+    margin-top: 1px;
+}
+
 .backup-transfer-note {
     color: var(--text-muted);
     font-size: 12px;
@@ -310,43 +324,6 @@
     margin: 0;
     flex-shrink: 0;
     accent-color: var(--primary-color);
-}
-
-.backup-key-input-row {
-    display: flex;
-    align-items: stretch;
-    gap: 8px;
-}
-
-.backup-key-input-row input:not([type="file"]) {
-    flex: 1;
-    min-width: 0;
-}
-
-.backup-key-copy-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-    padding: 8px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.backup-key-copy-btn:hover:not(:disabled) {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-}
-
-.backup-key-copy-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
 }
 
 /* ── Backup overview ───────────────────────
@@ -420,7 +397,7 @@
 
 .backup-section-secondary {
     border-color: var(--border-light);
-    background: transparent;
+    background: var(--bg-secondary);
 }
 
 .backup-section-header {
@@ -701,10 +678,13 @@
        keyboard; hover raises them to full strength. */
     opacity: 0.7;
 
+    color: var(--text-secondary);
+
     transition:
         opacity 0.15s ease,
         background 0.15s ease,
-        color 0.15s ease;
+        color 0.15s ease,
+        transform 0.15s ease;
 }
 
 .backup-table tbody tr:hover .backup-action-btn,
@@ -713,11 +693,26 @@
     opacity: 1;
 }
 
+.backup-action-btn:hover:not(:disabled),
+.backup-action-btn:focus-visible {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+.backup-action-btn:active:not(:disabled) {
+    transform: scale(0.92);
+}
+
+.backup-action-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
 .backup-action-btn.restore {
     color: var(--primary-color);
 }
 
-.backup-action-btn.restore:hover {
+.backup-action-btn.restore:hover:not(:disabled) {
     background: var(--primary-light);
     color: var(--primary-hover);
 }
@@ -726,7 +721,7 @@
     color: var(--danger-color);
 }
 
-.backup-action-btn.delete:hover {
+.backup-action-btn.delete:hover:not(:disabled) {
     background: var(--danger-bg);
     color: var(--danger-hover);
 }
@@ -897,4 +892,84 @@
 
 .backup-floating-btn.ghost:hover {
   background: var(--hover-bg, #f1f5f9);
+}
+
+/* ── Blocking modal while a backup is created ── */
+.backup-busy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.backup-busy-card {
+  width: min(420px, 100%);
+  padding: 28px 24px;
+  border: 1px solid var(--border-color, #d3dbe8);
+  border-radius: 14px;
+  background: var(--card-bg, #fff);
+  color: var(--text-primary, #0f172a);
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  outline: none;
+}
+
+.backup-busy-icon {
+  color: var(--primary-color, #2563eb);
+  margin-bottom: 10px;
+}
+
+.backup-busy-card h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.backup-busy-card p {
+  margin: 0;
+  color: var(--text-secondary, #475569);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.backup-busy-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  margin-top: 18px;
+  padding: 8px 18px;
+  border: 1px solid var(--border-color, #d3dbe8);
+  border-radius: 8px;
+  background: var(--bg-secondary, #fff);
+  color: var(--text-primary, #0f172a);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.backup-busy-cancel:hover:not(:disabled) {
+  border-color: var(--danger-color, #b9382e);
+  color: var(--danger-color, #b9382e);
+}
+
+.backup-busy-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.backup-cloud-config-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-light, #e2e8f0);
+  background: var(--warning-bg, #fef3c7);
+  color: var(--warning-text, #92400e);
+  font-size: 13px;
+  line-height: 1.5;
 }

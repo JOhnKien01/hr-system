@@ -1,5 +1,5 @@
 // Daily automatic backup: creates one local backup at the configured
-// Philippine time, optionally uploads a portable transfer file to Google Drive,
+// Philippine time, optionally uploads a plain .sql dump to Google Drive,
 // and prunes old automatic backups by count. Manual backups are never pruned.
 // Settings and the last run record live in the existing app_state table.
 
@@ -11,8 +11,8 @@ const driveService = require('./driveService');
 
 const log = createLogger('backup-schedule');
 
-// Stored next to `.file-key` in BACKUP_DIR, outside the SQL dump, so restoring
-// an old database backup cannot reset this computer's schedule.
+// Stored in BACKUP_DIR, outside the SQL dump, so restoring an old database
+// backup cannot reset this computer's schedule.
 const SCHEDULE_FILE = path.join(backupService.BACKUP_DIR, '.backup-schedule');
 const DEFAULT_INTERVAL_MS = 60 * 1000;
 const PH_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -220,7 +220,6 @@ async function runBackupScheduleJob({
   const listBackups = deps.listBackups || backupService.listBackups;
   const deleteBackup = deps.deleteBackup || backupService.deleteBackup;
   const uploadCloud = deps.uploadBackupToCloud || backupService.uploadBackupToCloud;
-  const getFileKeyStatus = deps.getFileKeyStatus || backupService.getFileKeyStatus;
   const drive = deps.driveService || driveService;
 
   let settings;
@@ -263,9 +262,7 @@ async function runBackupScheduleJob({
   let cloudUploaded = false;
   let message = '';
   if (settings.uploadCloud) {
-    if (!getFileKeyStatus().configured) {
-      message = 'Backup File key is not set; cloud upload skipped.';
-    } else if (!drive.isConfigured()) {
+    if (!drive.isConfigured()) {
       message = 'Google Drive is not configured; cloud upload skipped.';
     } else if (!drive.isConnected()) {
       message = 'Google Drive is not connected; cloud upload skipped.';

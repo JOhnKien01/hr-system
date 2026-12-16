@@ -133,7 +133,7 @@ test('cloud retention deletes only old automatic Drive backups', async () => {
   assert.deepEqual(deleted, ['auto-old']);
 });
 
-test('scheduled run creates an auto backup, saves last run, and skips cloud without a key', async () => {
+test('scheduled run creates an auto backup, saves last run, and skips cloud when Drive is not configured', async () => {
   const savedRuns = [];
   const createdWith = [];
   const result = await runBackupScheduleJob({
@@ -148,8 +148,7 @@ test('scheduled run creates an auto backup, saves last run, and skips cloud with
       },
       listBackups: () => [],
       deleteBackup: () => {},
-      getFileKeyStatus: () => ({ configured: false, hint: '' }),
-      driveService: { isConfigured: () => true, isConnected: () => true },
+      driveService: { isConfigured: () => false, isConnected: () => false },
       uploadBackupToCloud: async () => { throw new Error('should not upload'); },
       logger: quietLogger,
     },
@@ -159,11 +158,11 @@ test('scheduled run creates an auto backup, saves last run, and skips cloud with
   assert.equal(result.status, 'partial');
   assert.equal(result.cloudUploaded, false);
   assert.equal(result.backupId, 'BKP-20261216-020000-abcdef');
-  assert.match(result.message, /Backup File key is not set/);
+  assert.match(result.message, /Google Drive is not configured/);
   assert.equal(savedRuns.length, 1);
 });
 
-test('scheduled run uploads with the saved key and prunes old automatic cloud backups', async () => {
+test('scheduled run uploads to cloud and prunes old automatic cloud backups', async () => {
   const uploads = [];
   const deletedCloud = [];
   const result = await runBackupScheduleJob({
@@ -178,7 +177,6 @@ test('scheduled run uploads with the saved key and prunes old automatic cloud ba
         { id: 'BKP-20261215-020000-older2', auto: true, createdAt: '2026-12-15T00:00:00.000Z' },
       ],
       deleteBackup: () => {},
-      getFileKeyStatus: () => ({ configured: true, hint: 'office safe' }),
       uploadBackupToCloud: async (id, options) => { uploads.push({ id, options }); return {}; },
       driveService: {
         isConfigured: () => true,

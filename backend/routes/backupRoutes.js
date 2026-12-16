@@ -16,13 +16,13 @@ function requireAdmin(req, res, next) {
 
 router.use(requireSession, requireAdmin);
 
-// A transfer file is uploaded as raw bytes. Parsing happens after the admin
-// guard above, so an unauthenticated request cannot make the server buffer a
-// large body.
+// A backup file (.sql) is uploaded as raw bytes. Parsing happens after the
+// admin guard above, so an unauthenticated request cannot make the server
+// buffer a large body.
 const rawBackupBody = express.raw({ type: 'application/octet-stream', limit: '512mb' });
 
-// The browser encodes these header values so a file key or file name with
-// non-Latin-1 characters does not make fetch throw.
+// The browser encodes the file name header so a name with non-Latin-1
+// characters does not make fetch throw.
 function decodeHeaderValue(value) {
   const raw = String(value || '');
   if (!raw) return '';
@@ -60,12 +60,26 @@ router.get('/', async (_req, res, next) => {
   }
 });
 
-router.post('/', async (_req, res, next) => {
+router.post('/', async (req, res) => {
+  // Cancel the running mysqldump when the browser stops the request.
+  const controller = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) controller.abort();
+  };
+  req.on('aborted', onClose);
+  res.on('close', onClose);
   try {
-    const manifest = await backupService.createBackup();
+    const manifest = await backupService.createBackup({ signal: controller.signal });
     return res.status(201).json({ backup: manifest });
   } catch (err) {
+    if (err?.code === 'backup_cancelled' || controller.signal.aborted) {
+      if (!res.writableEnded) return res.status(499).json({ error: 'Backup cancelled.', code: 'backup_cancelled' });
+      return undefined;
+    }
     return res.status(500).json({ error: err.message || 'Backup failed.' });
+  } finally {
+    req.off('aborted', onClose);
+    res.off('close', onClose);
   }
 });
 
@@ -97,34 +111,32 @@ router.post('/bulk-delete', async (req, res, next) => {
   }
 });
 
-// Save a local backup as a file-key-protected transfer file. The file opens
-// on any install, unlike a local backup whose key is generated per machine.
+// Save a local backup as a plain MySQL dump file (.sql). No File key is used.
 router.post('/:id/export', async (req, res) => {
   try {
-    const buffer = backupService.exportTransferFile(req.params.id);
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${req.params.id}.hrisbackup"`);
+    const buffer = backupService.exportBackupSql(req.params.id);
+    res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${req.params.id}.sql"`);
     res.setHeader('Content-Length', buffer.length);
     return res.send(buffer);
   } catch (err) {
-    return res.status(400).json({ error: err.message || 'Could not create the transfer file.' });
+    return res.status(400).json({ error: err.message || 'Could not create the backup file.' });
   }
 });
 
-// Import a transfer file as a new local backup. The administrator then restores
-// it with the normal restore action, so the existing confirmation and safety
-// backup still apply.
+// Import a plain .sql backup as a new local backup. The administrator then
+// restores it with the normal restore action, so the existing confirmation and
+// safety backup still apply.
 router.post('/import', rawBackupBody, async (req, res) => {
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      return res.status(400).json({ error: 'Choose a transfer file to import.' });
+      return res.status(400).json({ error: 'Choose a .sql backup file to import.' });
     }
-    const fileKey = decodeHeaderValue(req.headers['x-backup-file-key']);
     const originalName = decodeHeaderValue(req.headers['x-backup-filename']);
-    const manifest = backupService.importTransferFile(req.body, fileKey, originalName);
+    const manifest = backupService.importBackupSql(req.body, originalName);
     return res.status(201).json({ backup: manifest });
   } catch (err) {
-    return res.status(400).json({ error: err.message || 'Could not import the transfer file.' });
+    return res.status(400).json({ error: err.message || 'Could not import the backup file.' });
   }
 });
 
@@ -146,24 +158,6 @@ function sendDriveError(res, err, fallback) {
   if (err?.code === 'google_reconnect_required') return res.status(409).json(body);
   return res.status(500).json(body);
 }
-
-// ── Backup File key (one saved key per computer) ────────────────────────────
-router.get('/file-key', (_req, res, next) => {
-  try {
-    return res.json(backupService.getFileKeyStatus());
-  } catch (err) {
-    return next(err);
-  }
-});
-
-router.put('/file-key', (req, res) => {
-  try {
-    const status = backupService.saveFileKey(req.body?.fileKey, req.body?.hint);
-    return res.json(status);
-  } catch (err) {
-    return res.status(400).json({ error: err.message || 'Could not save the Backup File key.' });
-  }
-});
 
 // ── Automatic daily backup settings ────────────────────────────────────────
 router.get('/schedule', async (_req, res) => {
@@ -248,8 +242,7 @@ router.get('/cloud', async (_req, res, next) => {
   }
 });
 
-// Cloud backups are transfer files locked with the administrator's file key,
-// not the machine key, so the same file opens on any computer.
+// Cloud uploads are plain MySQL dump files (.sql) shared with Google Drive.
 router.post('/cloud/upload', async (req, res, next) => {
   try {
     const id = String(req.body?.id || '').trim();
@@ -258,7 +251,7 @@ router.post('/cloud/upload', async (req, res, next) => {
     try {
       uploaded = await backupService.uploadBackupToCloud(id);
     } catch (err) {
-      if (!err?.code && /Backup File key|Backup file not found|Invalid backup id|checksum/i.test(err?.message || '')) {
+      if (!err?.code && /Backup file not found|Invalid backup id|checksum/i.test(err?.message || '')) {
         return res.status(400).json({ error: err.message });
       }
       throw err;
@@ -292,12 +285,10 @@ router.post('/cloud/bulk-retrieve', async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
-    const fileKey = String(req.body?.fileKey || '');
-    const hint = String(req.body?.hint || '');
     const results = [];
     for (const id of ids) {
       try {
-        const backup = await backupService.retrieveCloudBackup(id, fileKey, hint);
+        const backup = await backupService.retrieveCloudBackup(id);
         results.push({ id, ok: true, backup });
       } catch (err) {
         results.push({ id, ok: false, error: err.message || 'Retrieve failed.' });
@@ -320,9 +311,7 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
 
 router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
   try {
-    const fileKey = String(req.body?.fileKey || '');
-    const hint = String(req.body?.hint || '');
-    const backup = await backupService.retrieveCloudBackup(req.params.fileId, fileKey, hint);
+    const backup = await backupService.retrieveCloudBackup(req.params.fileId);
     return res.status(201).json({ backup });
   } catch (err) {
     return sendDriveError(res, err, 'Retrieve failed.');
