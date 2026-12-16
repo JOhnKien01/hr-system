@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   User,
   Mail,
-  Briefcase,
   Lock,
   Eye,
   EyeOff,
@@ -250,8 +249,7 @@ export default function ProfileSetting() {
 
       <div className="profile-setting-header">
         <div>
-          <h1>Account Settings</h1>
-          <p>Manage your personal information.</p>
+                    <h1>Account Settings</h1>
         </div>
         {editing && (
           <span className="profile-editing-badge">
@@ -288,9 +286,9 @@ export default function ProfileSetting() {
             {displayName}
           </h3>
 
-          <p className="profile-summary-role">
-            {(editing ? draft.position : account.position) || ""}
-          </p>
+                    <p className="profile-summary-role">
+            {account.role || ""}
+          </p>
 
           <div className="profile-summary-divider" />
 
@@ -314,12 +312,7 @@ export default function ProfileSetting() {
                 <User size={18} />
               </div>
               <div>
-                <h2>Profile Information</h2>
-                <p>
-                  {editing
-                    ? "Update your permitted account details, then save."
-                    : "Your government account details. Read-only until you choose to edit."}
-                </p>
+                                <h2>Profile Information</h2>
               </div>
             </div>
 
@@ -418,23 +411,7 @@ export default function ProfileSetting() {
                     </div>
                   </div>
 
-                  <div className="profile-form-group">
-                    <label htmlFor="position">Position</label>
-                    <div className="profile-input-wrapper">
-                      <Briefcase size={16} className="profile-input-icon" />
-                      <input
-                        id="position"
-                        name="position"
-                        type="text"
-                        value={editing ? draft.position : account.position}
-                        onChange={handleProfileChange}
-                        readOnly={!editing}
-                        tabIndex={editing ? undefined : -1}
-                        aria-readonly={!editing}
-                        placeholder=""
-                      />
-                    </div>
-                  </div>
+                  
 
                 </div>
 
@@ -512,7 +489,7 @@ export default function ProfileSetting() {
                     type="button"
                     className="profile-cancel-btn"
                     onClick={() => { setUnlinkPassword(""); setShowUnlinkPassword(false); setUnlinkError(""); setUnlinkOpen(true); }}
-                    disabled={!account.password_hash && !account.hasPassword}
+                    disabled={!account.hasPassword}
                   >
                     <Lock size={15} />
                     Unlink Google Account

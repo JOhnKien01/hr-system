@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ThemeContext } from "./theme-context";
 import { getPreferences, updatePreferences } from "../api/accountApi";
 import {
+  normalizeEmailNotifications,
   normalizeRefreshPreferences,
   normalizeTheme,
 } from "../utils/refreshPreferences.js";
@@ -93,9 +94,16 @@ export function ThemeProvider({ children }) {
     setPreferences((current) => ({ ...current, theme }));
   }, []);
 
+  const setEmailNotifications = useCallback((value) => {
+    setPreferences((current) => ({
+      ...current,
+      emailNotifications: normalizeEmailNotifications(value),
+    }));
+  }, []);
+
   return (
     <ThemeContext.Provider
-      value={{ ...preferences, lastSyncedAt, setTheme, setLastSyncedAt }}
+      value={{ ...preferences, lastSyncedAt, setTheme, setEmailNotifications, setLastSyncedAt }}
     >
       {children}
     </ThemeContext.Provider>
