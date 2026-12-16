@@ -1427,12 +1427,7 @@ export default function PromoteForm({
 
                     <AutoField
                       value="1"
-                      title="New appointments always start at Step 1."
                     />
-
-                    <small className="promote-field-hint">
-                      New appointments always start at Step 1.
-                    </small>
 
                   </div>
 
@@ -1469,8 +1464,7 @@ export default function PromoteForm({
                     ) &&
                       !fieldErrors.salary && (
                         <small className="promote-field-hint">
-                          No salary schedule is configured — enter the new salary
-                          for the Salary Grade and Step manually.
+                          Enter the new annual salary.
                         </small>
                       )}
 

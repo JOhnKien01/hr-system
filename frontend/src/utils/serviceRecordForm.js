@@ -189,9 +189,9 @@ function rowValues(record) {
     record.date_to ? safe(record.date_to) : "Present",
     safe(record.designation),
     safe(record.status || record.employment_status_name),
-    record.salary === null || record.salary === undefined
+    record.salary === null || record.salary === undefined || String(record.salary).trim() === ""
       ? ""
-      : String(record.salary),
+      : `${String(record.salary).trim()} pa`,
     safe(record.station || record.station_name),
     safe(record.leave_without_pay) === "" ? "None" : safe(record.leave_without_pay),
     Number(record.is_original_appointment)

@@ -384,8 +384,6 @@ export default function ProfileHeader({
                 className="profile-export-trigger"
                 aria-haspopup="menu"
                 aria-expanded={exportOpen}
-                aria-label="Export this employee's records"
-                title="Export this employee's records"
                 onClick={() => setExportOpen((open) => !open)}
                 disabled={actionsDisabled}
               >
@@ -398,7 +396,7 @@ export default function ProfileHeader({
               </button>
 
               {exportOpen && (
-                <div className="profile-export-menu-panel" role="menu" aria-label="Export this employee's records">
+                <div className="profile-export-menu-panel" role="menu">
                   <div
                     className="profile-export-menu-context"
                     style={{
@@ -409,7 +407,6 @@ export default function ProfileHeader({
                       color: "var(--text-secondary, #6b7280)",
                     }}
                   >
-                    Export this employee&apos;s records
                   </div>
                   {Object.entries(PROFILE_EXPORT_OPTIONS).map(([target, option]) => (
                     <button

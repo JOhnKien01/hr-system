@@ -100,6 +100,7 @@ function addFormStyles(stylesXml) {
     ruled(5, true), // Times New Roman 8, centred, ruled above
     ruled(5, false), // Times New Roman 8, left, ruled above
     ruled(2, true, 0), // bold Times New Roman 12, centred, no rule
+    ruled(2, true, 1), // bold Times New Roman 12, centred, ruled below
   ];
 
   const xml = stylesXml
@@ -115,6 +116,7 @@ function addFormStyles(stylesXml) {
     name: String(count + 1),
     field: String(count + 2),
     plainValue: String(count + 3),
+    maidenName: String(count + 4),
   };
 }
 
@@ -184,7 +186,7 @@ const salaryText = (value) => {
   const num = Number(value);
   return Number.isNaN(num)
     ? String(value)
-    : `₱${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    : `${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pa`;
 };
 
 // Same representation the Service Record table shows: the Original Appointment flag
@@ -233,6 +235,7 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   // birthdate, around the margin notes) are dropped, so those values sit on
   // white space like the printed form.
   const nameValueStyle = styleOfCell(xml, "A10"); // bold Times New Roman 12
+  const maidenNameStyle = formStyles?.maidenName ?? "13";
   const nameLabelStyle = formStyles?.field ?? styleOfCell(xml, "G12");
   const birthValueStyle = formStyles?.plainValue ?? styleOfCell(xml, DATE_OF_BIRTH_LABEL_CELL);
   const birthLabelStyle = formStyles?.name ?? styleOfCell(xml, DATE_OF_BIRTH_LABEL_CELL);
@@ -250,7 +253,7 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
     xml = setCell(xml, cell, text, { style: nameValueStyle });
   }
   xml = setCell(xml, MAIDEN_NAME_CELL, maidenNameForExport(employee), {
-    style: nameValueStyle,
+    style: maidenNameStyle,
   });
 
   xml = setCell(
@@ -290,6 +293,8 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   if (values.certificationDate) {
     xml = setCell(xml, "B32", values.certificationDate);
   }
+  // C32 is a blank spacer; drop the template's bottom rule under it.
+  xml = setCell(xml, "C32", "", { style: "1" });
   if (values.signatoryName) {
     xml = setCell(xml, "E32", values.signatoryName);
   }
