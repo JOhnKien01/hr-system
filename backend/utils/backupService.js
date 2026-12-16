@@ -16,7 +16,7 @@ function ensureBackupDir() {
 function getBackupKey() {
   const raw = String(process.env.BACKUP_ENCRYPTION_KEY || '').trim();
   if (!raw) {
-    throw new Error('BACKUP_ENCRYPTION_KEY is not set.');
+    throw new Error('BACKUP_ENCRYPTION_KEY is not set in the selected env file.');
   }
   const key = Buffer.from(raw, 'base64');
   if (key.length !== 32) {
@@ -25,8 +25,35 @@ function getBackupKey() {
   return key;
 }
 
-function runCommand(command, args, env = {}) {
+function cancelledError() {
+  const err = new Error('Backup cancelled.');
+  err.code = 'backup_cancelled';
+  return err;
+}
+
+function killProcessTree(proc) {
+  if (!proc || proc.killed) return;
+  if (process.platform === 'win32' && proc.pid) {
+    try {
+      const killer = spawn('taskkill.exe', ['/PID', String(proc.pid), '/T', '/F'], {
+        windowsHide: true,
+        stdio: 'ignore',
+      });
+      killer.on('error', () => { try { proc.kill(); } catch { /* ignore */ } });
+    } catch {
+      try { proc.kill(); } catch { /* ignore */ }
+    }
+    return;
+  }
+  try { proc.kill('SIGTERM'); } catch { /* ignore */ }
+}
+
+function runCommand(command, args, env = {}, signal = null) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(cancelledError());
+      return;
+    }
     const shellCommand = /\s/.test(command) ? `"${command}"` : command;
     const proc = spawn(shellCommand, args, {
       env: { ...process.env, ...env },
@@ -36,12 +63,29 @@ function runCommand(command, args, env = {}) {
     });
     let stdout = '';
     let stderr = '';
+    let settled = false;
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (err) reject(err);
+      else resolve(value);
+    };
+    const onAbort = () => {
+      killProcessTree(proc);
+      finish(cancelledError());
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
     proc.stdout.on('data', (chunk) => { stdout += chunk; });
     proc.stderr.on('data', (chunk) => { stderr += chunk; });
-    proc.on('error', reject);
+    proc.on('error', (err) => finish(err));
     proc.on('close', (code) => {
-      if (code === 0) resolve({ stdout, stderr });
-      else reject(new Error(`${command} exited with code ${code}: ${stderr || stdout}`));
+      if (signal?.aborted) return finish(cancelledError());
+      if (code === 0) finish(null, { stdout, stderr });
+      else finish(new Error(`${command} exited with code ${code}: ${stderr || stdout}`));
     });
   });
 }
@@ -54,7 +98,11 @@ function safeId(id) {
 }
 
 async function createBackup(options = {}) {
+  if (options?.signal?.aborted) throw cancelledError();
   ensureBackupDir();
+  // Check the key before the dump. A dump can take minutes on a remote
+  // database, and failing after it wastes that time and leaves temp files.
+  const key = getBackupKey();
   const now = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
@@ -78,50 +126,52 @@ async function createBackup(options = {}) {
   if (!mysqldumpBin) {
     throw new Error('MySQL backup tool (mysqldump) was not found. Set MYSQLDUMP_PATH in the configuration file to the full path of mysqldump.exe, or reinstall the app.');
   }
-  await runCommand(mysqldumpBin, [
-    `--host=${host}`,
-    `--port=${port}`,
-    `--user=${user}`,
-    '--single-transaction',
-    // Without this, mysqldump 8 insists on the PROCESS privilege to read
-    // tablespace metadata. The application runs as a user that only has rights
-    // on its own database, so the dump would fail; a logical backup does not
-    // need tablespaces.
-    '--no-tablespaces',
-    '--routines',
-    '--triggers',
-    '--result-file=' + sqlPath,
-    database,
-  ], { MYSQL_PWD: process.env.DB_PASSWORD || '' });
+  try {
+    await runCommand(mysqldumpBin, [
+      `--host=${host}`,
+      `--port=${port}`,
+      `--user=${user}`,
+      '--single-transaction',
+      // Without this, mysqldump 8 insists on the PROCESS privilege to read
+      // tablespace metadata. The application runs as a user that only has rights
+      // on its own database, so the dump would fail; a logical backup does not
+      // need tablespaces.
+      '--no-tablespaces',
+      '--routines',
+      '--triggers',
+      '--result-file=' + sqlPath,
+      database,
+    ], { MYSQL_PWD: process.env.DB_PASSWORD || '' }, options?.signal || null);
 
-  const raw = fs.readFileSync(sqlPath);
-  const gz = zlib.gzipSync(raw);
-  fs.writeFileSync(gzPath, gz);
+    const raw = fs.readFileSync(sqlPath);
+    const gz = zlib.gzipSync(raw);
+    fs.writeFileSync(gzPath, gz);
 
-  const key = getBackupKey();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const ciphertext = Buffer.concat([cipher.update(gz), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  // Format: iv(12) + authTag(16) + ciphertext
-  fs.writeFileSync(encPath, Buffer.concat([iv, tag, ciphertext]));
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const ciphertext = Buffer.concat([cipher.update(gz), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    // Format: iv(12) + authTag(16) + ciphertext
+    fs.writeFileSync(encPath, Buffer.concat([iv, tag, ciphertext]));
 
-  const stat = fs.statSync(encPath);
-  const manifest = {
-    id,
-    createdAt: new Date().toISOString(),
-    size: stat.size,
-    file: path.basename(encPath),
-    checksum: crypto.createHash('sha256').update(fs.readFileSync(encPath)).digest('hex'),
-  };
-  if (options && options.auto) manifest.auto = true;
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const stat = fs.statSync(encPath);
+    const manifest = {
+      id,
+      createdAt: new Date().toISOString(),
+      size: stat.size,
+      file: path.basename(encPath),
+      checksum: crypto.createHash('sha256').update(fs.readFileSync(encPath)).digest('hex'),
+    };
+    if (options && options.auto) manifest.auto = true;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
-  for (const p of [sqlPath, gzPath]) {
-    try { fs.unlinkSync(p); } catch { /* ignore */ }
+    return manifest;
+  } finally {
+    // A failed dump or encryption must not leave raw or gzipped dumps behind.
+    for (const p of [sqlPath, gzPath]) {
+      try { fs.unlinkSync(p); } catch { /* ignore */ }
+    }
   }
-
-  return manifest;
 }
 
 function listBackups() {
@@ -226,213 +276,10 @@ function resolveMysqlBin(tool) {
   return null;
 }
 
-// ── Transfer files (move data to another computer) ─────────────────────────
-// A local backup is encrypted with BACKUP_ENCRYPTION_KEY, which is generated
-// per machine. A backup copied to a new computer therefore cannot be opened
-// there. A transfer file is the same SQL dump encrypted with a key derived
-// from a file key the administrator chooses, so it opens on any install.
-const TRANSFER_MAGIC = Buffer.from('HRISBK2');
-const TRANSFER_MAGIC_V1 = Buffer.from('HRISBK1');
-const TRANSFER_HEADER_V1_BYTES = 7 + 16 + 12 + 16;
-const TRANSFER_MIN_FILE_KEY = 8;
-const TRANSFER_HINT_MAX_CHARS = 120;
-const TRANSFER_HINT_MAX_BYTES = 200;
-
-function assertTransferFileKey(fileKey) {
-  const value = String(fileKey || '');
-  if (value.length < TRANSFER_MIN_FILE_KEY) {
-    throw new Error(`The file key must be at least ${TRANSFER_MIN_FILE_KEY} characters.`);
-  }
-  if (value.length > 256) {
-    throw new Error('The file key is too long.');
-  }
-  return value;
-}
-
-function normalizeFileKeyHint(hint) {
-  return String(hint || '')
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, TRANSFER_HINT_MAX_CHARS);
-}
-
-// One File key per computer protects every transfer file and cloud upload.
-// It is stored encrypted with the computer's BACKUP_ENCRYPTION_KEY, so the
-// plain key never appears in the file, a backup, the database, or Drive.
-const FILE_KEY_RECORD = path.join(BACKUP_DIR, '.file-key');
-
-function encryptWithBackupKey(buffer) {
-  const key = getBackupKey();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const ciphertext = Buffer.concat([cipher.update(buffer), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
-}
-
-function decryptWithBackupKey(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 29) {
-    throw new Error('Invalid stored secret.');
-  }
-  const key = getBackupKey();
-  const iv = buffer.subarray(0, 12);
-  const tag = buffer.subarray(12, 28);
-  const ciphertext = buffer.subarray(28);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-}
-
-function readFileKeyRecord() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(FILE_KEY_RECORD, 'utf8'));
-    if (!raw || !raw.key) return null;
-    const fileKey = decryptWithBackupKey(Buffer.from(String(raw.key), 'base64')).toString('utf8');
-    if (!fileKey) return null;
-    return { fileKey, hint: normalizeFileKeyHint(raw.hint) };
-  } catch {
-    return null;
-  }
-}
-
-function getFileKeyStatus() {
-  const record = readFileKeyRecord();
-  return {
-    configured: Boolean(record?.fileKey),
-    hint: record?.hint || '',
-  };
-}
-
-function saveFileKey(fileKey, hint = '') {
-  const value = assertTransferFileKey(fileKey);
-  const cleanHint = normalizeFileKeyHint(hint);
-  if (cleanHint && cleanHint.toLowerCase().includes(value.toLowerCase())) {
-    throw new Error('Do not put the File key in the hint.');
-  }
-  ensureBackupDir();
-  const encrypted = encryptWithBackupKey(Buffer.from(value, 'utf8'));
-  fs.writeFileSync(
-    FILE_KEY_RECORD,
-    JSON.stringify(
-      {
-        key: encrypted.toString('base64'),
-        hint: cleanHint,
-        updatedAt: new Date().toISOString(),
-      },
-      null,
-      2
-    )
-  );
-  return { configured: true, hint: cleanHint };
-}
-
-function rememberFileKeyIfEmpty(fileKey, hint = '') {
-  try {
-    if (getFileKeyStatus().configured) return;
-    saveFileKey(fileKey, hint);
-  } catch {
-    /* keeping the key is convenient, never a reason to fail a restore */
-  }
-}
-
-function requireStoredFileKey() {
-  const record = readFileKeyRecord();
-  if (!record?.fileKey) {
-    throw new Error('Set a Backup File key first.');
-  }
-  return record;
-}
-
-function deriveTransferKey(fileKey, salt) {
-  return crypto.scryptSync(fileKey, salt, 32);
-}
-
-function encryptTransferBuffer(sqlBuffer, fileKey, hint = '') {
-  const cleanHint = normalizeFileKeyHint(hint);
-  const hintBuffer = Buffer.from(cleanHint, 'utf8').subarray(0, TRANSFER_HINT_MAX_BYTES);
-  const hintLength = Buffer.alloc(2);
-  hintLength.writeUInt16BE(hintBuffer.length, 0);
-  const salt = crypto.randomBytes(16);
-  const iv = crypto.randomBytes(12);
-  const key = deriveTransferKey(assertTransferFileKey(fileKey), salt);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const ciphertext = Buffer.concat([cipher.update(zlib.gzipSync(sqlBuffer)), cipher.final()]);
-  return Buffer.concat([
-    TRANSFER_MAGIC,
-    hintLength,
-    hintBuffer,
-    salt,
-    iv,
-    cipher.getAuthTag(),
-    ciphertext,
-  ]);
-}
-
-// HRISBK2 carries an optional plaintext hint before the encrypted body.
-// HRISBK1 files (created before the hint existed) still open with the same key.
-function parseTransferBuffer(transferBuffer) {
-  if (!Buffer.isBuffer(transferBuffer) || transferBuffer.length < 7) {
-    throw new Error('This is not a DOTr HRIS transfer file.');
-  }
-  const magic = transferBuffer.subarray(0, 7);
-  if (magic.equals(TRANSFER_MAGIC_V1)) {
-    if (transferBuffer.length <= TRANSFER_HEADER_V1_BYTES) {
-      throw new Error('This is not a DOTr HRIS transfer file.');
-    }
-    return {
-      hint: '',
-      salt: transferBuffer.subarray(7, 23),
-      iv: transferBuffer.subarray(23, 35),
-      tag: transferBuffer.subarray(35, 51),
-      ciphertext: transferBuffer.subarray(TRANSFER_HEADER_V1_BYTES),
-    };
-  }
-  if (!magic.equals(TRANSFER_MAGIC)) {
-    throw new Error('This is not a DOTr HRIS transfer file.');
-  }
-  if (transferBuffer.length < 9) {
-    throw new Error('This is not a DOTr HRIS transfer file.');
-  }
-  const hintLength = transferBuffer.readUInt16BE(7);
-  const bodyStart = 9 + hintLength;
-  const headerEnd = bodyStart + 16 + 12 + 16;
-  if (transferBuffer.length <= headerEnd) {
-    throw new Error('This is not a DOTr HRIS transfer file.');
-  }
-  return {
-    hint: transferBuffer.subarray(9, bodyStart).toString('utf8'),
-    salt: transferBuffer.subarray(bodyStart, bodyStart + 16),
-    iv: transferBuffer.subarray(bodyStart + 16, bodyStart + 28),
-    tag: transferBuffer.subarray(bodyStart + 28, bodyStart + 44),
-    ciphertext: transferBuffer.subarray(headerEnd),
-  };
-}
-
-function getTransferHint(transferBuffer) {
-  try {
-    return parseTransferBuffer(transferBuffer).hint;
-  } catch {
-    return '';
-  }
-}
-
-function decryptTransferBuffer(transferBuffer, fileKey) {
-  const parsed = parseTransferBuffer(transferBuffer);
-  const key = deriveTransferKey(assertTransferFileKey(fileKey), parsed.salt);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, parsed.iv);
-  decipher.setAuthTag(parsed.tag);
-  let gz;
-  try {
-    gz = Buffer.concat([decipher.update(parsed.ciphertext), decipher.final()]);
-  } catch {
-    throw new Error('Wrong file key or damaged transfer file.');
-  }
-  try {
-    return zlib.gunzipSync(gz);
-  } catch (err) {
-    throw new Error('Transfer file decompression failed: ' + (err.message || 'corrupt gzip.'));
-  }
-}
+// ── Backup files (move data to another computer) ────────────────────────────
+// Backup files are plain MySQL dump files (.sql). No File key is used.
+// Local backups stay encrypted at rest with the computer's internal
+// BACKUP_ENCRYPTION_KEY, which the user never sees or types.
 
 function allocateBackupId() {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -469,7 +316,7 @@ function writeLocalBackup(sqlBuffer, extra = {}) {
   return manifest;
 }
 
-function exportTransferFile(id) {
+function readLocalBackupSql(id) {
   const safe = safeId(id);
   const { manifest, filePath } = getBackupFilePath(safe);
   if (!fs.existsSync(filePath)) throw new Error('Backup file not found.');
@@ -480,22 +327,28 @@ function exportTransferFile(id) {
       throw new Error('Backup checksum mismatch; file may be corrupt.');
     }
   }
-  const stored = requireStoredFileKey();
   const sql = decryptBackupBuffer(enc);
   validateSqlBuffer(sql);
-  return encryptTransferBuffer(sql, stored.fileKey, stored.hint);
+  return sql;
 }
 
-function importTransferFile(transferBuffer, suppliedFileKey = '', originalName = '') {
-  const stored = readFileKeyRecord();
-  const fileKey = String(suppliedFileKey || '').trim() || stored?.fileKey || '';
-  if (!fileKey) throw new Error('Enter the File key for this transfer file.');
-  const sql = decryptTransferBuffer(transferBuffer, fileKey);
-  validateSqlBuffer(sql);
-  // A key typed on a new computer is kept for later uploads and exports.
-  rememberFileKeyIfEmpty(fileKey, getTransferHint(transferBuffer));
+function exportBackupSql(id) {
+  return readLocalBackupSql(id);
+}
+
+function looksLikeLegacyTransferFile(buffer) {
+  return Buffer.isBuffer(buffer)
+    && buffer.length >= 7
+    && /^HRISBK[12]$/.test(buffer.toString('latin1', 0, 7));
+}
+
+function importBackupSql(sqlBuffer, originalName = '') {
+  if (looksLikeLegacyTransferFile(sqlBuffer)) {
+    throw new Error('Older .hrisbackup transfer files are no longer supported. Use a plain .sql backup file.');
+  }
+  validateSqlBuffer(sqlBuffer);
   const name = String(originalName || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
-  return writeLocalBackup(sql, { source: 'transfer', originalName: name || undefined });
+  return writeLocalBackup(sqlBuffer, { source: 'file', originalName: name || undefined });
 }
 
 function decryptBackupBuffer(encBuffer) {
@@ -512,7 +365,7 @@ function decryptBackupBuffer(encBuffer) {
   try {
     gz = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   } catch {
-    throw new Error('Backup decryption failed: this file is damaged or was made on another computer. Use Save transfer file on the original computer, then Restore from file here with its file key.');
+    throw new Error('Backup decryption failed: this file is damaged or was made on another computer. Save the backup as a .sql file on the original computer, then use Restore from file here.');
   }
   try {
     return zlib.gunzipSync(gz);
@@ -597,18 +450,21 @@ async function restoreLocalBackup(id) {
   return { restored: safe, safetyBackup: safetyManifest };
 }
 
-// Cloud backups uploaded by this build are transfer files (HRISBK1) locked
-// with an administrator-chosen file key, so another computer can retrieve
-// them. Files uploaded before that change are machine-key encrypted and can
-// only be opened on the computer that created them.
-function isTransferBuffer(buffer) {
-  return Buffer.isBuffer(buffer)
-    && buffer.length >= 7
-    && (buffer.subarray(0, 7).equals(TRANSFER_MAGIC) || buffer.subarray(0, 7).equals(TRANSFER_MAGIC_V1));
+// Cloud backups are plain MySQL dump files (.sql). A pre-transfer
+// .sql.gz.enc file is machine-key encrypted and opens only on the computer
+// that created it. Old .hrisbackup files needed the removed File key and are
+// rejected with a clear message.
+function looksLikeSqlDump(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) return false;
+  const head = buffer.toString('utf8', 0, Math.min(buffer.length, 8192));
+  return /MySQL dump|CREATE TABLE|INSERT INTO|DROP TABLE/i.test(head);
 }
 
-function decodeCloudBackupBuffer(buffer, fileKey) {
-  if (isTransferBuffer(buffer)) return decryptTransferBuffer(buffer, fileKey);
+function decodeCloudBackupBuffer(buffer) {
+  if (looksLikeLegacyTransferFile(buffer)) {
+    throw new Error('This cloud backup was made by an older version and needs a File key. File-key backups are no longer supported. Use a plain .sql cloud backup.');
+  }
+  if (looksLikeSqlDump(buffer)) return buffer;
   try {
     return decryptBackupBuffer(buffer);
   } catch {
@@ -616,36 +472,31 @@ function decodeCloudBackupBuffer(buffer, fileKey) {
   }
 }
 
-async function retrieveCloudBackup(fileId, suppliedFileKey = '', hint = '') {
+async function retrieveCloudBackup(fileId) {
   const id = String(fileId || '').trim();
   if (!id) throw new Error('Backup id is required.');
-  const stored = readFileKeyRecord();
-  const fileKey = String(suppliedFileKey || '').trim() || stored?.fileKey || '';
-  if (!fileKey) throw new Error('Enter the File key for this cloud backup.');
   const enc = await driveServiceDownload(id);
   // Validate before persisting so a corrupt/tampered cloud file never lands
   // in local backups.
-  const sql = decodeCloudBackupBuffer(enc, fileKey);
+  const sql = decodeCloudBackupBuffer(enc);
   validateSqlBuffer(sql);
-  rememberFileKeyIfEmpty(fileKey, hint);
 
   // Save the decoded dump as a normal local backup (machine-key encrypted).
-  // Writing the downloaded transfer file as-is would later fail local restore
-  // with "Backup decryption failed" because restore expects the local format.
+  // Writing the downloaded dump as-is would later fail local restore with
+  // "Backup decryption failed" because restore expects the local format.
   return writeLocalBackup(sql, {
     source: 'cloud',
     cloudFileId: id,
   });
 }
 
-// Upload one local backup as a portable transfer file. The saved File key
-// encrypts it and the optional hint is stored in the Drive description.
+// Upload one local backup as a plain MySQL dump (.sql). No key is used,
+// so anyone with access to the Google Drive account can read the file.
 async function uploadBackupToCloud(id, { auto = false } = {}) {
-  const buffer = exportTransferFile(id);
-  const fileName = `${id}.hrisbackup`;
-  const { hint } = getFileKeyStatus();
+  const buffer = readLocalBackupSql(id);
+  const fileName = `${id}.sql`;
   const driveService = require('./driveService');
-  return driveService.uploadBackupBuffer(buffer, fileName, hint, { auto });
+  return driveService.uploadBackupBuffer(buffer, fileName, '', { auto });
 }
 
 // Lazy require to avoid circular dependency at module load.
@@ -663,14 +514,9 @@ module.exports = {
   decodeCloudBackupBuffer,
   restoreLocalBackup,
   retrieveCloudBackup,
-  exportTransferFile,
+  exportBackupSql,
   uploadBackupToCloud,
-  importTransferFile,
-  encryptTransferBuffer,
-  decryptTransferBuffer,
-  getTransferHint,
-  getFileKeyStatus,
-  saveFileKey,
+  importBackupSql,
   resolveMysqlBin,
   BACKUP_DIR,
 };
