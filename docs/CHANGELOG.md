@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Version 1.3.15 built and published (plain SQL backup rework, cancel action, UI polish)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; includes the backup, cancel, transfer-warning, and backup-page UI changes listed below; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** version **1.3.15** carries the plain `.sql` backup/cloud rework (no File key), the **Cancel backup** action, the **Save transfer file** warning checkbox, the Automatic backups panel checkbox alignment fix, the Restore Logs solid card background, action icon hover effects, and the transfer-dialog warning spacing fix. `check:version` passed. Packaging and installer compile succeeded via an alternate output folder because `release/win-unpacked/resources/app.asar` was locked by a VS Code process; the produced `installer/output/DOTr-HRIS-Setup-1.3.15.exe` is 293,088,176 bytes, `sha256:73ffff50087692d56828b2beee74889ce3cd2f2c2a59cf674c67a1bec755fe2d`, signed `CN=jjcompany` (status on this PC: 1, expected for self-signed). **Not verified:** the setup was not installed, and the packaged app was not opened.
+
 ## 2026-12-16 - Save transfer file warns that the .sql file is unprotected
 
 - **Module:** `frontend/src/pages/BackupRecoveryPage.jsx`, `frontend/src/components/ui/ConfirmDialog.jsx`, `frontend/src/styles/pages/BackupRecovery.css`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `CHANGELOG.md`.
