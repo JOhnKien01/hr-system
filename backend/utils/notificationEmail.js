@@ -66,14 +66,34 @@ function parseRecipients(value) {
     });
 }
 
+// A user can opt out of the email digests from their account settings. The
+// preference lives in the users.preferences JSON column (emailNotifications).
+// Missing or unreadable preferences default to "enabled", so existing accounts
+// keep receiving mail until they opt out.
+function emailNotificationsEnabled(prefs) {
+  let parsed = prefs;
+  if (typeof parsed === 'string') {
+    try { parsed = JSON.parse(parsed); } catch { parsed = null; }
+  }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+      Object.prototype.hasOwnProperty.call(parsed, 'emailNotifications')) {
+    const value = parsed.emailNotifications;
+    return value !== false && value !== 0 && value !== 'false' && value !== '0';
+  }
+  return true;
+}
+
 async function loadActiveAccountRecipients(db = pool) {
   const [rows] = await db.query(
-    `SELECT email FROM users
+    `SELECT email, preferences FROM users
       WHERE status = 'active' AND email IS NOT NULL AND email <> ''
       ORDER BY id`
   );
   if (!Array.isArray(rows)) return [];
-  return parseRecipients(rows.map((row) => row.email).join(','));
+  const emails = rows
+    .filter((row) => emailNotificationsEnabled(row.preferences))
+    .map((row) => row.email);
+  return parseRecipients(emails.join(','));
 }
 
 // Configured list wins; otherwise mirror the in-app fan-out (active accounts).

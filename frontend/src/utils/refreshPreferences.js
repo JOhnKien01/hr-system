@@ -9,9 +9,16 @@ export const normalizeTheme = (value) => {
   return THEMES.includes(name) ? name : DEFAULT_THEME;
 };
 
+// Email notifications are on by default. Only an explicit false disables them,
+// so accounts created before this setting existed keep receiving digests.
+export const normalizeEmailNotifications = (value) => value !== false && value !== 0 && value !== 'false' && value !== '0';
+
 export function normalizeRefreshPreferences(prefs) {
   const saved = prefs && typeof prefs === "object" && !Array.isArray(prefs)
     ? prefs
     : {};
-  return { theme: normalizeTheme(saved.theme) };
+  return {
+    theme: normalizeTheme(saved.theme),
+    emailNotifications: normalizeEmailNotifications(saved.emailNotifications),
+  };
 }

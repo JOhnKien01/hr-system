@@ -9,7 +9,7 @@ const read = (relative) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 
 test("missing preferences use the documented default theme", () => {
-  assert.deepEqual(normalizeRefreshPreferences(null), { theme: "light" });
+  assert.deepEqual(normalizeRefreshPreferences(null), { theme: "light", emailNotifications: true });
 });
 
 test("one context owns all user preferences", () => {
@@ -28,7 +28,7 @@ test("the refresh bus sits below the preferences provider", () => {
 });
 
 test("saved theme values are preserved and invalid ones fall back", () => {
-  assert.deepEqual(normalizeRefreshPreferences({ theme: "blue" }), { theme: "blue" });
-  assert.deepEqual(normalizeRefreshPreferences({ theme: "dark" }), { theme: "light" });
-  assert.deepEqual(normalizeRefreshPreferences({ theme: "BLUE" }), { theme: "blue" });
+  assert.deepEqual(normalizeRefreshPreferences({ theme: "blue" }), { theme: "blue", emailNotifications: true });
+  assert.deepEqual(normalizeRefreshPreferences({ theme: "dark" }), { theme: "light", emailNotifications: true });
+  assert.deepEqual(normalizeRefreshPreferences({ theme: "BLUE" }), { theme: "blue", emailNotifications: true });
 });

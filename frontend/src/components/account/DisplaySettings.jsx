@@ -1,4 +1,4 @@
-import { Check, Palette, Sun } from "lucide-react";
+import { Bell, Check, Palette, Sun } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import { SettingsPageHeader, SettingsSection } from "../settings/SettingsBlocks";
 import "../../styles/components/DisplaySettings.css";
@@ -37,7 +37,7 @@ const themeOptions = [
 ];
 
 export default function DisplaySettings() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, emailNotifications, setEmailNotifications } = useTheme();
   const activeTheme = themeOptions.find((option) => option.id === theme);
 
   return (
@@ -103,6 +103,37 @@ export default function DisplaySettings() {
               </button>
             );
           })}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        icon={<Bell size={16} />}
+        title="Email Notifications"
+        description="Receive the automatic HR reminder digests (birthdays, contract endings, suspensions, retirements) by email."
+      >
+        <div className="settings-row-list">
+          <div className="settings-control-row">
+            <div className="settings-control-body">
+              <span className="settings-control-title">Email digests</span>
+              <p className="settings-control-hint">
+                {emailNotifications
+                  ? "You will receive the HR reminder digests at your account email."
+                  : "You will not receive the HR reminder digests by email. In-app notifications are unaffected."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={emailNotifications}
+              aria-label="Toggle email notifications"
+              className={`settings-switch ${emailNotifications ? "is-on" : ""}`}
+              onClick={() => setEmailNotifications(!emailNotifications)}
+            >
+              <span className="settings-switch-track" aria-hidden="true">
+                <span className="settings-switch-thumb" />
+              </span>
+            </button>
+          </div>
         </div>
       </SettingsSection>
     </div>

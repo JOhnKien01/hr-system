@@ -62,6 +62,7 @@ function normalizeAccount(raw) {
     phone: source.phone ?? source.contactNumber ?? source.contact_number ?? "",
     position: source.position ?? "",
     role: source.role ?? "",
+    hasPassword: source.hasPassword ?? source.has_password ?? false,
     picture: source.picture ?? source.photoUrl ?? source.photo_url ?? "",
     customPictureUrl: source.customPictureUrl ?? source.custom_picture_url ?? "",
     googlePictureUrl: source.googlePictureUrl ?? source.google_picture_url ?? "",

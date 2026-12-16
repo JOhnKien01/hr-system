@@ -142,6 +142,7 @@ function sanitizeUser(user) {
     googlePictureUrl: avatarUser.google_picture_url ?? null,
     role: user.role || 'user',
     emailVerified: user.email_verified === 1 || user.email_verified === true,
+    hasPassword: Boolean(user.password_hash),
     linkedProviders: Array.isArray(user.linkedProviders) ? user.linkedProviders : undefined,
     permissions: user.permissions ?? null,
   };

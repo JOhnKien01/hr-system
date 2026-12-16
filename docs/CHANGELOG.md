@@ -2,6 +2,16 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Unlink Google account button enabled when a password exists
+
+- **Module:** `backend/middleware/auth.js`, `frontend/src/api/accountApi.js`, `frontend/src/pages/ProfileSetting.jsx`.
+- **Summary:** the "Unlink Google Account" button was always disabled because the account payload never carried password state, so `account.password_hash`/`hasPassword` were always falsy. `sanitizeUser` now exposes a `hasPassword` boolean (no secret), the frontend maps it, and the button is enabled only when the account has a password (Google-only accounts stay blocked with the existing "set a password first" message). **Checks:** `node --check`, `npm run build --prefix frontend`.
+
+## 2026-12-16 - Per-user email notification opt-out
+
+- **Module:** `backend/utils/notificationEmail.js`, `frontend/src/utils/refreshPreferences.js`, `frontend/src/context/ThemeContext.jsx`, `frontend/src/components/account/DisplaySettings.jsx`; tests — `frontend/tests/refreshPreferences.test.mjs`, `backend/tests/notificationEmail.test.js`.
+- **Summary:** each account can now turn the automatic HR reminder email digests on or off from Settings → Appearance & Preferences (Email Notifications). The choice is stored in `users.preferences.emailNotifications` (default on). `notificationEmail.resolveRecipients`/`loadActiveAccountRecipients` now reads that flag and skips accounts that opted out; configured recipient lists (`NOTIFICATION_EMAIL_RECIPIENTS`) are unaffected. In-app notifications are unaffected. **Checks:** `node --test` notificationEmail (11/11), refreshPreferences (4/4), `npm run build --prefix frontend`. **Not verified:** browser view of the toggle and a live opted-out account being skipped by a job.
+
 ## 2026-12-16 - Version 1.3.15 built and published (plain SQL backup rework, cancel action, UI polish)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; includes the backup, cancel, transfer-warning, and backup-page UI changes listed below; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
