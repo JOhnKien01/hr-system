@@ -2,6 +2,23 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Version 1.3.13 built and published (MySQL MSI retry on busy Windows Installer)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** version **1.3.13** carries the 1618 retry for the MySQL MSI install (entry below). `check:version` passed. `npm run installer:build` produced `installer/output/DOTr-HRIS-Setup-1.3.13.exe` (287,861,600 bytes, `sha256:c4929338…eb3d`, signed `CN=jjcompany`, ISCC compile 246 s). **Not verified:** the setup was not installed and the retry was not run against a busy Windows Installer on the test PC.
+
+## 2026-12-16 - MySQL MSI install waits for a busy Windows Installer (code 1618)
+
+- **Module:** `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.11 test logs (`temp logs/test/install-check.txt`, 2026-12-16 13:23) showed `msiexec failed with code 1618`, then no `MySQL*` service, `ECONNREFUSED 127.0.0.1:3306`, and `HRIS-Backend` Paused. Code 1618 is `ERROR_INSTALL_ALREADY_RUNNING`: another MSI install (Windows Update, TrustedInstaller, another installer) held Windows Installer. The old code called `msiexec` once and stopped. `setup-database.ps1` now retries the MySQL MSI up to 24 times with 20 s between attempts while the code is 1618, logs each attempt to `setup-database.log`, and names any running `msiexec.exe` processes plus the `TrustedInstaller`/`wuauserv` services. If 1618 persists, the error says Windows Installer stayed busy and asks for a restart; the pending-restart hint is no longer shown for 1618.
+- **Checks:** PowerShell parser OK on `setup-database.ps1`. **Not run:** no setup was installed and the retry was not exercised against a busy Windows Installer on the test PC; this fix is not in the 1.3.12 build.
+
+## 2026-12-16 - Version 1.3.12: setup trusts the publisher certificate automatically
+
+- **Module:** `installer/hris.iss`, `installer/sign-artifacts.js`, `installer/certs-public/dotr-hris-codesign.cer` (new, public cert only); docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** setup exes were signed with the self-signed `CN=jjcompany` certificate, but Windows showed `Unknown publisher` because the certificate was not trusted on the PC. Setup now ships the public certificate, adds it to the machine's Trusted Root and Trusted Publishers stores with `certutil.exe`, and removes it on uninstall. The build fails when the signing key does not match the shipped public certificate. The first UAC prompt still shows `Unknown publisher`, because Windows shows it before setup runs; later prompts and the app exe show `jjcompany`.
+- **Checks:** `npm run installer:build` and `check:version` (see `CURRENT_STATE.md`). **Not run:** no setup installed on the test PC.
+
 ## 2026-12-16 - Database login checks and repair use the backend driver, not mysql.exe
 
 - **Module:** `installer/scripts/db-tool.js` (new), `installer/scripts/check-install.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/setup-database.ps1`, `installer/hris.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.

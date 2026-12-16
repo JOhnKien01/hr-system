@@ -17,8 +17,14 @@
   #error "installer/config/.env.bundle is missing. Run 'node installer/build-env-template.js' (npm run installer:build does it) before compiling."
 #endif
 
+; Public certificate that matches the code-signing key. Setup installs it into
+; Trusted Root and Trusted Publishers so Windows shows the publisher name.
+#if !FileExists("certs-public\dotr-hris-codesign.cer")
+  #error "installer/certs-public/dotr-hris-codesign.cer is missing. Copy it from installer/certs/ before compiling."
+#endif
+
 #define AppName "DOTr HRIS"
-#define AppVersion "1.3.11"
+#define AppVersion "1.3.13"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -58,6 +64,7 @@ Source: "tools\vc_redist.x64.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\*.js"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\*.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "certs-public\dotr-hris-codesign.cer"; DestDir: "{app}\certs"; Flags: ignoreversion
 Source: "config\.env.bundle"; DestDir: "{app}\config"; DestName: ".env.template"; Flags: ignoreversion
 ; Extracted to {tmp} for the "MySQL database" wizard page, which runs before
 ; any file reaches {app}.
@@ -88,6 +95,9 @@ Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-service.ps1"" -NssmPath ""{app}\tools\nssm.exe"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISBackendService"
+; Remove the publisher certificate that setup added to the machine stores.
+Filename: "certutil.exe"; Parameters: "-delstore Root 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertRoot"
+Filename: "certutil.exe"; Parameters: "-delstore TrustedPublisher 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertPublisher"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -499,6 +509,30 @@ begin
   Result := not InstallCheckFailed;
 end;
 
+// Adds the shipped public certificate to the machine's Trusted Root and Trusted
+// Publishers stores. Setup runs elevated, so no extra prompt is needed. A
+// failure here is logged and does not stop setup.
+procedure TrustPublisherCertificate();
+var
+  CertPath: String;
+  ResultCode: Integer;
+begin
+  CertPath := ExpandConstant('{app}\certs\dotr-hris-codesign.cer');
+  if not FileExists(CertPath) then
+  begin
+    Log('Publisher certificate not found: ' + CertPath);
+    Exit;
+  end;
+  if Exec('certutil.exe', '-addstore -f Root "' + CertPath + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('Publisher certificate added to Trusted Root.')
+  else
+    Log('Could not add the publisher certificate to Trusted Root (exit code ' + IntToStr(ResultCode) + ').');
+  if Exec('certutil.exe', '-addstore -f TrustedPublisher "' + CertPath + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('Publisher certificate added to Trusted Publishers.')
+  else
+    Log('Could not add the publisher certificate to Trusted Publishers (exit code ' + IntToStr(ResultCode) + ').');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   CheckCode, StepCode: Integer;
@@ -508,6 +542,7 @@ begin
   if CurStep <> ssPostInstall then Exit;
 
   AppDir := ExpandConstant('{app}');
+  TrustPublisherCertificate();
   ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
   DataDir := ExpandConstant('{commonappdata}\HRIS\MySQL\Data');
   LogsDir := ExpandConstant('{commonappdata}\HRIS\Logs');
