@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Login probes find mysql.exe in custom MySQL folders and always report
+
+- **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`; docs — `CHANGELOG.md`.
+- **Summary:** the 1.3.8 test logs showed the new login check was skipped with no message, because `mysql.exe` was only searched in the standard folders, `db-settings.json`, and PATH. Both scripts now use the wider search from `setup-database.ps1`: the MySQL registry record, the `MySQL*` service binary folder, `Program Files` subfolders, and common zip-install folders on every drive. The service step now logs the tested user, database, host, and client path, then logs whether the login works. When `mysql.exe` is still not found, the service log and the check report say so instead of staying silent.
+- **Checks:** both scripts parse with the PowerShell parser. **Not checked:** running the scripts on the test PC or a machine with MySQL in a custom folder.
+
 ## 2026-12-16 - Build signs the app and setup exe with the self-signed jjcompany certificate
 
 - **Module:** `installer/sign-artifacts.js` (new), `package.json`; docs — `CHANGELOG.md`.

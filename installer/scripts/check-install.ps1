@@ -82,10 +82,45 @@ function Find-MysqlClient {
         try {
             $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
             if ($settings.MysqlBin) { $candidates.Add((Join-Path ([string]$settings.MysqlBin) 'mysql.exe')) | Out-Null }
+            if ($settings.MysqlExe) { $candidates.Add([string]$settings.MysqlExe) | Out-Null }
         } catch {}
     }
-    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe') | Out-Null
-    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe') | Out-Null
+    foreach ($p in @(
+        'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe',
+        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe',
+        'C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'
+    )) { $candidates.Add($p) | Out-Null }
+    foreach ($root in @('C:\Program Files\MySQL', 'C:\Program Files (x86)\MySQL', "$env:ProgramFiles\MySQL")) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($dir in @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+            $candidates.Add((Join-Path $dir.FullName 'bin\mysql.exe')) | Out-Null
+        }
+    }
+    foreach ($regRoot in @('HKLM:\SOFTWARE\MySQL AB', 'HKLM:\SOFTWARE\WOW6432Node\MySQL AB')) {
+        foreach ($key in @(Get-ChildItem -Path $regRoot -ErrorAction SilentlyContinue)) {
+            $location = (Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).Location
+            if ($location) { $candidates.Add((Join-Path $location 'bin\mysql.exe')) | Out-Null }
+        }
+    }
+    foreach ($svc in @(Get-CimInstance Win32_Service -Filter "Name LIKE 'MySQL%'" -ErrorAction SilentlyContinue)) {
+        if ($svc.PathName -match '(?i)"?([A-Z]:\\[^"]*?)\\mysqld?(-nt)?\.exe') {
+            $candidates.Add((Join-Path $matches[1] 'mysql.exe')) | Out-Null
+        }
+    }
+    foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+        if ($drive.Root -notmatch '^[A-Z]:\\$') { continue }
+        $root = $drive.Root
+        foreach ($pattern in @(
+            (Join-Path $root 'mysql\bin\mysql.exe'),
+            (Join-Path $root 'xampp\mysql\bin\mysql.exe'),
+            (Join-Path $root 'laragon\bin\mysql\*\bin\mysql.exe'),
+            (Join-Path $root 'Program Files\MySQL\*\bin\mysql.exe'),
+            (Join-Path $root 'MySQL\*\bin\mysql.exe')
+        )) {
+            $hit = @(Resolve-Path -Path $pattern -ErrorAction SilentlyContinue) | Select-Object -First 1
+            if ($hit) { $candidates.Add($hit.Path) | Out-Null }
+        }
+    }
     foreach ($candidate in $candidates) {
         if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
     }
@@ -389,6 +424,9 @@ if ($dbReachable) {
 # loop with "Access denied for user ...". Report which side is wrong.
 if ($dbReachable -and $configReadable -and $envMap.ContainsKey('DB_USER') -and $envMap['DB_USER']) {
     $mysqlClient = Find-MysqlClient
+    if (-not $mysqlClient) {
+        Warn "Cannot test the database login for user '$($envMap['DB_USER'])': mysql.exe was not found. Add the MySQL bin folder to PATH or set MysqlBin in $ConfigDir\db-settings.json."
+    }
     if ($mysqlClient) {
         $probeHost = if ($isLocalDb) { '127.0.0.1' } else { $dbHost }
         $loginProbe = Test-DbLogin -MysqlExe $mysqlClient -User $envMap['DB_USER'] -Password $(if ($envMap.ContainsKey('DB_PASSWORD')) { $envMap['DB_PASSWORD'] } else { '' }) -TargetHost $probeHost -Port $dbPort -Database $(if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' })

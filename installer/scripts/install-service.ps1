@@ -92,10 +92,47 @@ function Find-InstalledMysqlExe {
         try {
             $settings = Get-Content $SettingsPath -Raw | ConvertFrom-Json
             if ($settings.MysqlBin) { $candidates.Add((Join-Path ([string]$settings.MysqlBin) 'mysql.exe')) | Out-Null }
+            if ($settings.MysqlExe) { $candidates.Add([string]$settings.MysqlExe) | Out-Null }
         } catch {}
     }
-    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe') | Out-Null
-    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe') | Out-Null
+    foreach ($p in @(
+        'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe',
+        'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe',
+        'C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'
+    )) { $candidates.Add($p) | Out-Null }
+    foreach ($root in @('C:\Program Files\MySQL', 'C:\Program Files (x86)\MySQL', "$env:ProgramFiles\MySQL")) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($dir in @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+            $candidates.Add((Join-Path $dir.FullName 'bin\mysql.exe')) | Out-Null
+        }
+    }
+    foreach ($regRoot in @('HKLM:\SOFTWARE\MySQL AB', 'HKLM:\SOFTWARE\WOW6432Node\MySQL AB')) {
+        foreach ($key in @(Get-ChildItem -Path $regRoot -ErrorAction SilentlyContinue)) {
+            $location = (Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).Location
+            if ($location) { $candidates.Add((Join-Path $location 'bin\mysql.exe')) | Out-Null }
+        }
+    }
+    # The MySQL service names its own mysqld.exe, so the client sits next to it.
+    foreach ($svc in @(Get-CimInstance Win32_Service -Filter "Name LIKE 'MySQL%'" -ErrorAction SilentlyContinue)) {
+        if ($svc.PathName -match '(?i)"?([A-Z]:\\[^"]*?)\\mysqld?(-nt)?\.exe') {
+            $candidates.Add((Join-Path $matches[1] 'mysql.exe')) | Out-Null
+        }
+    }
+    # Zip installs (XAMPP, Laragon, another drive) live outside Program Files.
+    foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+        if ($drive.Root -notmatch '^[A-Z]:\\$') { continue }
+        $root = $drive.Root
+        foreach ($pattern in @(
+            (Join-Path $root 'mysql\bin\mysql.exe'),
+            (Join-Path $root 'xampp\mysql\bin\mysql.exe'),
+            (Join-Path $root 'laragon\bin\mysql\*\bin\mysql.exe'),
+            (Join-Path $root 'Program Files\MySQL\*\bin\mysql.exe'),
+            (Join-Path $root 'MySQL\*\bin\mysql.exe')
+        )) {
+            $hit = @(Resolve-Path -Path $pattern -ErrorAction SilentlyContinue) | Select-Object -First 1
+            if ($hit) { $candidates.Add($hit.Path) | Out-Null }
+        }
+    }
     foreach ($candidate in $candidates) {
         if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
     }
@@ -133,7 +170,11 @@ if ($isLocalEnv -and $envMap.ContainsKey('DB_USER')) {
         $envDb = if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' }
         $envUser = $envMap['DB_USER']
         $envPass = if ($envMap.ContainsKey('DB_PASSWORD')) { $envMap['DB_PASSWORD'] } else { '' }
+        Write-Host "Testing the database login in .env (user '$envUser', database '$envDb', ${envHost}:${envPort}) with $mysqlExe..."
         $probe = Test-DbLogin -MysqlExe $mysqlExe -User $envUser -Password $envPass -DbHost $envHost -Port $envPort -Database $envDb
+        if ($probe -and $probe.Ok) {
+            Write-Host "Database login with the credentials in .env works."
+        }
         if ($probe -and -not $probe.Ok) {
             Write-Host "Database login with the credentials in .env failed: $($probe.Message)"
             $repaired = $false
@@ -163,6 +204,10 @@ if ($isLocalEnv -and $envMap.ContainsKey('DB_USER')) {
                 try { Add-Content -Path (Join-Path $LogsDir 'install-service.log') -Value $message -Encoding UTF8 } catch {}
             }
         }
+    } else {
+        $message = "WARNING: mysql.exe was not found, so the database login in $EnvFile was not tested. Add the MySQL bin folder to PATH or set MysqlBin in $configDir\db-settings.json if the backend fails with 'Access denied'."
+        Write-Host $message
+        try { Add-Content -Path (Join-Path $LogsDir 'install-service.log') -Value $message -Encoding UTF8 } catch {}
     }
 }
 
