@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Database login checks and repair use the backend driver, not mysql.exe
+
+- **Module:** `installer/scripts/db-tool.js` (new), `installer/scripts/check-install.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/setup-database.ps1`, `installer/hris.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.10 test logs showed `check-install.ps1` still picked `C:\xampp\mysql\bin\mysql.exe` (MariaDB client) and failed with `Plugin caching_sha2_password could not be loaded`. The test PC has a running `MySQL84` service but no MySQL 8 `mysql.exe`, so the probe could not work and the repair never ran. The login probes, account setup/reset, and schema bootstrap for an existing MySQL service now run through `db-tool.js` on the backend's own `mysql2` driver, started by `DOTr HRIS.exe` with `ELECTRON_RUN_AS_NODE=1`. Passwords pass through environment variables only. `setup-app-user` creates/updates the app account for both `'localhost'` and `'127.0.0.1'` and verifies the new login before writing `db-settings.json` and `.env`. `hris.iss` now ships `scripts\*.js`. The bundled MySQL 8.4 install path still uses the freshly installed `mysql.exe`.
+- **Checks:** PowerShell parser OK on all three scripts; `node --check` OK on `db-tool.js`; `probe` against local `hris_test` returned `{"ok":true}`. **Not run:** no setup installed; the test PC was not retested.
+
 ## 2026-12-16 - Login probes use a MySQL 8+ client with its plugin folder, and repair the app account password
 
 - **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`, `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
