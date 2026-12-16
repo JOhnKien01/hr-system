@@ -329,8 +329,11 @@ if (Test-Path $envPath) {
         # counts as wrong: after a failed database step the previous run wrote
         # the template defaults (empty user and password), and without this the
         # second run kept the empty pair even though db-settings.json held a
-        # working account.
-        $fixUser = $isLocalEnv -and $appUserValue -and ($envUser -ne $appUserValue)
+        # working account. The password counts too: setup-database.ps1 gives the
+        # dedicated account a new password on a repaired install and records it
+        # in db-settings.json, so an .env with the same user name and the old
+        # password must be corrected or the backend fails with "Access denied".
+        $fixUser = $isLocalEnv -and $appUserValue -and (($envUser -ne $appUserValue) -or ($envPassword -ne $appPasswordValue))
         if ($fixPort -or $fixUser) {
             $envLines = @(Get-Content $envPath)
             for ($i = 0; $i -lt $envLines.Count; $i++) {
