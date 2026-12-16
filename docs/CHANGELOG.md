@@ -2,6 +2,24 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Database login checks and repair use the backend driver, not mysql.exe
+
+- **Module:** `installer/scripts/db-tool.js` (new), `installer/scripts/check-install.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/setup-database.ps1`, `installer/hris.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.10 test logs showed `check-install.ps1` still picked `C:\xampp\mysql\bin\mysql.exe` (MariaDB client) and failed with `Plugin caching_sha2_password could not be loaded`. The test PC has a running `MySQL84` service but no MySQL 8 `mysql.exe`, so the probe could not work and the repair never ran. The login probes, account setup/reset, and schema bootstrap for an existing MySQL service now run through `db-tool.js` on the backend's own `mysql2` driver, started by `DOTr HRIS.exe` with `ELECTRON_RUN_AS_NODE=1`. Passwords pass through environment variables only. `setup-app-user` creates/updates the app account for both `'localhost'` and `'127.0.0.1'` and verifies the new login before writing `db-settings.json` and `.env`. `hris.iss` now ships `scripts\*.js`. The bundled MySQL 8.4 install path still uses the freshly installed `mysql.exe`.
+- **Checks:** PowerShell parser OK on all three scripts; `node --check` OK on `db-tool.js`; `probe` against local `hris_test` returned `{"ok":true}`. **Not run:** no setup installed; the test PC was not retested.
+
+## 2026-12-16 - Login probes use a MySQL 8+ client with its plugin folder, and repair the app account password
+
+- **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`, `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.9 test screenshot showed the login probe failed with `ERROR 1045 (28000): Plugin caching_sha2_password could not be loaded ... Library path is 'caching_sha2_password.dll'`, and then reported both the `.env` account and the `db-settings.json` account as wrong. That error comes from an old MySQL 5.7 or MariaDB client, not from a wrong password. All three scripts now pick a MySQL 8+ client first (`mysql.exe --version` reports `Ver 8.` or `9.`), prefer one whose `lib\plugin` folder exists, pass `--plugin-dir=<exe base>\lib\plugin` to every `mysql.exe` call, and log the chosen client and plugin folder. When a login still fails with a plugin load error, `check-install.ps1` reports it as a client tool problem, not as a wrong password. When the login fails on credentials, both scripts now repair it: first they copy the working application account from `db-settings.json` into `.env`; if that account does not log in either, they use the saved root login to set a new 24-character password on the application account (rights on the `hris` database only), verify the new login, and write `db-settings.json` and `.env`.
+- **Checks:** `Parser::ParseFile` OK on all three scripts; the local `mysql.exe` reports `Ver 8.0.46`, which matches the version test. **Not run:** no setup installed and the repair path was not run against a real MySQL account on the test PC.
+
+## 2026-12-16 - Login probes find mysql.exe in custom MySQL folders and always report
+
+- **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`; docs — `CHANGELOG.md`.
+- **Summary:** the 1.3.8 test logs showed the new login check was skipped with no message, because `mysql.exe` was only searched in the standard folders, `db-settings.json`, and PATH. Both scripts now use the wider search from `setup-database.ps1`: the MySQL registry record, the `MySQL*` service binary folder, `Program Files` subfolders, and common zip-install folders on every drive. The service step now logs the tested user, database, host, and client path, then logs whether the login works. When `mysql.exe` is still not found, the service log and the check report say so instead of staying silent.
+- **Checks:** both scripts parse with the PowerShell parser. **Not checked:** running the scripts on the test PC or a machine with MySQL in a custom folder.
+
 ## 2026-12-16 - Build signs the app and setup exe with the self-signed jjcompany certificate
 
 - **Module:** `installer/sign-artifacts.js` (new), `package.json`; docs — `CHANGELOG.md`.

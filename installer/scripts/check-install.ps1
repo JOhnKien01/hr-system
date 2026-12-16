@@ -75,37 +75,146 @@ function Read-EnvFile {
     return $map
 }
 
-function Find-MysqlClient {
-    $candidates = New-Object System.Collections.Generic.List[string]
-    $settingsPath = Join-Path $ConfigDir 'db-settings.json'
-    if (Test-Path $settingsPath) {
-        try {
-            $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
-            if ($settings.MysqlBin) { $candidates.Add((Join-Path ([string]$settings.MysqlBin) 'mysql.exe')) | Out-Null }
-        } catch {}
+function Invoke-DbTool {
+    param([hashtable]$DbEnv, [int]$TimeoutMs = 30000)
+    $exe = Join-Path $AppDir 'DOTr HRIS.exe'
+    $tool = Join-Path $AppDir 'scripts\db-tool.js'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        return [pscustomobject]@{ Ok = $false; Error = "app executable not found: $exe"; Rows = @(); Password = '' }
     }
-    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe') | Out-Null
-    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe') | Out-Null
-    foreach ($candidate in $candidates) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    if (-not (Test-Path -LiteralPath $tool)) {
+        return [pscustomobject]@{ Ok = $false; Error = "database helper not found: $tool"; Rows = @(); Password = '' }
     }
-    $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($onPath) { return $onPath.Source }
-    return ''
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe
+    $psi.Arguments = "`"$tool`""
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables['ELECTRON_RUN_AS_NODE'] = '1'
+    $psi.EnvironmentVariables['HRIS_APP_DIR'] = $AppDir
+    foreach ($key in $DbEnv.Keys) {
+        if ($null -eq $DbEnv[$key]) { $psi.EnvironmentVariables[$key] = '' } else { $psi.EnvironmentVariables[$key] = [string]$DbEnv[$key] }
+    }
+    try {
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit($TimeoutMs)) {
+            try { $proc.Kill() } catch {}
+            return [pscustomobject]@{ Ok = $false; Error = 'the database helper did not answer in time'; Rows = @(); Password = '' }
+        }
+        $stdout = $outTask.Result
+        $stderr = $errTask.Result
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Error = $_.Exception.Message; Rows = @(); Password = '' }
+    }
+    $line = @($stdout -split "`r?`n" | Where-Object { $_.Trim().StartsWith('{') }) | Select-Object -Last 1
+    if (-not $line) {
+        $detail = if ($stderr.Trim()) { $stderr.Trim() } else { "exit code $($proc.ExitCode)" }
+        return [pscustomobject]@{ Ok = $false; Error = "the database helper returned no result ($detail)"; Rows = @(); Password = '' }
+    }
+    try {
+        $parsed = $line | ConvertFrom-Json
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Error = "unreadable database helper output: $($_.Exception.Message)"; Rows = @(); Password = '' }
+    }
+    return [pscustomobject]@{ Ok = [bool]$parsed.ok; Error = [string]$parsed.error; Rows = $parsed.rows; Password = [string]$parsed.password }
 }
 
 function Test-DbLogin {
-    param([string]$MysqlExe, [string]$User, [string]$Password, [string]$TargetHost, [int]$Port, [string]$Database)
-    $prevPreference = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        $output = & $MysqlExe -u $User "--password=$Password" --protocol=TCP "--host=$TargetHost" "--port=$Port" --database=$Database -N -B -e 'SELECT 1;' 2>&1
-        $code = $LASTEXITCODE
-        $text = (($output | Out-String).Trim() -replace '\s+', ' ')
-        return [pscustomobject]@{ Ok = ($code -eq 0); Message = $text }
-    } finally {
-        $ErrorActionPreference = $prevPreference
+    param([string]$User, [string]$Password, [string]$DbHost, [int]$Port, [string]$Database)
+    if (-not $User) { return [pscustomobject]@{ Ok = $false; Error = 'no user name' } }
+    $targetHost = if ($DbHost -in @('localhost', '127.0.0.1', '::1', '.')) { '127.0.0.1' } else { $DbHost }
+    return Invoke-DbTool -DbEnv @{
+        HRIS_DB_CMD      = 'probe'
+        HRIS_DB_HOST     = $targetHost
+        HRIS_DB_PORT     = $Port
+        HRIS_DB_USER     = $User
+        HRIS_DB_PASSWORD = $Password
+        HRIS_DB_NAME     = $Database
     }
+}
+
+function Set-DbAppUserPassword {
+    param([string]$RootUser, [string]$RootPassword, [string]$AppUser, [string]$AppPassword, [string]$DbHost, [int]$Port, [string]$Database)
+    $targetHost = if ($DbHost -in @('localhost', '127.0.0.1', '::1', '.')) { '127.0.0.1' } else { $DbHost }
+    return Invoke-DbTool -DbEnv @{
+        HRIS_DB_CMD       = 'setup-app-user'
+        HRIS_DB_HOST      = $targetHost
+        HRIS_DB_PORT      = $Port
+        HRIS_DB_USER      = $RootUser
+        HRIS_DB_PASSWORD  = $RootPassword
+        HRIS_DB_NAME      = $Database
+        HRIS_APP_USER     = $AppUser
+        HRIS_APP_PASSWORD = $AppPassword
+    }
+}
+
+function Set-EnvDatabaseCredentials {
+    param([string]$EnvFile, [string]$User, [string]$Password)
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($line in @(Get-Content -Path $EnvFile -ErrorAction SilentlyContinue)) { $lines.Add($line) }
+    $hasUser = $false
+    $hasPass = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*DB_USER\s*=') { $lines[$i] = "DB_USER=$User"; $hasUser = $true }
+        elseif ($lines[$i] -match '^\s*DB_PASSWORD\s*=') { $lines[$i] = "DB_PASSWORD=$Password"; $hasPass = $true }
+    }
+    if (-not $hasUser) { $lines.Add("DB_USER=$User") }
+    if (-not $hasPass) { $lines.Add("DB_PASSWORD=$Password") }
+    Set-Content -Path $EnvFile -Value ($lines.ToArray()) -Encoding ASCII
+}
+
+# Self-heal a database login that does not work. First tries the application
+# account saved in db-settings.json (the .env copy may be stale). If that
+# account no longer logs in, uses the saved root account to set a new password
+# on it, verifies the new login, and writes both db-settings.json and .env.
+# All probes run through db-tool.js (the backend driver), not mysql.exe.
+function Repair-AppDatabaseLogin {
+    param([string]$SettingsPath, [string]$EnvFile, [string]$DbHost, [int]$Port, [string]$Database)
+    if (-not (Test-Path -LiteralPath $SettingsPath)) {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = ''; Reason = 'db-settings.json not found' }
+    }
+    try {
+        $settings = Get-Content -Path $SettingsPath -Raw | ConvertFrom-Json
+    } catch {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = ''; Reason = 'db-settings.json could not be read' }
+    }
+    $appUser = [string]$settings.AppUser
+    $appPass = [string]$settings.AppPassword
+    if (-not $appUser) {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = ''; Reason = 'db-settings.json has no AppUser' }
+    }
+    $appProbe = Test-DbLogin -User $appUser -Password $appPass -DbHost $DbHost -Port $Port -Database $Database
+    if ($appProbe.Ok) {
+        Set-EnvDatabaseCredentials -EnvFile $EnvFile -User $appUser -Password $appPass
+        return [pscustomobject]@{ Fixed = $true; Mode = 'env'; User = $appUser; Reason = '' }
+    }
+    $rootUser = if ($settings.User) { [string]$settings.User } else { 'root' }
+    $rootPass = if ($null -ne $settings.Password) { [string]$settings.Password } else { '' }
+    $rootProbe = Test-DbLogin -User $rootUser -Password $rootPass -DbHost $DbHost -Port $Port -Database ''
+    if (-not $rootProbe.Ok) {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = $appUser; Reason = "the saved $rootUser login failed: $($rootProbe.Error)" }
+    }
+    if ($Database -notmatch '^[A-Za-z0-9_]+$') {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = $appUser; Reason = "unexpected database name: $Database" }
+    }
+    $newPass = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+    $reset = Set-DbAppUserPassword -RootUser $rootUser -RootPassword $rootPass -AppUser $appUser -AppPassword $newPass -DbHost $DbHost -Port $Port -Database $Database
+    if (-not $reset.Ok) {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = $appUser; Reason = "resetting the password with the saved $rootUser login failed: $($reset.Error)" }
+    }
+    $verify = Test-DbLogin -User $appUser -Password $newPass -DbHost $DbHost -Port $Port -Database $Database
+    if (-not $verify.Ok) {
+        return [pscustomobject]@{ Fixed = $false; Mode = ''; User = $appUser; Reason = "the new password for '$appUser' did not work: $($verify.Error)" }
+    }
+    $settings | Add-Member -NotePropertyName AppUser -NotePropertyValue $appUser -Force
+    $settings | Add-Member -NotePropertyName AppPassword -NotePropertyValue $newPass -Force
+    $settings | ConvertTo-Json -Depth 4 | Set-Content -Path $SettingsPath -Encoding UTF8
+    Set-EnvDatabaseCredentials -EnvFile $EnvFile -User $appUser -Password $newPass
+    return [pscustomobject]@{ Fixed = $true; Mode = 'reset'; User = $appUser; Reason = '' }
 }
 
 function Test-TcpPort {
@@ -388,19 +497,35 @@ if ($dbReachable) {
 # server listens; a wrong DB_PASSWORD still leaves the backend in a restart
 # loop with "Access denied for user ...". Report which side is wrong.
 if ($dbReachable -and $configReadable -and $envMap.ContainsKey('DB_USER') -and $envMap['DB_USER']) {
-    $mysqlClient = Find-MysqlClient
-    if ($mysqlClient) {
-        $probeHost = if ($isLocalDb) { '127.0.0.1' } else { $dbHost }
-        $loginProbe = Test-DbLogin -MysqlExe $mysqlClient -User $envMap['DB_USER'] -Password $(if ($envMap.ContainsKey('DB_PASSWORD')) { $envMap['DB_PASSWORD'] } else { '' }) -TargetHost $probeHost -Port $dbPort -Database $(if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' })
-        if ($loginProbe.Ok) {
-            Pass "Database login works for user '$($envMap['DB_USER'])'."
-        } else {
+    $probeHost = if ($isLocalDb) { '127.0.0.1' } else { $dbHost }
+    $dbName = if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' }
+    Write-Report "       Testing the database login for user '$($envMap['DB_USER'])'..."
+    $loginProbe = Test-DbLogin -User $envMap['DB_USER'] -Password $(if ($envMap.ContainsKey('DB_PASSWORD')) { $envMap['DB_PASSWORD'] } else { '' }) -DbHost $probeHost -Port $dbPort -Database $dbName
+    if ($loginProbe.Ok) {
+        Pass "Database login works for user '$($envMap['DB_USER'])'."
+    } else {
+        $repaired = $false
+        if ($Repair -and $isAdmin) {
+            Write-Report "       The database login failed. Trying to repair the credentials from db-settings.json..."
+            $repair = Repair-AppDatabaseLogin -SettingsPath $settingsPath -EnvFile $envPath -DbHost $probeHost -Port $dbPort -Database $dbName
+            if ($repair.Fixed) {
+                if ($repair.Mode -eq 'env') {
+                    Pass "Corrected DB_USER/DB_PASSWORD in ${envPath} from db-settings.json (the saved application account logs in)."
+                } else {
+                    Pass "Reset the password of MySQL account '$($repair.User)'@'localhost' with the saved root login and updated db-settings.json and ${envPath}."
+                }
+                $repaired = $true
+            } else {
+                Write-Report "       Repair failed: $($repair.Reason)"
+            }
+        }
+        if (-not $repaired) {
             $hint = ''
             if (Test-Path $settingsPath) {
                 try {
                     $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
                     if ($settings.AppUser -and $null -ne $settings.AppPassword) {
-                        $altProbe = Test-DbLogin -MysqlExe $mysqlClient -User ([string]$settings.AppUser) -Password ([string]$settings.AppPassword) -TargetHost $probeHost -Port $dbPort -Database $(if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' })
+                        $altProbe = Test-DbLogin -User ([string]$settings.AppUser) -Password ([string]$settings.AppPassword) -DbHost $probeHost -Port $dbPort -Database $dbName
                         if ($altProbe.Ok) {
                             $hint = " The account saved in db-settings.json ($($settings.AppUser)) does log in, so .env holds a stale password. Run Start Menu > DOTr HRIS > Check installation with Repair (or the setup again) to rewrite .env, then restart $serviceName."
                         } else {
@@ -409,7 +534,7 @@ if ($dbReachable -and $configReadable -and $envMap.ContainsKey('DB_USER') -and $
                     }
                 } catch {}
             }
-            Fail "Database login failed for user '$($envMap['DB_USER'])' in ${envPath}: $($loginProbe.Message).$hint"
+            Fail "Database login failed for user '$($envMap['DB_USER'])' in ${envPath}: $($loginProbe.Error).$hint"
         }
     }
 }

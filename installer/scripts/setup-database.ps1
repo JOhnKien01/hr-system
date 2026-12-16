@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$AppDir = Split-Path -Parent $PSScriptRoot
 
 # [Run] in hris.iss runs hidden and Inno ignores the exit code, so an abort
 # would otherwise be invisible: record the reason where the operator looks.
@@ -115,6 +116,165 @@ function Invoke-Native {
     }
 }
 
+# Database helper through the backend's own mysql2 driver (db-tool.js run by
+# the app executable as Node). An existing MySQL service on a PC may have no
+# MySQL 8 mysql.exe, and an old client (for example XAMPP/MariaDB) cannot load
+# the caching_sha2_password plugin that MySQL 8 accounts use. The helper does
+# not depend on any mysql.exe on the machine.
+function Invoke-DbTool {
+    param([hashtable]$DbEnv, [int]$TimeoutMs = 60000)
+    $exe = Join-Path $AppDir 'DOTr HRIS.exe'
+    $tool = Join-Path $AppDir 'scripts\db-tool.js'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        return [pscustomobject]@{ Ok = $false; Error = "app executable not found: $exe"; Rows = @(); Password = '' }
+    }
+    if (-not (Test-Path -LiteralPath $tool)) {
+        return [pscustomobject]@{ Ok = $false; Error = "database helper not found: $tool"; Rows = @(); Password = '' }
+    }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe
+    $psi.Arguments = "`"$tool`""
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables['ELECTRON_RUN_AS_NODE'] = '1'
+    $psi.EnvironmentVariables['HRIS_APP_DIR'] = $AppDir
+    foreach ($key in $DbEnv.Keys) {
+        if ($null -eq $DbEnv[$key]) { $psi.EnvironmentVariables[$key] = '' } else { $psi.EnvironmentVariables[$key] = [string]$DbEnv[$key] }
+    }
+    try {
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit($TimeoutMs)) {
+            try { $proc.Kill() } catch {}
+            return [pscustomobject]@{ Ok = $false; Error = 'the database helper did not answer in time'; Rows = @(); Password = '' }
+        }
+        $stdout = $outTask.Result
+        $stderr = $errTask.Result
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Error = $_.Exception.Message; Rows = @(); Password = '' }
+    }
+    $line = @($stdout -split "`r?`n" | Where-Object { $_.Trim().StartsWith('{') }) | Select-Object -Last 1
+    if (-not $line) {
+        $detail = if ($stderr.Trim()) { $stderr.Trim() } else { "exit code $($proc.ExitCode)" }
+        return [pscustomobject]@{ Ok = $false; Error = "the database helper returned no result ($detail)"; Rows = @(); Password = '' }
+    }
+    try {
+        $parsed = $line | ConvertFrom-Json
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Error = "unreadable database helper output: $($_.Exception.Message)"; Rows = @(); Password = '' }
+    }
+    return [pscustomobject]@{ Ok = [bool]$parsed.ok; Error = [string]$parsed.error; Rows = $parsed.rows; Password = [string]$parsed.password }
+}
+
+function Test-NodeDbLogin {
+    param([string]$User = 'root', [string]$Password = '', [int]$Port = 3306, [string]$Database = '')
+    return Invoke-DbTool -DbEnv @{
+        HRIS_DB_CMD      = 'probe'
+        HRIS_DB_HOST     = '127.0.0.1'
+        HRIS_DB_PORT     = $Port
+        HRIS_DB_USER     = $User
+        HRIS_DB_PASSWORD = $Password
+        HRIS_DB_NAME     = $Database
+    } -TimeoutMs 20000
+}
+
+function New-NodeAppUser {
+    param([string]$RootUser = 'root', [string]$RootPassword, [int]$Port, [string]$Database = 'hris', [string]$AppUser = 'hris')
+    $newPass = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+    $r = Invoke-DbTool -DbEnv @{
+        HRIS_DB_CMD       = 'setup-app-user'
+        HRIS_DB_HOST      = '127.0.0.1'
+        HRIS_DB_PORT      = $Port
+        HRIS_DB_USER      = $RootUser
+        HRIS_DB_PASSWORD  = $RootPassword
+        HRIS_DB_NAME      = $Database
+        HRIS_APP_USER     = $AppUser
+        HRIS_APP_PASSWORD = $newPass
+    }
+    if (-not $r.Ok) { throw $r.Error }
+    return $newPass
+}
+
+function Bootstrap-SchemaNode {
+    param([string]$RootUser = 'root', [string]$Password, [string]$Database, [int]$Port = 3306)
+    $q = Invoke-DbTool -DbEnv @{
+        HRIS_DB_CMD      = 'query'
+        HRIS_DB_HOST     = '127.0.0.1'
+        HRIS_DB_PORT     = $Port
+        HRIS_DB_USER     = $RootUser
+        HRIS_DB_PASSWORD = $Password
+        HRIS_DB_SQL      = "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema='$Database' AND table_name='users';"
+    }
+    if (-not $q.Ok) { throw "Failed to inspect database '$Database': $($q.Error)" }
+    $count = 0
+    if ($q.Rows -and @($q.Rows).Count -gt 0) { $count = [int](@($q.Rows)[0].n) }
+    if ($count -ge 1) {
+        Write-Host "Schema already present in $Database; skipping bootstrap."
+        return
+    }
+    $c = Invoke-DbTool -DbEnv @{
+        HRIS_DB_CMD      = 'query'
+        HRIS_DB_HOST     = '127.0.0.1'
+        HRIS_DB_PORT     = $Port
+        HRIS_DB_USER     = $RootUser
+        HRIS_DB_PASSWORD = $Password
+        HRIS_DB_SQL      = "CREATE DATABASE IF NOT EXISTS $Database CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+    }
+    if (-not $c.Ok) { throw "Failed to create database ${Database}: $($c.Error)" }
+    foreach ($file in @($schemaFile, $seedFile)) {
+        if (-not (Test-Path -LiteralPath $file)) {
+            Write-Host "SQL file not found, skipping: $file"
+            continue
+        }
+        Write-Host "Importing $file into $Database..."
+        $r = Invoke-DbTool -DbEnv @{
+            HRIS_DB_CMD      = 'execfile'
+            HRIS_DB_HOST     = '127.0.0.1'
+            HRIS_DB_PORT     = $Port
+            HRIS_DB_USER     = $RootUser
+            HRIS_DB_PASSWORD = $Password
+            HRIS_DB_NAME     = $Database
+            HRIS_DB_SQL_FILE = $file
+        } -TimeoutMs 180000
+        if (-not $r.Ok) { throw "Failed to import ${file}: $($r.Error)" }
+    }
+    Write-Host "Bootstrapped schema and reference data into $Database."
+}
+
+# mysql.exe looks for account plugins such as caching_sha2_password.dll inside
+# lib\plugin next to bin. A client found elsewhere (PATH, a copied exe) fails
+# with "Plugin caching_sha2_password could not be loaded", so pass the folder
+# explicitly when it exists.
+function Test-MySql8Client {
+    param([string]$Exe)
+    if (-not $Exe) { return $false }
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $text = (& $Exe --version 2>&1 | Out-String)
+        return ($text -match '(?i)Ver\s+[89]\.|Distrib\s+[89]\.')
+    } catch {
+        return $false
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+}
+
+function Get-MysqlPluginDir {
+    param([string]$MysqlExe)
+    if (-not $MysqlExe) { return '' }
+    $baseDir = Split-Path -Parent (Split-Path -Parent $MysqlExe)
+    if (-not $baseDir) { return '' }
+    foreach ($rel in @('lib\plugin', 'lib\mysql\plugin', 'plugins')) {
+        $candidate = Join-Path $baseDir $rel
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+    return ''
+}
+
 function Invoke-MySql {
     param(
         [string]$MysqlExe,
@@ -124,7 +284,10 @@ function Invoke-MySql {
     )
     # The port and TCP are explicit: mysql.exe otherwise uses the default 3306
     # (or a named pipe), so an existing server on another port would be missed.
-    return Invoke-Native -FilePath $MysqlExe -Arguments (@('-u', 'root', "--password=$Password", '--protocol=TCP', '--host=127.0.0.1', "--port=$Port") + $Arguments)
+    $cliArgs = @('-u', 'root', "--password=$Password", '--protocol=TCP', '--host=127.0.0.1', "--port=$Port")
+    $pluginDir = Get-MysqlPluginDir -MysqlExe $MysqlExe
+    if ($pluginDir) { $cliArgs += "--plugin-dir=$pluginDir" }
+    return Invoke-Native -FilePath $MysqlExe -Arguments ($cliArgs + $Arguments)
 }
 
 function Test-TcpPort {
@@ -228,10 +391,13 @@ function Test-DbUserLogin {
         [int]$Port,
         [string]$Database
     )
-    $r = Invoke-Native -FilePath $MysqlExe -Arguments @(
+    $cliArgs = @(
         '-u', $User, "--password=$Password", '--protocol=TCP', '--host=127.0.0.1',
         "--port=$Port", $Database, '-N', '-B', '-e', 'SELECT 1;'
     )
+    $pluginDir = Get-MysqlPluginDir -MysqlExe $MysqlExe
+    if ($pluginDir) { $cliArgs += "--plugin-dir=$pluginDir" }
+    $r = Invoke-Native -FilePath $MysqlExe -Arguments $cliArgs
     return ($r.ExitCode -eq 0)
 }
 
@@ -400,7 +566,17 @@ if ($mysqlServices.Count -gt 0) {
         if ($hit) { $exeCandidates += $hit.Path }
     }
     foreach ($candidate in $exeCandidates) {
-        if ($candidate -and (Test-Path $candidate)) { $mysqlExe = $candidate; break }
+        if ($candidate -and (Test-Path $candidate) -and (Test-MySql8Client -Exe $candidate)) { $mysqlExe = $candidate; break }
+    }
+    if (-not $mysqlExe) {
+        foreach ($candidate in $exeCandidates) {
+            if ($candidate -and (Test-Path $candidate) -and (Get-MysqlPluginDir -MysqlExe $candidate)) { $mysqlExe = $candidate; break }
+        }
+    }
+    if (-not $mysqlExe) {
+        foreach ($candidate in $exeCandidates) {
+            if ($candidate -and (Test-Path $candidate)) { $mysqlExe = $candidate; break }
+        }
     }
     if (-not $mysqlExe) {
         $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -455,10 +631,8 @@ if ($mysqlServices.Count -gt 0) {
     $portCandidates = @($portCandidates | Where-Object { $_ -gt 0 } | Select-Object -Unique)
 
     $loginPort = $null
-    if ($mysqlExe) {
-        foreach ($candidatePort in $portCandidates) {
-            if (Test-MySqlLogin -MysqlExe $mysqlExe -Password $password -Port $candidatePort) { $loginPort = $candidatePort; break }
-        }
+    foreach ($candidatePort in $portCandidates) {
+        if ((Test-NodeDbLogin -User 'root' -Password $password -Port $candidatePort).Ok) { $loginPort = $candidatePort; break }
     }
     if ($loginPort) {
         $port = $loginPort
@@ -481,17 +655,16 @@ if ($mysqlServices.Count -gt 0) {
         MysqlBin  = $(if ($mysqlExe) { Split-Path -Parent $mysqlExe } else { '' })
     }
     $bootstrapProblem = $null
-    if (-not $mysqlExe) {
-        $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but mysql.exe could not be located, so the schema was not checked or imported. Add the MySQL bin folder to PATH and set DB_PASSWORD in $ConfigDir\.env, then restart HRIS-Backend."
-    } elseif (-not (Test-MySqlLogin -MysqlExe $mysqlExe -Password $password -Port $port)) {
-        $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but root login failed with the password stored in $ConfigDir\.env / db-settings.json, so the schema was not checked or imported. Start the service if it is stopped; if its root password is different, set DB_PASSWORD to the right value in $ConfigDir\.env and restart HRIS-Backend. If that instance is not the one HRIS should use, stop and remove its service so setup provisions a private MySQL84."
+    $rootLogin = Test-NodeDbLogin -User 'root' -Password $password -Port $port
+    if (-not $rootLogin.Ok) {
+        $bootstrapProblem = "MySQL service '$($svc.Name)' was found, but root login failed with the password stored in $ConfigDir\.env / db-settings.json ($($rootLogin.Error)), so the schema was not checked or imported. Start the service if it is stopped; if its root password is different, set DB_PASSWORD to the right value in $ConfigDir\.env and restart HRIS-Backend. If that instance is not the one HRIS should use, stop and remove its service so setup provisions a private MySQL84."
     }
     if ($bootstrapProblem) {
         $bootstrapProblem = "$bootstrapProblem (server port $port)"
         Write-Host $bootstrapProblem
         try { Add-Content -Path $setupLog -Value "[$(Get-Date -Format s)] WARNING: $bootstrapProblem" -Encoding UTF8 } catch {}
     } else {
-        Bootstrap-Schema -MysqlExe $mysqlExe -Password $password -Database 'hris' -Port $port
+        Bootstrap-SchemaNode -RootUser 'root' -Password $password -Database 'hris' -Port $port
     }
 
     # Root stays setup's account. The application gets its own, which is kept
@@ -500,13 +673,13 @@ if ($mysqlServices.Count -gt 0) {
         $appUser = 'root'
         $appPassword = $password
         if ($appUserStored -and $appPasswordStored -and
-            (Test-DbUserLogin -MysqlExe $mysqlExe -User $appUserStored -Password $appPasswordStored -Port $port -Database 'hris')) {
+            (Test-NodeDbLogin -User $appUserStored -Password $appPasswordStored -Port $port -Database 'hris').Ok) {
             $appUser = $appUserStored
             $appPassword = $appPasswordStored
             Write-Host "Application database user '$appUser' still works; keeping it."
         } else {
             try {
-                $appPassword = Set-AppDatabaseUser -MysqlExe $mysqlExe -RootPassword $password -Port $port
+                $appPassword = New-NodeAppUser -RootUser 'root' -RootPassword $password -Port $port -Database 'hris'
                 $appUser = 'hris'
                 Write-Host "Created the application database user '$appUser' (rights on hris only)."
             } catch {

@@ -18,7 +18,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.3.8"
+#define AppVersion "1.3.11"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -56,6 +56,7 @@ Source: "tools\nssm.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 ; on a clean Windows.
 Source: "tools\vc_redist.x64.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "scripts\*.js"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\*.cmd"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "config\.env.bundle"; DestDir: "{app}\config"; DestName: ".env.template"; Flags: ignoreversion
 ; Extracted to {tmp} for the "MySQL database" wizard page, which runs before
