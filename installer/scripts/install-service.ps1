@@ -49,10 +49,52 @@ if (-not (Test-Path $EnvFile)) {
 }
 if (-not (Test-Path $NssmPath)) { throw "NSSM not found: $NssmPath" }
 
+function Set-EnvValue {
+    param([string]$EnvFile, [string]$Key, [string]$Value)
+    if (-not (Test-Path $EnvFile)) { return $false }
+    $lines = @(Get-Content -Path $EnvFile -ErrorAction SilentlyContinue)
+    $found = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match "^\s*$([regex]::Escape($Key))\s*=") {
+            $lines[$i] = "$Key=$Value"
+            $found = $true
+            break
+        }
+    }
+    if (-not $found) { $lines += "$Key=$Value" }
+    Set-Content -Path $EnvFile -Value $lines -Encoding ASCII
+    return $true
+}
+
+# Self-heal a missing SESSION_SECRET / BACKUP_ENCRYPTION_KEY before starting,
+# so the backend does not refuse to load and leave the service in a restart loop.
+$envLines = @(Get-Content $EnvFile -ErrorAction SilentlyContinue)
+$sessionLine = $envLines | Where-Object { $_ -match '^\s*SESSION_SECRET\s*=' } | Select-Object -First 1
+$sessionValue = if ($sessionLine -and $sessionLine -match '^\s*SESSION_SECRET\s*=\s*(.*)$') { $matches[1].Trim() } else { '' }
+if (-not $sessionValue -or $sessionValue -match '^__[A-Z0-9_]+__$' -or $sessionValue.Length -lt 32) {
+    $newSessionSecret = -join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+    if (Set-EnvValue -EnvFile $EnvFile -Key 'SESSION_SECRET' -Value $newSessionSecret) {
+        Write-Host "Generated SESSION_SECRET in $EnvFile."
+        $envLines = @(Get-Content $EnvFile -ErrorAction SilentlyContinue)
+    }
+}
+$backupLine = $envLines | Where-Object { $_ -match '^\s*BACKUP_ENCRYPTION_KEY\s*=' } | Select-Object -First 1
+$backupValue = if ($backupLine -and $backupLine -match '^\s*BACKUP_ENCRYPTION_KEY\s*=\s*(.*)$') { $matches[1].Trim() } else { '' }
+if (-not $backupValue -or $backupValue -match '^__[A-Z0-9_]+__$') {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $rng.GetBytes($bytes)
+    $rng.Dispose()
+    $newBackupKey = [Convert]::ToBase64String($bytes)
+    if (Set-EnvValue -EnvFile $EnvFile -Key 'BACKUP_ENCRYPTION_KEY' -Value $newBackupKey) {
+        Write-Host "Generated BACKUP_ENCRYPTION_KEY in $EnvFile."
+        $envLines = @(Get-Content $EnvFile -ErrorAction SilentlyContinue)
+    }
+}
+
 # The backend refuses to start without SESSION_SECRET and the DB_* keys (see
 # backend/server.js), and the service would then sit in a restart loop. Report
 # it here, where the operator reads the setup log, before the service is made.
-$envLines = @(Get-Content $EnvFile -ErrorAction SilentlyContinue)
 $missingKeys = @()
 foreach ($key in @('SESSION_SECRET', 'DB_HOST', 'DB_NAME', 'DB_USER')) {
     $line = $envLines | Where-Object { $_ -match "^\s*$key\s*=\s*(.+)$" } | Select-Object -First 1

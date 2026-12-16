@@ -75,6 +75,25 @@ function Read-EnvFile {
     return $map
 }
 
+# Write (or replace) a single key in an .env file. Used to self-heal missing
+# secrets during the check instead of leaving the backend unable to start.
+function Set-EnvValue {
+    param([string]$EnvFile, [string]$Key, [string]$Value)
+    if (-not (Test-Path $EnvFile)) { return $false }
+    $lines = @(Get-Content -Path $EnvFile -ErrorAction SilentlyContinue)
+    $found = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match "^\s*$([regex]::Escape($Key))\s*=") {
+            $lines[$i] = "$Key=$Value"
+            $found = $true
+            break
+        }
+    }
+    if (-not $found) { $lines += "$Key=$Value" }
+    Set-Content -Path $EnvFile -Value $lines -Encoding ASCII
+    return $true
+}
+
 function Invoke-DbTool {
     param([hashtable]$DbEnv, [int]$TimeoutMs = 30000)
     $exe = Join-Path $AppDir 'DOTr HRIS.exe'
@@ -409,6 +428,32 @@ if (Test-Path $envPath) {
 }
 
 $envMap = if ($configReadable) { Read-EnvFile -Path $envPath } else { @{} }
+
+# Self-heal missing secrets: without SESSION_SECRET (and BACKUP_ENCRYPTION_KEY)
+# the backend refuses to start and the service stays in a restart loop. Generate
+# and write them so a repaired install is not left broken.
+if ($configReadable -and (Test-Path $envPath)) {
+    $healedSecrets = @()
+    $currentSessionSecret = if ($envMap.ContainsKey('SESSION_SECRET')) { [string]$envMap['SESSION_SECRET'] } else { '' }
+    if (-not $currentSessionSecret -or $currentSessionSecret -match '^__[A-Z0-9_]+__$' -or $currentSessionSecret.Length -lt 32) {
+        $newSessionSecret = -join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+        if (Set-EnvValue -EnvFile $envPath -Key 'SESSION_SECRET' -Value $newSessionSecret) { $healedSecrets += 'SESSION_SECRET' }
+    }
+    $currentBackupKey = if ($envMap.ContainsKey('BACKUP_ENCRYPTION_KEY')) { [string]$envMap['BACKUP_ENCRYPTION_KEY'] } else { '' }
+    if (-not $currentBackupKey -or $currentBackupKey -match '^__[A-Z0-9_]+__$') {
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        $rng.GetBytes($bytes)
+        $rng.Dispose()
+        $newBackupKey = [Convert]::ToBase64String($bytes)
+        if (Set-EnvValue -EnvFile $envPath -Key 'BACKUP_ENCRYPTION_KEY' -Value $newBackupKey) { $healedSecrets += 'BACKUP_ENCRYPTION_KEY' }
+    }
+    if ($healedSecrets.Count -gt 0) {
+        Pass "Generated missing configuration secret(s): $($healedSecrets -join ', ')."
+        $envMap = Read-EnvFile -Path $envPath
+    }
+}
+
 if ($envMap.Count -gt 0) {
     $requiredKeys = @('SESSION_SECRET', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER')
     foreach ($key in $requiredKeys) {
@@ -537,6 +582,39 @@ if ($dbReachable -and $configReadable -and $envMap.ContainsKey('DB_USER') -and $
     }
 }
 
+# Report any MySQL already installed on this machine, even before the app's
+# service is registered, so an existing server is not provisioned over.
+$existingMySql = @()
+foreach ($regRoot in @('HKLM:\SOFTWARE\MySQL AB', 'HKLM:\SOFTWARE\WOW6432Node\MySQL AB')) {
+    if (-not (Test-Path -LiteralPath $regRoot)) { continue }
+    foreach ($key in @(Get-ChildItem -Path $regRoot -ErrorAction SilentlyContinue)) {
+        $props = Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue
+        $location = if ($props.Location) { [string]$props.Location } else { '' }
+        $version = if ($props.Version) { [string]$props.Version } else { '' }
+        $existingMySql += [pscustomobject]@{ Source = 'registry'; Name = $key.PSChildName; Location = $location; Version = $version }
+    }
+}
+foreach ($root in @('C:\Program Files\MySQL', 'C:\Program Files (x86)\MySQL')) {
+    if (-not (Test-Path -LiteralPath $root)) { continue }
+    foreach ($dir in @(Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+        $exe = Join-Path $dir.FullName 'bin\mysqld.exe'
+        if (Test-Path -LiteralPath $exe) {
+            $ver = ''
+            try { $ver = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion } catch {}
+            $existingMySql += [pscustomobject]@{ Source = 'folder'; Name = $dir.Name; Location = $dir.FullName; Version = $ver }
+        }
+    }
+}
+if ($existingMySql.Count -gt 0) {
+    Write-Report "MySQL already installed on this system:"
+    foreach ($item in $existingMySql) {
+        $verText = if ($item.Version) { " (version $($item.Version))" } else { '' }
+        Write-Report "       - $($item.Name)$verText at $($item.Location)"
+    }
+} else {
+    Write-Report "No MySQL installation found on this system (registry or Program Files)."
+}
+
 if ($isLocalDb) {
     $mysqlServices = @(Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue)
     if ($mysqlServices.Count -eq 0) {
@@ -565,8 +643,28 @@ if ($isLocalDb) {
         } else {
             $names = ($mysqlServices | ForEach-Object { $_.Name }) -join ', '
             Pass "MySQL service running: $names"
+            foreach ($svc in $mysqlServices) {
+                $svcInfo = Get-CimInstance Win32_Service -Filter "Name='$($svc.Name)'" -ErrorAction SilentlyContinue
+                if ($svcInfo -and $svcInfo.PathName) {
+                    $binary = ($svcInfo.PathName -replace '^"', '' -replace '".*$', '').Trim()
+                    if ($binary -and (Test-Path -LiteralPath $binary)) {
+                        try {
+                            $ver = (Get-Item -LiteralPath $binary).VersionInfo.FileVersion
+                            if ($ver) { Write-Report "       $($svc.Name) version: $ver ($binary)" }
+                        } catch {}
+                    }
+                }
+            }
         }
     }
+}
+
+# Report the MySQL installer shipped with this setup, so a missing bundle is visible.
+$mysqlMsi = Get-ChildItem -Path (Join-Path $AppDir 'mysql') -Filter 'mysql-*.msi' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($mysqlMsi) {
+    Pass "Bundled MySQL installer found: $($mysqlMsi.Name)."
+} else {
+    Warn "No bundled MySQL installer found under $AppDir\mysql. A machine without an existing MySQL server cannot be provisioned by this setup."
 }
 
 # --- 4. Backend service -----------------------------------------------------

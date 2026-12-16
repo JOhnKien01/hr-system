@@ -106,8 +106,7 @@ export default function SettingsSecurity() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<ShieldCheck size={18} />}
-        title="Security"
-        description="Protect your account and this workstation. The passcode guards the app even while your session stays open."
+                 title="Security"
         actions={
           <span className={`settings-pill ${hasPasscode ? "settings-pill--success" : "settings-pill--warning"}`}>
             {hasPasscode ? (

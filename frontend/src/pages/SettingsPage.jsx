@@ -83,9 +83,6 @@ export default function SettingsPage() {
             </span>
             <div>
               <h1 className="page-title">Settings</h1>
-              <p className="settings-page-subtitle">
-                Personal preferences, account security and the HR rules that every module reads.
-              </p>
             </div>
           </div>
         </div>

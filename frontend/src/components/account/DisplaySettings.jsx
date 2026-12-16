@@ -45,7 +45,6 @@ export default function DisplaySettings() {
       <SettingsPageHeader
         icon={<Palette size={18} />}
         title="Appearance & Preferences"
-        description="Choose the colour theme for this workstation. The change applies at once and is remembered on this computer."
       />
 
       <SettingsSection

@@ -701,8 +701,7 @@ export default function BackupRecoveryPage() {
       <div className="settings-content-card backup-page">
         <SettingsPageHeader
           icon={<Database size={18} />}
-          title="Backup & Restore"
-          description="Snapshot the database, keep copies on this computer and in Google Drive, and restore a known good state when you need it."
+                     title="Backup & Restore"
           actions={
             <div className="backup-header-actions">
               <button

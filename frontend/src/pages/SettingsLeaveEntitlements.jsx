@@ -84,8 +84,7 @@ export default function SettingsLeaveEntitlements() {
   const header = (
     <SettingsPageHeader
       icon={<CalendarDays size={18} />}
-      title="Leave Entitlements"
-      description="Set the number of leave days each category grants per year. Every leave form reads these values."
+             title="Leave Entitlements"
     />
   );
 

@@ -115,8 +115,7 @@ export default function SettingsConfiguration() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<ServerCog size={18} />}
-        title="Configuration"
-        description="How this installation is set up. These values come from the configuration file the backend service reads. Change them on the server, then restart the HRIS-Backend service."
+                 title="Configuration"
         actions={
           <button
             type="button"

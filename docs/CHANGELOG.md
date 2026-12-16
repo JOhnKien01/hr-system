@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Install check and service step self-heal missing env secrets
+
+- **Module:** `installer/scripts/check-install.ps1`, `installer/scripts/install-service.ps1`.
+- **Summary:** test logs showed a packaged install failing to start because `.env` existed but `SESSION_SECRET` was missing/empty, so `accountRoutes.js` threw at module load and NSSM paused the service. The install check now generates `SESSION_SECRET` (and `BACKUP_ENCRYPTION_KEY`) when they are missing, empty, placeholder, or too short, writes them into `.env`, and re-reads the file. `install-service.ps1` does the same before it registers and starts the service. Both scripts parse cleanly. **Not verified:** not run against a real packaged install.
+
 ## 2026-12-16 - Unlink Google account button enabled when a password exists
 
 - **Module:** `backend/middleware/auth.js`, `frontend/src/api/accountApi.js`, `frontend/src/pages/ProfileSetting.jsx`.

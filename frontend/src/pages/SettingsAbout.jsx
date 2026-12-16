@@ -132,8 +132,7 @@ export default function SettingsAbout() {
     <div className="settings-content-card">
       <SettingsPageHeader
         icon={<Info size={18} />}
-        title="About"
-        description="Build information for this installation, and the update check for the desktop app."
+                 title="About"
       />
 
       <SettingsSection icon={<AppWindow size={16} />} title="Application" flush>
