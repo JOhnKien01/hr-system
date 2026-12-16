@@ -18,7 +18,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.3.7"
+#define AppVersion "1.3.8"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -76,10 +76,11 @@ Name: "{commonappdata}\HRIS\Backups"
 Type: filesandordirs; Name: "{app}\resources"
 Type: filesandordirs; Name: "{app}\locales"
 
+; The database, config, service and check steps are run from Pascal script
+; (RunSetupStep) instead of [Run] entries: a static StatusMsg looked frozen
+; during the multi-minute database step, while RunSetupStep counts the elapsed
+; time on the status line so the operator can see setup is still working.
 [Run]
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\setup-database.ps1"" -MsiPath ""{app}\mysql\mysql-8.4.13.1-winx64.msi"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -ConfigDir ""{commonappdata}\HRIS\config"""; StatusMsg: "Preparing the database (MySQL is installed only if this machine has none)..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\init-config.ps1"" -AppDir ""{app}"" -ConfigDir ""{commonappdata}\HRIS\config"" -LogsDir ""{commonappdata}\HRIS\Logs"" -BackupsDir ""{commonappdata}\HRIS\Backups"" -TemplatePath ""{app}\config\.env.template"""; StatusMsg: "Generating configuration..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\install-service.ps1"" -AppDir ""{app}"" -NssmPath ""{app}\tools\nssm.exe"" -EnvFile ""{commonappdata}\HRIS\config\.env"" -LogsDir ""{commonappdata}\HRIS\Logs"""; StatusMsg: "Starting the backend service..."; Flags: runhidden waituntilterminated
 ; Never start the app when the installation check failed: it would open on a
 ; missing or unreachable database and hide the real problem.
 Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent; Check: InstallCheckPassed
@@ -387,29 +388,92 @@ begin
   Result := not ServiceRegistered();
 end;
 
-// Verifies the whole install once the [Run] steps are done. Inno ignores the
+// Runs one long setup step in the background and keeps the status line moving
+// with the elapsed time, so the window never looks frozen while a hidden
+// PowerShell/MSI step runs for minutes. The step runs from a small .cmd file
+// that writes its exit code to a marker file; this function polls for that
+// marker and can still repaint the window. Returns the step's exit code, or
+// -1 when it could not start, or -2 on timeout.
+function RunSetupStep(const Title, StepName, Body: String; TimeoutSec: Integer): Integer;
+var
+  BatchPath, DonePath, WorkingDir: String;
+  ResultCode, Elapsed, Code: Integer;
+  DoneLines: TArrayOfString;
+begin
+  Result := -1;
+  try
+    DonePath := ExpandConstant('{tmp}\') + StepName + '.exit';
+    BatchPath := ExpandConstant('{tmp}\') + StepName + '.cmd';
+    WorkingDir := ExpandConstant('{app}');
+    DeleteFile(DonePath);
+    if not SaveStringToFile(BatchPath,
+      '@echo off' + #13#10 +
+      Body + #13#10 +
+      'echo %errorlevel%>"' + DonePath + '"' + #13#10, False) then
+    begin
+      Log(Title + ': could not write the temporary step file.');
+      Exit;
+    end;
+    if not Exec(BatchPath, '', WorkingDir, SW_HIDE, ewNoWait, ResultCode) then
+    begin
+      Log(Title + ': could not start the step.');
+      Exit;
+    end;
+    Elapsed := 0;
+    while (not FileExists(DonePath)) and (Elapsed < TimeoutSec) do
+    begin
+      try
+        if not WizardSilent then
+        begin
+          WizardForm.StatusLabel.Caption := Format(
+            '%s  Still working - %d s elapsed. Setup is not frozen; please wait.', [Title, Elapsed]);
+          WizardForm.StatusLabel.Update;
+        end;
+      except
+      end;
+      Sleep(1000);
+      Elapsed := Elapsed + 1;
+    end;
+    if not FileExists(DonePath) then
+    begin
+      Log(Title + ': timed out after ' + IntToStr(TimeoutSec) + ' s.');
+      Result := -2;
+      if not WizardSilent then
+        MsgBox('Setup has waited ' + IntToStr(TimeoutSec div 60) + ' minutes for this step:' + #13#10#13#10 +
+          Title + #13#10#13#10 +
+          'It may still be running, or it may be stuck. Check the logs in ' +
+          ExpandConstant('{commonappdata}\HRIS\Logs') + ' and ' + ExpandConstant('{commonappdata}\HRIS\config') + '\setup-database.log.',
+          mbError, MB_OK);
+      Exit;
+    end;
+    if LoadStringsFromFile(DonePath, DoneLines) and (GetArrayLength(DoneLines) > 0) then
+      Code := StrToIntDef(Trim(DoneLines[0]), -1)
+    else
+      Code := -1;
+    Log(Title + ': exit code ' + IntToStr(Code));
+    Result := Code;
+  except
+    Log(Title + ': unexpected error while running the step.');
+  end;
+end;
+
+// Verifies the whole install once the setup steps are done. Inno ignores the
 // exit code of a [Run] entry, so a failed install-service.ps1 used to end in a
 // silent "Finish" with no HRIS-Backend service; this check is the only place
 // that failure can reach the operator.
 function RunInstallCheck(): Integer;
 var
-  ResultCode: Integer;
-  Params: String;
+  Body, AppDir, ConfigDir: String;
 begin
-  Params :=
-    '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\scripts\check-install.ps1') + '"' +
-    ' -AppDir "' + ExpandConstant('{app}') + '"' +
-    ' -ConfigDir "' + ExpandConstant('{commonappdata}\HRIS\config') + '"' +
+  AppDir := ExpandConstant('{app}');
+  ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
+  Body :=
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\check-install.ps1"' +
+    ' -AppDir "' + AppDir + '"' +
+    ' -ConfigDir "' + ConfigDir + '"' +
     ' -LogsDir "' + ExpandConstant('{commonappdata}\HRIS\Logs') + '"' +
     ' -Repair';
-  try
-    WizardForm.StatusLabel.Caption := 'Verifying the installation...';
-  except
-  end;
-  if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Result := -1
-  else
-    Result := ResultCode;
+  Result := RunSetupStep('Verifying the installation...', 'hris-check', Body, 600);
 end;
 
 // Returns the [FAIL] lines of install-check.txt so the message box shows the
@@ -436,10 +500,45 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  CheckCode: Integer;
-  ReportPath, Problems: String;
+  CheckCode, StepCode: Integer;
+  ReportPath, Problems, AppDir, ConfigDir, DataDir, LogsDir: String;
+  Body: String;
 begin
   if CurStep <> ssPostInstall then Exit;
+
+  AppDir := ExpandConstant('{app}');
+  ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
+  DataDir := ExpandConstant('{commonappdata}\HRIS\MySQL\Data');
+  LogsDir := ExpandConstant('{commonappdata}\HRIS\Logs');
+
+  // Database: the longest step (MySQL MSI, service start, schema import).
+  Body :=
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\setup-database.ps1"' +
+    ' -MsiPath "' + AppDir + '\mysql\mysql-8.4.13.1-winx64.msi"' +
+    ' -DataDir "' + DataDir + '"' +
+    ' -ConfigDir "' + ConfigDir + '"';
+  StepCode := RunSetupStep('Preparing the database (MySQL is installed only if this machine has none)...',
+    'hris-db', Body, 1800);
+  Log('setup-database.ps1 exit code: ' + IntToStr(StepCode));
+
+  Body :=
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\init-config.ps1"' +
+    ' -AppDir "' + AppDir + '"' +
+    ' -ConfigDir "' + ConfigDir + '"' +
+    ' -LogsDir "' + LogsDir + '"' +
+    ' -BackupsDir "' + ExpandConstant('{commonappdata}\HRIS\Backups') + '"' +
+    ' -TemplatePath "' + AppDir + '\config\.env.template"';
+  StepCode := RunSetupStep('Generating configuration...', 'hris-config', Body, 300);
+  Log('init-config.ps1 exit code: ' + IntToStr(StepCode));
+
+  Body :=
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\install-service.ps1"' +
+    ' -AppDir "' + AppDir + '"' +
+    ' -NssmPath "' + AppDir + '\tools\nssm.exe"' +
+    ' -EnvFile "' + ConfigDir + '\.env"' +
+    ' -LogsDir "' + LogsDir + '"';
+  StepCode := RunSetupStep('Starting the backend service...', 'hris-service', Body, 600);
+  Log('install-service.ps1 exit code: ' + IntToStr(StepCode));
 
   CheckCode := RunInstallCheck();
   if CheckCode = 0 then

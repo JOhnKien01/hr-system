@@ -75,6 +75,39 @@ function Read-EnvFile {
     return $map
 }
 
+function Find-MysqlClient {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $settingsPath = Join-Path $ConfigDir 'db-settings.json'
+    if (Test-Path $settingsPath) {
+        try {
+            $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+            if ($settings.MysqlBin) { $candidates.Add((Join-Path ([string]$settings.MysqlBin) 'mysql.exe')) | Out-Null }
+        } catch {}
+    }
+    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe') | Out-Null
+    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe') | Out-Null
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    }
+    $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($onPath) { return $onPath.Source }
+    return ''
+}
+
+function Test-DbLogin {
+    param([string]$MysqlExe, [string]$User, [string]$Password, [string]$TargetHost, [int]$Port, [string]$Database)
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $MysqlExe -u $User "--password=$Password" --protocol=TCP "--host=$TargetHost" "--port=$Port" --database=$Database -N -B -e 'SELECT 1;' 2>&1
+        $code = $LASTEXITCODE
+        $text = (($output | Out-String).Trim() -replace '\s+', ' ')
+        return [pscustomobject]@{ Ok = ($code -eq 0); Message = $text }
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+}
+
 function Test-TcpPort {
     param([string]$TargetHost, [int]$TargetPort, [int]$TimeoutMs = 3000)
     $client = New-Object System.Net.Sockets.TcpClient
@@ -348,6 +381,36 @@ if ($dbReachable) {
     $mysqlMsi = Join-Path $AppDir 'mysql\mysql-8.4.13.1-winx64.msi'
     if (Test-Path $mysqlMsi) {
         Write-Report "       To install MySQL by hand, run: $mysqlMsi"
+    }
+}
+
+# Login check with the exact credentials in .env. "Reachable" only proves a
+# server listens; a wrong DB_PASSWORD still leaves the backend in a restart
+# loop with "Access denied for user ...". Report which side is wrong.
+if ($dbReachable -and $configReadable -and $envMap.ContainsKey('DB_USER') -and $envMap['DB_USER']) {
+    $mysqlClient = Find-MysqlClient
+    if ($mysqlClient) {
+        $probeHost = if ($isLocalDb) { '127.0.0.1' } else { $dbHost }
+        $loginProbe = Test-DbLogin -MysqlExe $mysqlClient -User $envMap['DB_USER'] -Password $(if ($envMap.ContainsKey('DB_PASSWORD')) { $envMap['DB_PASSWORD'] } else { '' }) -TargetHost $probeHost -Port $dbPort -Database $(if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' })
+        if ($loginProbe.Ok) {
+            Pass "Database login works for user '$($envMap['DB_USER'])'."
+        } else {
+            $hint = ''
+            if (Test-Path $settingsPath) {
+                try {
+                    $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                    if ($settings.AppUser -and $null -ne $settings.AppPassword) {
+                        $altProbe = Test-DbLogin -MysqlExe $mysqlClient -User ([string]$settings.AppUser) -Password ([string]$settings.AppPassword) -TargetHost $probeHost -Port $dbPort -Database $(if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' })
+                        if ($altProbe.Ok) {
+                            $hint = " The account saved in db-settings.json ($($settings.AppUser)) does log in, so .env holds a stale password. Run Start Menu > DOTr HRIS > Check installation with Repair (or the setup again) to rewrite .env, then restart $serviceName."
+                        } else {
+                            $hint = " The account saved in db-settings.json ($($settings.AppUser)) also fails. Run the setup again so the database step resets the application password."
+                        }
+                    }
+                } catch {}
+            }
+            Fail "Database login failed for user '$($envMap['DB_USER'])' in ${envPath}: $($loginProbe.Message).$hint"
+        }
     }
 }
 

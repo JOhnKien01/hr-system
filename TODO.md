@@ -33,7 +33,10 @@
   `Refusing to overwrite the existing MySQL data directory 'C:\ProgramData\HRIS\MySQL\Data'`:
   an earlier run had created the data directory and left no `MySQL84` service. `setup-database.ps1`
   now registers `MySQL84` on that directory and logs in with a blank root password or the saved
-  password instead of refusing (see CHANGELOG 2026-12-16). Rebuild the setup and rerun on the VM.
+  password instead of refusing (see CHANGELOG 2026-12-16). After that run MySQL84 was running and
+  reachable, but `HRIS-Backend` failed with `Access denied for user 'hris'@'localhost'` because
+  `init-config.ps1` kept the old `DB_PASSWORD` when `.env` named the same user. Fixed in 1.3.7
+  (CHANGELOG 2026-12-16); rerun the 1.3.7 setup on the VM.
   **Gaps found in the 2026-12-14 audit, not fixed:** (a) an upgraded `.env` that
   lacks `BACKUP_DIR` keeps the `# WARNING: new keys need a value` line forever, so
   `check-install.txt` warns on every run and backups fall back to a path inside the
