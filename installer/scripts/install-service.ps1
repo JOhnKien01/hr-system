@@ -65,6 +65,107 @@ if ($missingKeys.Count -gt 0) {
     Add-Content -Path (Join-Path $LogsDir 'install-service.log') -Value $message -Encoding UTF8 -ErrorAction SilentlyContinue
 }
 
+# Check that the database login the backend will use actually works. On a
+# repaired install .env and db-settings.json can disagree (the ledger error was
+# "Access denied for user 'hris'@'localhost'" with a Paused service), and the
+# service would then spend its start loop failing. When mysql.exe is available,
+# test the .env credentials; if they fail but the AppUser/AppPassword recorded
+# in db-settings.json work, rewrite DB_USER/DB_PASSWORD in .env from there
+# before the service is registered.
+function Read-KeyValueFile {
+    param([string]$Path)
+    $map = @{}
+    if (-not (Test-Path $Path)) { return $map }
+    foreach ($line in (Get-Content $Path -ErrorAction SilentlyContinue)) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+            $key = $matches[1]
+            if (-not $map.ContainsKey($key)) { $map[$key] = $matches[2].Trim() }
+        }
+    }
+    return $map
+}
+
+function Find-InstalledMysqlExe {
+    param([string]$SettingsPath)
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if (Test-Path $SettingsPath) {
+        try {
+            $settings = Get-Content $SettingsPath -Raw | ConvertFrom-Json
+            if ($settings.MysqlBin) { $candidates.Add((Join-Path ([string]$settings.MysqlBin) 'mysql.exe')) | Out-Null }
+        } catch {}
+    }
+    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe') | Out-Null
+    $candidates.Add('C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe') | Out-Null
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+    }
+    $onPath = Get-Command mysql.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($onPath) { return $onPath.Source }
+    return ''
+}
+
+function Test-DbLogin {
+    param([string]$MysqlExe, [string]$User, [string]$Password, [string]$DbHost, [int]$Port, [string]$Database)
+    if (-not $MysqlExe -or -not $User) { return $null }
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $targetHost = if ($DbHost -in @('localhost', '127.0.0.1', '::1', '.')) { '127.0.0.1' } else { $DbHost }
+        $output = & $MysqlExe -u $User "--password=$Password" --protocol=TCP --host=$targetHost "--port=$Port" --database=$Database -N -B -e 'SELECT 1;' 2>&1
+        $code = $LASTEXITCODE
+        $text = (($output | Out-String).Trim() -replace '\s+', ' ')
+        return [pscustomobject]@{ Ok = ($code -eq 0); Message = $text }
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+}
+
+$configDir = Split-Path -Parent $EnvFile
+$settingsPath = Join-Path $configDir 'db-settings.json'
+$envMap = Read-KeyValueFile -Path $EnvFile
+$envHost = if ($envMap.ContainsKey('DB_HOST')) { $envMap['DB_HOST'] } else { 'localhost' }
+$isLocalEnv = @('localhost', '127.0.0.1', '::1', '.') -contains $envHost
+if ($isLocalEnv -and $envMap.ContainsKey('DB_USER')) {
+    $mysqlExe = Find-InstalledMysqlExe -SettingsPath $settingsPath
+    if ($mysqlExe) {
+        $envPort = 3306
+        if ($envMap.ContainsKey('DB_PORT') -and $envMap['DB_PORT'] -match '^\d+$') { $envPort = [int]$envMap['DB_PORT'] }
+        $envDb = if ($envMap.ContainsKey('DB_NAME')) { $envMap['DB_NAME'] } else { 'hris' }
+        $envUser = $envMap['DB_USER']
+        $envPass = if ($envMap.ContainsKey('DB_PASSWORD')) { $envMap['DB_PASSWORD'] } else { '' }
+        $probe = Test-DbLogin -MysqlExe $mysqlExe -User $envUser -Password $envPass -DbHost $envHost -Port $envPort -Database $envDb
+        if ($probe -and -not $probe.Ok) {
+            Write-Host "Database login with the credentials in .env failed: $($probe.Message)"
+            $repaired = $false
+            if (Test-Path $settingsPath) {
+                try {
+                    $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+                    $appUser = [string]$settings.AppUser
+                    $appPass = [string]$settings.AppPassword
+                    if ($appUser -and $null -ne $settings.AppPassword) {
+                        $alt = Test-DbLogin -MysqlExe $mysqlExe -User $appUser -Password $appPass -DbHost $envHost -Port $envPort -Database $envDb
+                        if ($alt -and $alt.Ok) {
+                            $lines = @(Get-Content $EnvFile)
+                            for ($i = 0; $i -lt $lines.Count; $i++) {
+                                if ($lines[$i] -match '^\s*DB_USER\s*=') { $lines[$i] = "DB_USER=$appUser" }
+                                elseif ($lines[$i] -match '^\s*DB_PASSWORD\s*=') { $lines[$i] = "DB_PASSWORD=$appPass" }
+                            }
+                            Set-Content -Path $EnvFile -Value $lines -Encoding ASCII
+                            $repaired = $true
+                            Write-Host "Corrected DB_USER/DB_PASSWORD in $EnvFile from db-settings.json (the saved application account still logs in)."
+                        }
+                    }
+                } catch {}
+            }
+            if (-not $repaired) {
+                $message = "WARNING: The database login in $EnvFile failed ($($probe.Message)) and db-settings.json holds no application account that logs in. The backend will fail to start until the .env password matches the MySQL account. See $configDir\setup-database.log."
+                Write-Host $message
+                try { Add-Content -Path (Join-Path $LogsDir 'install-service.log') -Value $message -Encoding UTF8 } catch {}
+            }
+        }
+    }
+}
+
 # The health probe must target the port the backend actually listens on, which
 # is PORT in the env file (5000 when unset). A fixed 5000 made this script throw
 # "health check failed" for an install that was healthy on a custom port.

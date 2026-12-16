@@ -2,6 +2,24 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Build signs the app and setup exe with the self-signed jjcompany certificate
+
+- **Module:** `installer/sign-artifacts.js` (new), `package.json`; docs — `CHANGELOG.md`.
+- **Summary:** `npm run installer:build` now runs `node installer/sign-artifacts.js app` before ISCC and `node installer/sign-artifacts.js setup` after it. The script uses `signtool.exe` from the Windows SDK and the untracked `installer/certs/dotr-hris-codesign.pfx` + `pfx-password.txt`, fails when those files or signtool are missing, and checks that the signature names `CN=jjcompany`. The `.pfx`, its password, and the public `.cer` stay untracked (ignored by `.gitignore`). On office PCs the public `.cer` must be installed in Trusted Root and Trusted Publishers before Windows shows the publisher as trusted.
+- **Checks:** `node installer/sign-artifacts.js app` signed the 1.3.7 app exe and the signature reports `CN=jjcompany` (status NotTrusted on this PC until the certificate is trusted). **Not checked:** a signed setup installed on another PC.
+
+## 2026-12-16 - Service step verifies the .env database login and check-install reports login failures
+
+- **Module:** `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`; docs — `CHANGELOG.md`.
+- **Summary:** The 1.3.7 test log (`temp logs/test/install-check.txt`, 2026-12-16 09:16) still showed `Access denied for user 'hris'@'localhost'` while MySQL84 was running. A local run of the fixed `init-config.ps1` with a copied config folder confirmed that it does rewrite `DB_PASSWORD` from `db-settings.json`, so the cause is a login the two files do not share on that machine. `check-install.ps1` now tests the actual login with `mysql.exe` using the `.env` user and password and prints the MySQL message; it also says whether the account in `db-settings.json` logs in, which separates a stale `.env` from a wrong account password. `install-service.ps1` performs the same probe before registering the service: when `.env` fails but the `db-settings.json` application account logs in, it rewrites `DB_USER`/`DB_PASSWORD` in `.env` from there. When neither logs in it writes a warning naming `setup-database.log` instead of starting a service that will sit Paused.
+- **Checks:** `Parser::ParseFile` OK on the four installer scripts; the fixed `init-config.ps1` was run against a copied config folder and rewrote `DB_PASSWORD` as expected. **Not run:** no setup installed; the new login probes and the `.env` rewrite were not run against a real MySQL account.
+
+## 2026-12-16 - Setup shows live progress during the long database, config, service and check steps
+
+- **Module:** `installer/hris.iss`; docs — `CHANGELOG.md`.
+- **Summary:** The three long setup steps (database prepare, config generation, backend service start) and the installation check ran as hidden `[Run]` entries with a fixed status line, and the database step can take many minutes, so setup looked frozen. They now run from Pascal script through `RunSetupStep`: the step runs hidden in the background, the status line shows the elapsed seconds and the words `Setup is not frozen; please wait.`, and the window repaints every second. Each step has a timeout (database 30 min, service/check 10 min, config 5 min); on timeout setup logs it and shows a message pointing to `setup-database.log` and the logs folder. The Launch entry stays in `[Run]`. The check now reports its exit code in the setup log.
+- **Checks:** the `[Code]` section compiles with ISCC against a minimal setup script (2.3 s). **Not run:** no setup was installed; the live status text and timeout message were not seen in the wizard.
+
 ## 2026-12-16 - Repair install updates the saved database password in .env
 
 - **Module:** `installer/scripts/init-config.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `TODO.md`.
