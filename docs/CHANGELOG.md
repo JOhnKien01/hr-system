@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-16 - Repair install updates the saved database password in .env
+
+- **Module:** `installer/scripts/init-config.ps1`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `TODO.md`.
+- **Summary:** The 1.3.6 test log (`temp logs/test/install-check.txt`, 2026-12-16 08:48) showed MySQL84 running and reachable, but `HRIS-Backend` Paused with `auto-migration failed; aborting startup: Access denied for user 'hris'@'localhost'`. `setup-database.ps1` gave the `hris` account a new password on the repaired install and wrote it to `db-settings.json`, but `init-config.ps1` only rewrote `DB_USER`/`DB_PASSWORD` in an existing `.env` when the user name changed. Because the name was still `hris`, the old password stayed and the backend could not log in. The repair condition now also checks the password against `db-settings.json` (`AppPassword`) and rewrites both values when either differs.
+- **Checks:** `Parser::ParseFile` OK on `init-config.ps1`. **Not run:** no setup installed and the repair path was not run on a machine with an existing `.env`.
+
 ## 2026-12-16 - Interrupted fresh install reuses the existing MySQL data directory
 
 - **Module:** `installer/scripts/setup-database.ps1`; docs — `CHANGELOG.md`, `TODO.md`.
