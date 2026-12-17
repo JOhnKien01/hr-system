@@ -219,7 +219,7 @@
 .date-picker-popup {
   position: fixed;
 
-  z-index: 100000;
+  z-index: 100002;
 
   margin-top: 14px;
 

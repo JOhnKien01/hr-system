@@ -562,8 +562,8 @@ export default function ServiceRecordTable({
     if (Number.isNaN(num)) return value;
     return (
       <span className="service-salary-display">
-        <span>{`₱${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</span>
-        <span className="service-salary-period">PA</span>
+        <span>{num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        <span className="service-salary-period">pa</span>
       </span>
     );
   };

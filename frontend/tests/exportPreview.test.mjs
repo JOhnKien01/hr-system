@@ -350,7 +350,7 @@ test("the XLSX preview shows the workbook's own cells", async () => {
     "Present",
     "Administrative Assistant",
     "Permanent",
-    "₱30,000.00",
+    "30,000.00 pa",
     "Manila",
     "None",
     "Original Appointment",

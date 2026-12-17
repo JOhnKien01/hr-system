@@ -336,7 +336,6 @@ export default function CertificateHistory({
           <EmptyState
             icon={Award}
             title="No certificates generated yet"
-            description="Generate a certificate from this employee's profile and it will appear here, with the exact file available to download again."
             compact
           />
         ) : filteredCertificates.length === 0 ? (
