@@ -429,6 +429,42 @@ if (Test-Path $envPath) {
 
 $envMap = if ($configReadable) { Read-EnvFile -Path $envPath } else { @{} }
 
+# The installed app must use its own configuration: local MySQL, this .env file,
+# and data folders under ProgramData\HRIS. An old .env can still point at Aiven
+# or the repository folder from an earlier build.
+$dataRoot = Split-Path -Parent $ConfigDir
+$envProblems = @()
+if ($configReadable -and $envMap.Count -gt 0) {
+    $envHostCheck = if ($envMap.ContainsKey('DB_HOST')) { [string]$envMap['DB_HOST'] } else { 'localhost' }
+    if (@('localhost', '127.0.0.1', '::1', '.') -notcontains $envHostCheck) {
+        $envProblems += "DB_HOST=$envHostCheck is not this machine's local database"
+    }
+    if ($envMap.ContainsKey('DB_SSL_CA') -and $envMap['DB_SSL_CA']) {
+        $envProblems += 'DB_SSL_CA is set (remote database certificate)'
+    }
+    if ($envMap.ContainsKey('ENV_FILE') -and $envMap['ENV_FILE'] -and ($envMap['ENV_FILE'] -ne $envPath)) {
+        $envProblems += "ENV_FILE points to $($envMap['ENV_FILE'])"
+    }
+    foreach ($pathKey in @('LOG_FILE', 'BACKUP_DIR')) {
+        if ($envMap.ContainsKey($pathKey) -and $envMap[$pathKey] -and -not $envMap[$pathKey].ToLower().StartsWith($dataRoot.ToLower())) {
+            $envProblems += "$pathKey points outside $dataRoot ($($envMap[$pathKey]))"
+        }
+    }
+}
+if ($envProblems.Count -gt 0) {
+    if ($Repair -and $isAdmin) {
+        Write-Report "       The configuration is not self-contained ($($envProblems -join '; ')). Rewriting it to local install values..."
+        if (Invoke-ServiceRepair) {
+            $envMap = Read-EnvFile -Path $envPath
+            Pass "Reset .env to the local installation values (local MySQL, ProgramData\HRIS paths)."
+        } else {
+            Fail "The configuration points away from this install ($($envProblems -join '; ')), and the repair did not rewrite it."
+        }
+    } else {
+        Fail "The configuration points away from this install ($($envProblems -join '; ')). Run Check installation with Repair or run the setup again."
+    }
+}
+
 # Self-heal missing secrets: without SESSION_SECRET (and BACKUP_ENCRYPTION_KEY)
 # the backend refuses to start and the service stays in a restart loop. Generate
 # and write them so a repaired install is not left broken.
@@ -489,6 +525,9 @@ if ($Port -le 0) { $Port = 5000 }
 
 # --- 3. Database ------------------------------------------------------------
 $dbHost = if ($envMap.ContainsKey('DB_HOST') -and $envMap['DB_HOST']) { $envMap['DB_HOST'] } else { 'localhost' }
+if ($envMap.Count -gt 0 -and @('localhost', '127.0.0.1', '::1', '.') -notcontains $dbHost) {
+    Fail "DB_HOST in $envPath is '$dbHost', not the local database. The installed app must use this machine's MySQL (localhost). Run the setup again or Check installation with Repair."
+}
 $settingsPort = 0
 $settingsPath = Join-Path $ConfigDir 'db-settings.json'
 if (Test-Path $settingsPath) {
