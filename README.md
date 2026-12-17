@@ -187,6 +187,7 @@ These commands start the **development** stack only. The installed app, the `HRI
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | Operating rules for AI coding agents (entry point) |
 | [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) | Dev/test/desktop/installed runtimes, verified commands, env and database targets |
+| [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) | Rebuilding the desktop app and installer, payload checks, post-install verification |
 | [docs/AI_GUIDEBOOK.md](docs/AI_GUIDEBOOK.md) | Central operating manual for AI agents |
 | [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md) | Naming, file organization, reusable patterns |
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records |

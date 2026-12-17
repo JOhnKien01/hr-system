@@ -41,7 +41,8 @@ Only these scripts exist. Do not invent flags or assume a script is harmless fro
 | `npm run build:frontend` | `vite build` → `frontend/dist` |
 | `npm run package:dir` | `build:frontend` + `electron-builder --dir` → `release/win-unpacked` |
 | `npm run check:version` | verifies `package.json` version matches `installer/hris.iss` |
-| `npm run installer:build` | `check:version` + `package:dir` + Inno Setup compile → `installer/output` |
+| `npm run verify:build` | `node installer/verify-build.js pre|payload|setup` — payload/build checks (see [BUILD_GUIDE.md](BUILD_GUIDE.md)) |
+| `npm run installer:build` | `check:version` + `verify:build pre` + `package:dir` + `verify:build payload` + sign + Inno Setup compile → `installer/output` + `verify:build setup` |
 
 ### Backend (`backend/package.json`, run from `backend/`)
 
