@@ -439,8 +439,13 @@ if ($configReadable -and $envMap.Count -gt 0) {
     if (@('localhost', '127.0.0.1', '::1', '.') -notcontains $envHostCheck) {
         $envProblems += "DB_HOST=$envHostCheck is not this machine's local database"
     }
-    if ($envMap.ContainsKey('DB_SSL_CA') -and $envMap['DB_SSL_CA']) {
-        $envProblems += 'DB_SSL_CA is set (remote database certificate)'
+    if ($envMap.ContainsKey('DB_SSL_CA')) {
+        $envProblems += 'DB_SSL_CA is present (remote database certificate)'
+    }
+    foreach ($envKey in @($envMap.Keys)) {
+        if ($envKey -match '^AIVEN[A-Z0-9_]*$') {
+            $envProblems += "$envKey is present (remote database setting)"
+        }
     }
     if ($envMap.ContainsKey('ENV_FILE') -and $envMap['ENV_FILE'] -and ($envMap['ENV_FILE'] -ne $envPath)) {
         $envProblems += "ENV_FILE points to $($envMap['ENV_FILE'])"

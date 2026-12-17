@@ -24,7 +24,7 @@ Backend: Node.js + Express 5 · Frontend: React 19 + Vite · Database: MySQL 8
 | --- | --- |
 | Frontend | React 19, react-router-dom 7, Vite 8, lucide-react, chart.js, pdf-lib/SheetJS (client-side exports), plain CSS (Light and Blue themes) |
 | Backend | Node.js 20+, Express 5, express-session + passport (MySQL session store), bcryptjs, express-validator, express-rate-limit, nodemailer, mysql2 |
-| Database | MySQL 8 (local office server or Aiven remote) |
+| Database | MySQL 8 (local office server) |
 
 ## Project structure
 
@@ -86,7 +86,6 @@ Env files (gitignored; `ENV_FILE` selects one when running from `backend/`):
 | --- | --- |
 | `backend/.env.local` | default / local development — `DB_NAME=hris` (live schema) |
 | `backend/.env.test` | DB-backed tests — `DB_NAME=hris_test` (disposable schema copy) |
-| `backend/.env.aiven` | production / remote MySQL (Aiven) |
 | `frontend/.env` | frontend Vite config (non-secret `VITE_*` only) |
 
 - **Keep `hris_test` in sync:** after any migration or reference-data change in `hris` (new plantilla item, position, org unit, status, code row, etc.), refresh the test schema before running DB-backed tests. It holds reference rows only — never copy employee records into it. See [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md).
@@ -118,7 +117,7 @@ EMAIL_APP_PASSWORD=<16-char Gmail app password>
 ```
 
 - **LAN reset links:** nothing to configure for a plain LAN setup — the backend auto-detects the host address (`utils/lanAddress.js`, `utils/appUrl.js`). Overrides: `APP_LAN_ADDRESS`, `APP_BASE_URL`, `APP_ALLOWED_ORIGINS`, `APP_RESET_PATH`.
-- **Production / remote MySQL:** `backend/.env.aiven` is the production env (Aiven); select it with `ENV_FILE=.env.aiven` and set `DB_SSL_CA` to the CA certificate path. `.env.local`/`.env.aiven` point at live data; `.env.test` points at the disposable `hris_test` schema.
+- **Installed production:** the setup writes `C:\ProgramData\HRIS\config\.env` from the local MySQL settings in `db-settings.json`. The installed app uses local MySQL only; the old Aiven env and `DB_SSL_CA` support were removed. `.env.local` points at live local data; `.env.test` points at the disposable `hris_test` schema.
 - **Frontend → backend:** `frontend/.env` `VITE_API_PROXY_TARGET=http://<backend-host>:5000` (default `http://localhost:5000`).
 - Optional logging/network knobs: `LOG_LEVEL`, `LOG_FORMAT`, `LOG_FILE`, `CORS_ORIGINS`, `SESSION_COOKIE_SECURE`, `FORCE_PUBLIC_DNS`, per-job `*_INTERVAL_MS`.
 - Full variable list actually consumed by the code: [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md), [docs/SECURITY_RULES.md](docs/SECURITY_RULES.md).

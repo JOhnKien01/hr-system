@@ -5,7 +5,7 @@ const path = require('node:path');
 // behaves the same as starting from inside backend/. The installed app points
 // ENV_FILE at C:\ProgramData\HRIS\config\.env.
 const envFile = path.resolve(__dirname, process.env.ENV_FILE || '.env.local');
-require('dotenv').config({ path: envFile });
+require('dotenv').config({ path: envFile, override: true });
 
 // Preflight the configuration before any other module loads. Without this, a
 // missing or half-written env file surfaced as an obscure crash (a module-load

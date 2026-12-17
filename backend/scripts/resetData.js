@@ -25,7 +25,6 @@
 // tables are never cleared here — use `--table` for an explicit override.
 
 const path = require('path');
-const fs = require('fs');
 require('dotenv').config({ path: process.env.ENV_FILE || path.join(__dirname, '..', '.env.local'), quiet: true });
 const mysql = require('mysql2/promise');
 
@@ -115,8 +114,6 @@ async function main() {
     host: process.env.DB_HOST,
     port: process.env.DB_PORT,
     database: process.env.DB_NAME,
-    // Same optional SSL handling as config/db.js (Aiven deployments).
-    ...(process.env.DB_SSL_CA ? { ssl: { ca: fs.readFileSync(process.env.DB_SSL_CA) } } : {}),
   });
 
   const conn = await pool.getConnection();

@@ -25,7 +25,7 @@ Vite dev server (5173, host: true) ──proxy /api──▶ Express 5 API (:500
 ```
 
 - **Single origin in dev:** the Vite dev server proxies `/api` to the backend, so the browser sees one origin per LAN host. `VITE_API_PROXY_TARGET` (default `http://localhost:5000`) points the proxy at the backend; `VITE_API_URL` overrides the base the SPA calls directly (default `/api`).
-- **No cloud dependency:** everything runs on one office machine; the only optional external services are SMTP and (opt-in to Aiven via `DB_SSL_CA`) a remote MySQL.
+- **No cloud dependency:** everything runs on one office machine with local MySQL; the only optional external service is SMTP.
 
 ## Frontend/backend communication
 

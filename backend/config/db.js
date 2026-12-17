@@ -1,8 +1,8 @@
 // config/db.js
-const fs = require('fs');
 const path = require('node:path');
 require('dotenv').config({
   path: path.resolve(__dirname, '..', process.env.ENV_FILE || '.env.local'),
+  override: true,
 });
 const mysql = require('mysql2/promise');
 const { createLogger, formatError } = require('../utils/logger');
@@ -42,20 +42,12 @@ const poolConfig = {
   dateStrings: ['DATE'],
 };
 
-// Only add SSL if a CA cert path is provided (i.e. connecting to Aiven)
-if (process.env.DB_SSL_CA) {
-  poolConfig.ssl = {
-    ca: fs.readFileSync(process.env.DB_SSL_CA),
-  };
-}
-
 const pool = mysql.createPool(poolConfig);
 
 // Pin every connection's session to Philippine time. The server renders
 // TIMESTAMP values in the session time zone, so without this the wire would
 // carry whatever zone the server happens to run in (Asia/Manila on the
-// office MySQL, UTC on Aiven) while `timezone` above claims Philippine
-// time. The SET is queued on the connection as it is created, so it always
+// MySQL server) while `timezone` above claims Philippine time. The SET is queued on the connection as it is created, so it always
 // runs before that connection's first query.
 pool.on('connection', (connection) => {
   connection.query(`SET time_zone = '${APP_TIMEZONE_OFFSET}'`, (err) => {

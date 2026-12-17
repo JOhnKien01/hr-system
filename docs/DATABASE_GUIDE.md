@@ -2,7 +2,7 @@
 
 > Source-level facts verified against migration scripts, `config/db.js`, and controller SQL (2026-11-30). Live `information_schema` row counts/triggers are **[unverified]** in this audit. Read **before** any database-related change.
 
-- **Technology:** MySQL 8 (local office server by default; Aiven remote supported via `DB_SSL_CA`). Connection: `mysql2/promise` pool in `backend/config/db.js`.
+- **Technology:** MySQL 8 on the local office server. Connection: `mysql2/promise` pool in `backend/config/db.js`.
 - **Naming/casing:** backend speaks snake_case column names; lookups reference integer IDs (FK columns `*_id`).
 
 ## Timezone rules (Critical)
@@ -20,7 +20,7 @@
 ## Separate test schema (`hris_test`)
 
 - Created 2026-11-25 as a **schema-only copy** of the live `hris` database on the same MySQL server: 39 base tables and both insert triggers **[unverified in this audit]**, with only non-personal reference/config rows copied (`area_code`, `area_type_code`, `contract_employment_types`, `eligibility`, `employment_statuses`, `operating_unit`, `organizational_units`, `place_assignment`, `position_level`, `positions`, `ppa_attribution`, `retirement_settings`, `plantilla_information` — 150 items **[row count unverified]**). `personnel`, `official_employment`, `service_record`, `users`, audit trails, sessions and certificates are **empty**. No live row was modified.
-- `backend/.env.test` is a gitignored copy of `.env.local` with `DB_NAME=hris_test`. Every DB-backed test harness now loads `process.env.ENV_FILE || '.env.local'`, so run integrations with `ENV_FILE=.env.test node tests/<file>.test.js` from `backend/`. `.env.local` and `.env.aiven` stay pointed at live data; ignore rules in the root and `backend/.gitignore` cover `.env`, `.env.*`, `.env.local`, `.env.test` and `.env.aiven` while keeping both `.env.example` templates tracked.
+- `backend/.env.test` is a gitignored copy of `.env.local` with `DB_NAME=hris_test`. Every DB-backed test harness now loads `process.env.ENV_FILE || '.env.local'`, so run integrations with `ENV_FILE=.env.test node tests/<file>.test.js` from `backend/`. `.env.local` stays pointed at live local data; ignore rules in the root and `backend/.gitignore` cover `.env`, `.env.*`, `.env.local` and `.env.test` while keeping both `.env.example` templates tracked.
 - Tests must create their own employees/service records in this schema and clean them up; auth e2e needs a seeded user because `users` and `hris_sessions` are empty. Always verify `DB_NAME` before running `resetData.js` or `batchSeed.js` — they are destructive/additive against whichever schema the env selects.
 - **Sync rule (mandatory):** after any migration applied to `hris`, any new table/trigger, or any change to reference/config data (positions, plantilla items, org units, employment statuses, code tables, retirement settings, etc.), refresh `hris_test` **before** running DB-backed tests. Compare `information_schema.TABLES`, `TRIGGERS` and the row counts of the 13 reference tables; add any newly introduced reference table to the copy set. Recreate/copy schema + triggers + reference rows only — never copy `personnel`, employment, service records, leave, audit, users, sessions, certificates or notifications into the test schema. Refreshing recreates the disposable test schema; an agent still needs explicit authorization before doing it.
 
