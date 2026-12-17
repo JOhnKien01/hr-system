@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-17 - Service start tolerates a failed MySQL dependency and reports only fresh errors
+
+- **Module:** `installer/scripts/install-service.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.16 test logs (`temp logs/test/install-service.log`, 2026-12-17 09:43) showed the DB probe passing but `nssm start` failing with `The dependency service or group failed to start` while `MySQL84` was running, leaving `HRIS-Backend` Stopped. `install-service.ps1` now removes `DependOnService` and starts the service again when that message appears (MySQL was already confirmed running). It also records the length of `backend-err.log` before the start and shows only lines added after it; the old tail showed stale `Access denied` lines from earlier runs and hid the real start error. PowerShell parser OK. **Not verified:** not run on the test PC; installer rebuilt as 1.3.17.
+
 ## 2026-12-16 - Install check and service step self-heal missing env secrets
 
 - **Module:** `installer/scripts/check-install.ps1`, `installer/scripts/install-service.ps1`.
