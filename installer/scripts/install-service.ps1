@@ -324,11 +324,29 @@ Write-Host "Installing $serviceName from $backendExe with arg $backendScript"
 $mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
 if (-not $mysqlSvc) {
     # Give a recently-started MySQL service a moment to report Running.
-    $waitDeadline = (Get-Date).AddSeconds(30)
+    $waitDeadline = (Get-Date).AddSeconds(120)
     while ((Get-Date) -lt $waitDeadline) {
         $mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
         if ($mysqlSvc) { break }
         Start-Sleep -Seconds 2
+    }
+}
+if (-not $mysqlSvc) {
+    # MySQL may be installed but stopped: try to start it before giving up.
+    $stoppedMySql = @(Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'Running' })
+    foreach ($svc in $stoppedMySql) {
+        try {
+            Write-Host "Starting MySQL service $($svc.Name)..."
+            Start-Service -Name $svc.Name -ErrorAction Stop
+            $startDeadline = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $startDeadline) {
+                $mysqlSvc = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 1
+                if ($mysqlSvc) { break }
+                Start-Sleep -Seconds 2
+            }
+        } catch {
+            Write-Host "Could not start MySQL service $($svc.Name): $($_.Exception.Message)"
+        }
     }
 }
 if ($mysqlSvc) {

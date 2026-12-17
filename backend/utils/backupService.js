@@ -230,8 +230,14 @@ function resolveMysqlBin(tool) {
   };
 
   const configured = String(process.env.MYSQLDUMP_PATH || '').trim();
+  // A configured tool that lives in an XAMPP/MariaDB folder cannot talk to the
+  // MySQL 8 server the app uses (it lacks the caching_sha2_password plugin),
+  // so never trust it blindly. Prefer any real MySQL installation instead.
+  const isForeignTool = (p) => /xampp|mariadb/i.test(String(p || ''));
   if (configured) {
-    if (tool === 'mysqldump' && isExistingFile(configured)) return configured;
+    if (tool === 'mysqldump' && isExistingFile(configured) && !isForeignTool(configured)) {
+      return configured;
+    }
     addDir(path.dirname(configured));
   }
 
@@ -269,11 +275,19 @@ function resolveMysqlBin(tool) {
     addDir(path.join(root, 'xampp', 'mysql', 'bin'));
   }
 
+  // Prefer a real MySQL tool over an XAMPP/MariaDB one: the foreign client
+  // cannot authenticate against the MySQL 8 server (caching_sha2_password).
+  let fallback = null;
   for (const dir of dirs) {
     const candidate = path.join(dir, fileName);
-    if (isExistingFile(candidate)) return candidate;
+    if (!isExistingFile(candidate)) continue;
+    if (/xampp|mariadb/i.test(candidate)) {
+      if (!fallback) fallback = candidate;
+      continue;
+    }
+    return candidate;
   }
-  return null;
+  return fallback;
 }
 
 // ── Backup files (move data to another computer) ────────────────────────────
