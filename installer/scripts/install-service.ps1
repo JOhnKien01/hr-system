@@ -391,9 +391,11 @@ Invoke-Nssm @('set', $serviceName, 'AppRestartDelay', '5000') | Out-Null
 Invoke-Nssm @('set', $serviceName, 'AppThrottle', '10000') | Out-Null
 Invoke-Nssm @('set', $serviceName, 'AppExit', 'Default', 'Restart') | Out-Null
 
-if ($mysqlSvc) {
-    Invoke-Nssm @('set', $serviceName, 'DependOnService', $mysqlSvc.Name) | Out-Null
-}
+# No DependOnService entry: with the MySQL service running, Windows still
+# refused the start with "The dependency service or group failed to start"
+# (event 1068) on the test PC. This script already waits for MySQL and starts
+# it when it is stopped. At boot NSSM restarts the backend if MySQL is not up
+# yet, so the dependency is not needed.
 
 # Remember where backend-err.log ends before the service starts, so a failure
 # below shows only the lines this start produced. Reading the last 30 lines of
@@ -430,8 +432,11 @@ Write-Host "nssm start (exit $($startResult.ExitCode)): $($startResult.Output)"
 # service or group failed to start") even when MySQL is running. The script
 # already confirmed MySQL is up, so drop the dependency and start again
 # instead of leaving the service stopped.
-if ($mysqlSvc -and ($startResult.Output -match 'dependency service or group failed to start')) {
-    Write-Host "The start was blocked by the MySQL dependency ($($mysqlSvc.Name)). Removing it and starting the service again..."
+# nssm output can contain NUL bytes between characters (UTF-16 read as ANSI),
+# so strip them and collapse spaces before matching the message text.
+$startText = (($startResult.Output -replace "`0", '') -replace '\s+', ' ')
+if ($startText -match 'dependency service or group failed to start') {
+    Write-Host "The start was blocked by the service dependency. Removing it and starting the service again..."
     Invoke-Nssm @('reset', $serviceName, 'DependOnService') | Out-Null
     $startResult = Invoke-Nssm @('start', $serviceName)
     Write-Host "nssm start (exit $($startResult.ExitCode)): $($startResult.Output)"
