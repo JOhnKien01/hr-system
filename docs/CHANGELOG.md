@@ -1,5 +1,10 @@
 # Implementation History (Changelog)
 
+## 2026-12-17 - Install result warning follows latest check; clearer success/fail messages; optional taskbar pin (1.3.21)
+
+- **Module:** `installer/hris.iss`, `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`; version files `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** latest test logs showed `install-service.ps1` reached healthy after about 40 seconds, but the final installer check could still warn because it ran before the backend was ready, while a later manual check passed. `hris.iss` now deletes the old `install-check.txt` before the check and treats success only when the exit code is 0 and the fresh report says `RESULT: PASS`; it shows a success dialog on pass and the warning dialog on fail, and the Launch checkbox stays available after pass. `install-service.ps1` now uses a .NET request for health checks so caught connection errors do not flood the transcript, and it overwrites `install-service.log` each run. `check-install.ps1` retries health for 20 seconds. The status text is shortened to `Still working... N s elapsed.` An optional task pins the app to the taskbar. `npm run installer:build` compiled and signed: `installer/output/DOTr-HRIS-Setup-1.3.21.exe` (278,500,768 bytes, `sha256:25ab9884cef06fd32939ea3fb6effa4744b767011518f629cde8b5e432536241`, `CN=jjcompany`). **Not verified:** not installed on the test PC.
+
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
 ## 2026-12-17 - Installer no longer ships Aiven logs/certs and installed env wins over machine env (1.3.20)
