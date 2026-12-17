@@ -36,6 +36,7 @@ import {
   getDropdownOptions,
   getServiceRecordHistory,
   getSuspensions,
+  getVacantPlantillaItems,
 } from "../api/employeeApi";
 
 import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
@@ -1132,22 +1133,29 @@ export default function EmployeesPage() {
     try {
       let fileContent = null;
 
+      // Vacant plantilla rows have no employee id, so only real employees have
+      // Service Record, Suspension and Leave data to load.
+      const loadable =
+        variant === "full"
+          ? list.filter((employee) => employee.employee_id != null)
+          : list;
+
       // Full Employee Data carries each employee's own Service Record and
       // Suspension history in BOTH formats — the same documents the profile
       // exports, so the PDF and the workbook hold the same records.
       const [serviceRecords, suspensions, leaveRecords] =
         variant === "full"
           ? await Promise.all([
-              loadServiceRecords(list),
-              loadSuspensionHistory(list),
-              loadLeaveRecords(list),
+              loadServiceRecords(loadable),
+              loadSuspensionHistory(loadable),
+              loadLeaveRecords(loadable),
             ])
           : [null, null, null];
 
       const leaveBalances =
         variant === "full"
           ? Object.fromEntries(
-              list.map((employee) => [
+              loadable.map((employee) => [
                 employee.employee_id,
                 leaveBalanceCache.current.get(employee.employee_id) ?? null,
               ]),
@@ -1160,6 +1168,14 @@ export default function EmployeesPage() {
           suspensions,
           leaveRecords,
           leaveBalances,
+          templateBytes:
+            variant === "core"
+              ? await fetchTemplateBuffer("Export-template.pdf")
+              : null,
+          plantillaTemplateBytes:
+            variant === "full"
+              ? await fetchTemplateBuffer("PLANTILLA EMPLOYEE.pdf")
+              : null,
         });
       } else if (format === "xlsx") {
         const result =
@@ -1212,6 +1228,20 @@ export default function EmployeesPage() {
     [exportRoster, exportEmployeeIds],
   );
 
+  // Vacant plantilla items shown after the picked employees in the Full
+  // Plantilla Employee Data export (plantilla information only, the rest blank).
+  const [vacantExportItems, setVacantExportItems] = useState([]);
+  const fullExportEmployees = useMemo(
+    () => [...selectedExportEmployees, ...vacantExportItems],
+    [selectedExportEmployees, vacantExportItems],
+  );
+
+  // The Summary (core) export also appends vacant plantilla items.
+  const coreExportEmployees = useMemo(
+    () => [...exportRoster, ...vacantExportItems],
+    [exportRoster, vacantExportItems],
+  );
+
   // The employees the preview shows. The list is refetched every 30 seconds
   // and the records come back as new objects even when nothing changed, so
   // the preview is keyed on the DATA (its signature) — a background refresh
@@ -1221,12 +1251,15 @@ export default function EmployeesPage() {
   // whole scope.
   const previewEmployees = useMemo(
     () =>
-      exportPreview?.categoryId === "full" ||
-      exportPreview?.categoryId === "service" ||
-      exportPreview?.categoryId === "leave"
-        ? selectedExportEmployees
-        : exportRoster,
-    [exportPreview?.categoryId, selectedExportEmployees, exportRoster],
+      exportPreview?.categoryId === "full"
+        ? fullExportEmployees
+        : exportPreview?.categoryId === "core"
+          ? coreExportEmployees
+          : exportPreview?.categoryId === "service" ||
+            exportPreview?.categoryId === "leave"
+          ? selectedExportEmployees
+          : exportRoster,
+    [exportPreview?.categoryId, fullExportEmployees, selectedExportEmployees, exportRoster],
   );
 
   // The Leave Record's header and ledger. The ledger is loaded when the export
@@ -1310,6 +1343,19 @@ export default function EmployeesPage() {
       // A new export starts with everyone in scope selected.
       setExportRoster(roster);
       setExportEmployeeIds(roster.map((employee) => employee.employee_id));
+
+      // The Full Plantilla and Summary exports also list the vacant plantilla items.
+      if (categoryId === "full" || categoryId === "core") {
+        try {
+          const vacant = await getVacantPlantillaItems();
+          setVacantExportItems(Array.isArray(vacant) ? vacant : []);
+        } catch (error) {
+          console.error("Failed to load vacant plantilla items for export:", error);
+          setVacantExportItems([]);
+        }
+      } else {
+        setVacantExportItems([]);
+      }
 
       if (categoryId === "service" && singleRecordEmployee) {
         setServiceRecordDetails(createServiceRecordDetails(singleRecordEmployee));
@@ -1407,20 +1453,24 @@ export default function EmployeesPage() {
         });
       }
 
-      // Full Plantilla Employee Data writes one table row per employee, so its
-      // preview is capped like the record sets: 25 rows until the user asks
-      // for all of them, and the download always carries the whole selection.
+      // Full Plantilla Employee Data writes one table row per employee (plus
+      // the vacant plantilla items), so its preview is capped like the record
+      // sets: 25 rows until the user asks for all of them, and the download
+      // always carries the whole selection.
       if (exportPreview?.categoryId === "full") {
-        const total = selectedExportEmployees.length;
+        const total = fullExportEmployees.length;
         const limit = previewAll ? total : PREVIEW_FORM_LIMIT;
-        const shown = selectedExportEmployees.slice(0, limit);
+        const shown = fullExportEmployees.slice(0, limit);
+        const shownEmployees = shown.filter(
+          (employee) => employee.employee_id != null,
+        );
 
         const [serviceRecords, suspensions, leaveRecords] = await Promise.all([
-          loadServiceRecords(shown, (done, count) =>
+          loadServiceRecords(shownEmployees, (done, count) =>
             onProgress?.(done, count, "loading"),
           ),
-          loadSuspensionHistory(shown),
-          loadLeaveRecords(shown),
+          loadSuspensionHistory(shownEmployees),
+          loadLeaveRecords(shownEmployees),
         ]);
 
         const blob = await exportEmployeeListPDF(shown, "full", {
@@ -1429,10 +1479,13 @@ export default function EmployeesPage() {
           suspensions,
           leaveRecords,
           leaveBalances: Object.fromEntries(
-            shown.map((employee) => [
+            shownEmployees.map((employee) => [
               employee.employee_id,
               leaveBalanceCache.current.get(employee.employee_id) ?? null,
             ]),
+          ),
+          plantillaTemplateBytes: await fetchTemplateBuffer(
+            "PLANTILLA EMPLOYEE.pdf",
           ),
           onProgress: (done, count) =>
             onProgress?.(done, count, "building"),
@@ -1451,11 +1504,15 @@ export default function EmployeesPage() {
         };
       }
 
-      return exportEmployeeListPDF(exportRoster, "core", { save: false });
+      return exportEmployeeListPDF(coreExportEmployees, "core", {
+        save: false,
+        templateBytes: await fetchTemplateBuffer("Export-template.pdf"),
+      });
     },
     [
       exportPreview,
       exportRoster,
+      fullExportEmployees,
       selectedExportEmployees,
       singleRecordEmployee,
       serviceRecordOf,
@@ -1519,7 +1576,7 @@ export default function EmployeesPage() {
         loadLeaveRecords(selectedExportEmployees),
       ]);
 
-      return fullEmployeeDataXlsxPreview(selectedExportEmployees, {
+      return fullEmployeeDataXlsxPreview(fullExportEmployees, {
         serviceRecords,
         suspensions,
         leaveRecords,
@@ -1534,11 +1591,12 @@ export default function EmployeesPage() {
 
     const template = await fetchTemplateBuffer(DATA_ONLY_TEMPLATE_NAME);
     return xlsxWorkbookPreview(
-      await buildEmployeeDataOnlyXLSX(template, exportRoster),
+      await buildEmployeeDataOnlyXLSX(template, coreExportEmployees),
     );
   }, [
     exportPreview,
     exportRoster,
+    fullExportEmployees,
     selectedExportEmployees,
     singleRecordEmployee,
     serviceRecordOf,
@@ -1617,7 +1675,11 @@ export default function EmployeesPage() {
 
     const variant = exportPreview?.categoryId === "full" ? "full" : "core";
     const list =
-      variant === "full" ? selectedExportEmployees : exportRoster;
+      variant === "full"
+        ? fullExportEmployees
+        : variant === "core"
+          ? coreExportEmployees
+          : exportRoster;
 
     const result = await handleExport(variant, format, list);
     return result ? { exported: true } : null;

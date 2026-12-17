@@ -144,6 +144,17 @@ export async function getDropdownOptions() {
   return response.json();
 }
 
+// Plantilla items with no active official holder, used by the Full Plantilla
+// Employee Data export to show vacant positions (plantilla data only).
+export async function getVacantPlantillaItems() {
+  const response = await apiFetch(`${API_URL}/employees/vacant-plantilla`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw await extractError(response);
+  const payload = await response.json();
+  return payload.data ?? payload;
+}
+
 // POST /employees — matches employeeController.createEmployee
 // Body:
 // {

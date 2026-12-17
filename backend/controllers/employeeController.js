@@ -362,6 +362,8 @@ const employeeQuery = `
     pl.plantilla_id, pl.item_number, pl.plantilla_year, pl.salary_grade,
     pos.position_id, pos.position_code, pos.position_title,
     ou.operating_unit_id, ou.operating_unit_name,
+    orgu.unit_code AS organizational_unit_code,
+    orgu.unit_name AS organizational_unit_name,
     pa.place_assignment_id AS place_id, pa.place_name,
     COALESCE(
       (
@@ -422,6 +424,7 @@ const employeeQuery = `
   LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
   LEFT JOIN positions pos ON pos.position_id = pl.position_id
   LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+  LEFT JOIN organizational_units orgu ON orgu.id = pl.organizational_unit_id
   ${currentServiceRecordJoin}
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
   LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
@@ -2149,6 +2152,59 @@ exports.getDropdownOptions = async (req, res) => {
     });
   } catch (err) {
     log.error('list_dropdowns_failed', { error: formatError(err) });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+  }
+};
+
+// =========================================================================
+// GET VACANT PLANTILLA ITEMS (Full Plantilla Employee Data export)
+// =========================================================================
+
+// Plantilla items with no active official employee holder. The rows use the
+// same plantilla field names as getAllEmployees so the Full Plantilla export
+// can put them in the same table, grouped by organizational unit, with the
+// plantilla information filled and the personal data left blank.
+exports.getVacantPlantillaItems = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT pl.plantilla_id,
+        pl.item_number, pl.plantilla_year, pl.salary_grade,
+        pos.position_id, pos.position_code, pos.position_title,
+        ou.operating_unit_id, ou.operating_unit_name,
+        orgu.unit_code AS organizational_unit_code,
+        orgu.unit_name AS organizational_unit_name,
+        pa.place_assignment_id AS place_id, pa.place_name,
+        ac.area_code_number AS area_code, ac.area_name,
+        atc.area_initial AS area_type_code, atc.area_type_name,
+        plv.position_level_initial AS position_level_code, plv.position_level_name,
+        ppa.attribute_value AS p_pa_attribute
+      FROM plantilla_information pl
+      JOIN positions pos ON pos.position_id = pl.position_id
+      LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+      LEFT JOIN organizational_units orgu ON orgu.id = pl.organizational_unit_id
+      LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+      LEFT JOIN area_code ac ON ac.area_id = pl.area_id
+      LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
+      LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
+      LEFT JOIN ppa_attribution ppa ON ppa.ppa_attribution_id = pl.ppa_attribution_id
+      WHERE pl.plantilla_id NOT IN (
+        SELECT oe.plantilla_id
+        FROM official_employment oe
+        JOIN personnel p ON p.personnel_id = oe.personnel_id
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+      )
+      ORDER BY orgu.unit_code, pos.position_code, pl.item_number
+    `);
+
+    res.json({
+      data: rows.map((row) => ({
+        ...row,
+        plantilla_item_no: plantillaNumber(row),
+        vacant: true,
+      })),
+    });
+  } catch (err) {
+    log.error('list_vacant_plantilla_failed', { error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };

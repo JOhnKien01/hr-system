@@ -14,64 +14,80 @@ import { maidenNameForExport } from "./employeeExport.js";
 import { showError } from "./toast.js";
 
 // Full Plantilla Employee Data export, built by filling the official
-// FULL_DATA_INFO.xlsx template: one row per employee under the template's
-// own grouped headers (rows 8-10). The template carries the column widths,
-// fonts, borders and merged headers; only the data rows (from row 11 down)
-// are written here.
+// FULL_DATA_INFO.xlsx template: one block per organizational unit, made of a
+// unit-code row, a count + unit-name row, then one row per employee under the
+// template's own grouped headers (rows 8-10), which are moved up to rows 1-3
+// (the blank rows above them are removed). The template carries the column
+// widths, fonts, borders and merged headers; the data rows are written here
+// from the template's own sample rows (11-13) so the group rows keep their
+// look.
 
 export const FULL_PLANTILLA_TEMPLATE_NAME = "FULL_DATA_INFO.xlsx";
 
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
 const STYLES_PATH = "xl/styles.xml";
-const FIRST_ROW = 11;
+const FIRST_ROW = 6;
+const TOTAL_CELL_REF = "B5";
+const HEADER_FIRST_ROW = 8;
+const HEADER_LAST_ROW = 10;
+const HEADER_ROW_SHIFT = 5;
+const TEMPLATE_CODE_ROW = 11;
+const TEMPLATE_NAME_ROW = 12;
+const TEMPLATE_NUMBER_ROW = 13;
 const LINE_HEIGHT = 15;
 
-// Column A → AL, in template order. `width` follows the template's column
+// Column A -> AN, in template order. `width` follows the template's column
 // widths so the wrapped row height matches the visible cell.
-const COLUMNS = [
-  { width: 20.78 }, // A NUMBER
-  { width: 30.78 }, // B PLANTILLA ITEM NUMBER
-  { width: 30.78 }, // C POSITION TITLE
-  { width: 30.78 }, // D SG
-  { width: 30.78 }, // E STEP
-  { width: 30.78 }, // F CODE
-  { width: 30.78 }, // G TYPE
-  { width: 30.78 }, // H LEVEL
-  { width: 30.78 }, // I P/P/A ATTRIBUTION
-  { width: 30.78 }, // J OPERATING UNIT
-  { width: 30.78 }, // K PLACE OF ASSIGNMENT
-  { width: 30.78 }, // L Full Name
-  { width: 30.78 }, // M Last Name
-  { width: 30.78 }, // N First Name
-  { width: 30.78 }, // O Middle Name
-  { width: 30.78 }, // P Maiden Name
-  { width: 30.78 }, // Q Sex
-  { width: 30.78 }, // R Date of Birth
-  { width: 30.78 }, // S Birthplace
-  { width: 30.78 }, // T Civil Status
-  { width: 30.78 }, // U Citizenship
-  { width: 30.78 }, // V TIN
-  { width: 30.78 }, // W Eligibility
-  { width: 30.78 }, // X Original Appointment
-  { width: 30.78 }, // Y Last Promotion
-  { width: 30.78 }, // Z Employment Status
-  { width: 30.78 }, // AA EMAIL ADDRESS
-  { width: 30.78 }, // AB MOBILE NUMBER
-  { width: 30.78 }, // AC RESIDENTIAL ADDRESS
-  { width: 15.78 }, // AD START DATE
-  { width: 15.78 }, // AE END DATE
-  { width: 25.55 }, // AF TOTAL SUSPENSION IN MONTHS
-  { width: 15.78 }, // AG REMARKS
-  { width: 20.78 }, // AH VACATION LEAVE
-  { width: 20.78 }, // AI SICK LEAVE
-  { width: 20.78 }, // AJ FL/ML
-  { width: 20.78 }, // AK SPL
-  { width: 20.78 }, // AL WELLNESS LEAVE
+const DATA_WIDTHS = [
+  30.78, // D PLANTILLA ITEM NUMBER
+  30.78, // E POSITION TITLE
+  30.78, // F SG
+  30.78, // G STEP
+  30.78, // H CODE
+  30.78, // I TYPE
+  30.78, // J LEVEL
+  30.78, // K P/P/A ATTRIBUTION
+  30.78, // L OPERATING UNIT
+  30.78, // M PLACE OF ASSIGNMENT
+  30.78, // N Full Name
+  30.78, // O Last Name
+  30.78, // P First Name
+  30.78, // Q Middle Name
+  30.78, // R Maiden Name
+  30.78, // S Sex
+  30.78, // T Date of Birth
+  30.78, // U Birthplace
+  30.78, // V Civil Status
+  30.78, // W Citizenship
+  30.78, // X TIN
+  35.78, // Y Eligibility
+  30.78, // Z Original Appointment
+  30.78, // AA Last Promotion
+  30.78, // AB Employment Status
+  30.78, // AC EMAIL ADDRESS
+  30.78, // AD MOBILE NUMBER
+  30.78, // AE RESIDENTIAL ADDRESS
+  15.78, // AF START DATE
+  15.78, // AG END DATE
+  25.55, // AH TOTAL SUSPENSION IN MONTHS
+  15.78, // AI REMARKS
+  20.78, // AJ VACATION LEAVE
+  20.78, // AK SICK LEAVE
+  20.78, // AL FL/ML
+  20.78, // AM SPL
+  20.78, // AN WELLNESS LEAVE
 ];
 
-// The cell format each template column carries (from the template's cols).
-const BASE_STYLES = [
-  3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 6, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3,
+const COLUMN_WIDTHS = [8.89, 20.78, 50.44, ...DATA_WIDTHS];
+
+const COLUMNS = COLUMN_WIDTHS.map((width) => ({ width }));
+const COLUMN_COUNT = COLUMNS.length;
+
+// The cell format each template column carries for an employee row (D-AN, from
+// the template's cols); column A is the template's bold number cell, and the
+// empty B/C cells reuse the template's B/C border format.
+const DATA_BASE_STYLES = [
+  4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 6, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3,
   5, 3, 3, 5, 3, 3, 34, 5, 8, 8, 8, 8, 8,
 ];
 
@@ -167,7 +183,63 @@ function leaveValues(balances = {}) {
   ];
 }
 
-export function fullPlantillaRowValues(employee, index, related = {}) {
+const normalizeUnitCode = (code) => {
+  const value = String(code ?? "").trim();
+  if (!value) return "";
+  return value.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+};
+
+// The unit code as the template's 0.0000 number format shows it (44 → 44.0000).
+export function organizationalUnitCodeText(code) {
+  const value = normalizeUnitCode(code);
+  if (!value) return "";
+  const num = Number(value);
+  return Number.isFinite(num) ? num.toFixed(4) : value;
+}
+
+// "44 Cordillera Administrative Region (DOTr - CAR)" — the unit number and
+// name on one line.
+export function organizationalUnitLabel(employee = {}) {
+  const code = normalizeUnitCode(employee.organizational_unit_code ?? employee.unit_code);
+  const name = String(employee.organizational_unit_name ?? employee.unit_name ?? "").trim();
+  if (code && name) return `${code} ${name}`;
+  if (name) return name;
+  if (code) return code;
+  return "Unassigned";
+}
+
+// Splits the employees into organizational-unit groups ordered by unit code,
+// keeping the caller's employee order inside each group.
+export function fullPlantillaGroups(employees = []) {
+  const groups = new Map();
+
+  employees.forEach((employee) => {
+    const code = normalizeUnitCode(employee?.organizational_unit_code ?? employee?.unit_code);
+    const name = String(employee?.organizational_unit_name ?? employee?.unit_name ?? "").trim();
+    const key = `${code}\u0001${name}`;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        code,
+        name,
+        label: organizationalUnitLabel(employee),
+        entries: [],
+      });
+    }
+    groups.get(key).entries.push({ employee });
+  });
+
+  return [...groups.values()].sort((a, b) => {
+    if (!a.code !== !b.code) return a.code ? -1 : 1;
+    const byCode = a.code.localeCompare(b.code, undefined, { numeric: true });
+    if (byCode) return byCode;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+// One row of the template (columns A-AN): the number within the unit group,
+// blank TOTAL / OFFICE / DIVISION cells, then the 37 plantilla values.
+export function fullPlantillaRowValues(employee, position, related = {}) {
   const id = employee.employee_id;
   const suspensions =
     related.suspensions?.[id] ?? employee.suspension ?? [];
@@ -175,7 +247,9 @@ export function fullPlantillaRowValues(employee, index, related = {}) {
   const balances = related.leaveBalances?.[id] ?? null;
 
   return [
-    String(index + 1),
+    String(position + 1),
+    "",
+    "",
     employee.plantilla_item_no ?? "",
     employee.position_title ?? "",
     employee.salary_grade ?? "",
@@ -250,6 +324,63 @@ function addWrappedStyles(stylesXml, baseIds) {
   return { xml, map };
 }
 
+// Adds a no-fill copy of each given cell format, so a column loses its
+// template fill colour (the TOTAL SUSPENSION IN MONTHS column).
+function addNoFillStyles(stylesXml, baseIds) {
+  const block = /<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/.exec(stylesXml);
+  if (!block) return { xml: stylesXml, map: {} };
+
+  const formats = block[2].match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) ?? [];
+  let count = Number(block[1]);
+  const map = {};
+  const added = [];
+
+  for (const baseId of [...new Set(baseIds)]) {
+    if (baseId === undefined || baseId === null) continue;
+    const base = formats[Number(baseId)];
+    if (!base) continue;
+    map[Number(baseId)] = count;
+    added.push(
+      base
+        .replace(/\sfillId="\d+"/, ' fillId="0"')
+        .replace(/\sapplyFill="[^"]*"/, ""),
+    );
+    count += 1;
+  }
+
+  const xml = stylesXml.replace(
+    block[0],
+    `<cellXfs count="${count}">${block[2]}${added.join("")}</cellXfs>`,
+  );
+  return { xml, map };
+}
+
+// Style id of every cell in one template row, keyed by column letter.
+function rowCellStyles(xml, rowNumber) {
+  const row = new RegExp(
+    `<row\\b[^>]*\\br="${rowNumber}"[^>]*>([\\s\\S]*?)<\\/row>`,
+  ).exec(xml);
+  const map = {};
+  if (!row) return map;
+  for (const cell of row[1].matchAll(/<c\b[^>]*\br="([A-Z]+)\d+"[^>]*>/g)) {
+    const style = /\bs="(\d+)"/.exec(cell[0]);
+    if (style) map[cell[1]] = Number(style[1]);
+  }
+  return map;
+}
+
+const numberCell = (ref, style, value) =>
+  `<c r="${ref}" s="${style}" t="n"><v>${Number(value)}</v></c>`;
+
+// The unit-code cell uses the template's 0.0000 number format, so a numeric
+// code is written as a number (44 → 44.0000) and anything else as text.
+function unitCodeCell(ref, style, code) {
+  const value = normalizeUnitCode(code);
+  if (!value) return `<c r="${ref}" s="${style}"/>`;
+  if (Number.isFinite(Number(value))) return numberCell(ref, style, Number(value));
+  return cellXml(ref, style, value);
+}
+
 export async function buildFullPlantillaXLSX(
   templateBuffer,
   employees = [],
@@ -258,43 +389,151 @@ export async function buildFullPlantillaXLSX(
   const zip = await JSZip.loadAsync(templateBuffer);
   let xml = await zip.file(SHEET_PATH).async("string");
 
+  // The template's own sample group rows (11-13) give the styles of the unit
+  // code row, the count + unit name row and the number column.
+  const codeStyles = rowCellStyles(xml, TEMPLATE_CODE_ROW);
+  const nameStyles = rowCellStyles(xml, TEMPLATE_NAME_ROW);
+  const numberStyle = rowCellStyles(xml, TEMPLATE_NUMBER_ROW).A ?? 47;
+  const employeeBaseStyles = [numberStyle, 4, 4, ...DATA_BASE_STYLES];
+  // Column AH (index 33) is TOTAL SUSPENSION IN MONTHS; its fill is removed
+  // from the group and employee rows (the header keeps the template colour).
+  const AH_COLUMN = 33;
+  const codeAhStyle = codeStyles.AH ?? 3;
+  const nameAhStyle = nameStyles.AH ?? 53;
+
+  const nameStyleC = nameStyles.C ?? 52;
   const stylesFile = zip.file(STYLES_PATH);
   const stylesXml = stylesFile ? await stylesFile.async("string") : "";
-  const wrapped = stylesXml ? addWrappedStyles(stylesXml, BASE_STYLES) : { xml: "", map: {} };
-  if (stylesFile && wrapped.xml) {
-    zip.file(STYLES_PATH, forceArial(wrapped.xml));
+  let wrappedMap = {};
+  let noFillMap = {};
+  if (stylesXml) {
+    const wrapped = addWrappedStyles(stylesXml, [...employeeBaseStyles, nameStyleC]);
+    wrappedMap = wrapped.map;
+    const ahDataStyle = wrappedMap[employeeBaseStyles[AH_COLUMN]] ?? employeeBaseStyles[AH_COLUMN];
+    const plain = addNoFillStyles(wrapped.xml, [
+      codeAhStyle,
+      nameAhStyle,
+      ahDataStyle,
+    ]);
+    noFillMap = plain.map;
+    if (stylesFile) {
+      zip.file(STYLES_PATH, forceArial(plain.xml));
+    }
   }
 
-  // Drop the template's blank sample data row(s); rows 1-10 are the header.
-  xml = xml.replace(/<row r="(\d+)"[\s\S]*?<\/row>/g, (row, rowNum) =>
-    Number(rowNum) >= FIRST_ROW ? "" : row,
+  // Keep only the template's header rows (8-10) and move them to rows 1-3,
+  // dropping the blank rows above the header and the sample data rows.
+  xml = xml.replace(
+    /<row\b([^>]*)>([\s\S]*?)<\/row>/g,
+    (row, attrs, body) => {
+      const rowNum = Number(/\br="(\d+)"/.exec(attrs)?.[1]);
+      if (rowNum < HEADER_FIRST_ROW || rowNum > HEADER_LAST_ROW) return "";
+      const newRow = rowNum - HEADER_ROW_SHIFT;
+      const newAttrs = attrs.replace(/\br="\d+"/, `r="${newRow}"`);
+      const newBody = body.replace(/<c\b[^>]*>/g, (cell) =>
+        cell.replace(/\br="([A-Z]+)\d+"/, (_, col) => `r="${col}${newRow}"`),
+      );
+      return `<row${newAttrs}>${newBody}</row>`;
+    },
+  );
+  xml = xml.replace(/<mergeCell ref="([^"]+)"\/>/g, (_, ref) => {
+    const shifted = ref.replace(
+      /([A-Z]+)(\d+)/g,
+      (_, col, n) => `${col}${Number(n) - HEADER_ROW_SHIFT}`,
+    );
+    return `<mergeCell ref="${shifted}"/>`;
+  });
+  xml = xml
+    .replace(/topLeftCell="[^"]*"/, 'topLeftCell="A1"')
+    .replace(/<selection[^>]*\/>/, '<selection activeCell="A6" sqref="A6"/>');
+
+  // The TOTAL cell above the table carries the count of the exported rows.
+  xml = xml.replace(
+    new RegExp(`(<c r="${TOTAL_CELL_REF}"[^>]*>)[\\s\\S]*?(<\\/c>)`),
+    `$1<v>${employees.length}</v>$2`,
   );
 
-  const rows = employees.map((employee, index) => {
-    const r = FIRST_ROW + index;
-    const values = fullPlantillaRowValues(employee, index, related);
-    const lines = Math.max(
-      1,
-      ...COLUMNS.map(({ width }, col) =>
-        wrapLines(String(values[col] ?? ""), Math.round(width * 0.9)),
-      ),
+  const rows = [];
+  let rowNumber = FIRST_ROW;
+
+  for (const group of fullPlantillaGroups(employees)) {
+    // Unit-code row: the code sits in the OFFICE / DIVISION column.
+    const codeRow = rowNumber;
+    rowNumber += 1;
+    const codeCells = COLUMNS.map((_, col) => {
+      const letter = columnLetter(col);
+      const ref = `${letter}${codeRow}`;
+      const fallback = col === 0 ? 47 : col === 1 ? 48 : col === 2 ? 50 : 3;
+      let style = codeStyles[letter] ?? fallback;
+      if (col === AH_COLUMN) style = noFillMap[style] ?? style;
+      return col === 2
+        ? unitCodeCell(ref, style, group.code)
+        : `<c r="${ref}" s="${style}"/>`;
+    }).join("");
+    rows.push(
+      `<row r="${codeRow}" spans="1:${COLUMN_COUNT}" x14ac:dyDescent="0.25">${codeCells}</row>`,
     );
 
-    const cells = COLUMNS.map((_, col) => {
-      const style = wrapped.map[BASE_STYLES[col]] ?? BASE_STYLES[col];
-      const ref = `${columnLetter(col)}${r}`;
-      return cellXml(ref, style, values[col] ?? "");
+    // Count + unit-name row: the unit's employee count under TOTAL and the
+    // unit name under OFFICE / DIVISION. The name cell wraps and the row
+    // height follows the wrapped lines, so a long unit name is fully shown.
+    const groupName = group.name || group.label;
+    const nameRow = rowNumber;
+    rowNumber += 1;
+    const nameLines = Math.max(
+      1,
+      wrapLines(groupName, Math.round(COLUMN_WIDTHS[2] * 0.9)),
+    );
+    const nameCells = COLUMNS.map((_, col) => {
+      const letter = columnLetter(col);
+      const ref = `${letter}${nameRow}`;
+      const fallback = col === 0 ? 51 : col === 1 ? 62 : col === 2 ? 52 : 53;
+      let style = nameStyles[letter] ?? fallback;
+      if (col === AH_COLUMN) style = noFillMap[style] ?? style;
+      if (col === 1) return numberCell(ref, style, group.entries.length);
+      if (col === 2) {
+        const wrapped = wrappedMap[nameStyleC] ?? style;
+        return cellXml(ref, wrapped, groupName);
+      }
+      return `<c r="${ref}" s="${style}"/>`;
     }).join("");
+    rows.push(
+      `<row r="${nameRow}" spans="1:${COLUMN_COUNT}" ht="${nameLines * LINE_HEIGHT}" customHeight="1" x14ac:dyDescent="0.25">${nameCells}</row>`,
+    );
 
-    return `<row r="${r}" spans="1:38" ht="${lines * LINE_HEIGHT}" customHeight="0" x14ac:dyDescent="0.25">${cells}</row>`;
-  });
+    let position = 0;
+    for (const { employee } of group.entries) {
+      const r = rowNumber;
+      rowNumber += 1;
+      const values = fullPlantillaRowValues(employee, position, related);
+      position += 1;
+      const lines = Math.max(
+        1,
+        ...COLUMNS.map(({ width }, col) =>
+          wrapLines(String(values[col] ?? ""), Math.round(width * 0.9)),
+        ),
+      );
+
+      const cells = COLUMNS.map((_, col) => {
+        const base = employeeBaseStyles[col];
+        let style = wrappedMap[base] ?? base;
+        if (col === AH_COLUMN) style = noFillMap[style] ?? style;
+        const ref = `${columnLetter(col)}${r}`;
+        return cellXml(ref, style, values[col] ?? "");
+      }).join("");
+
+      rows.push(
+        `<row r="${r}" spans="1:${COLUMN_COUNT}" ht="${lines * LINE_HEIGHT}" customHeight="0" x14ac:dyDescent="0.25">${cells}</row>`,
+      );
+    }
+  }
 
   xml = xml.replace("</sheetData>", `${rows.join("")}</sheetData>`);
 
-  const lastRow = FIRST_ROW + Math.max(0, employees.length - 1);
+  const lastRow = rowNumber - 1;
   xml = xml.replace(
     /<dimension ref="[^"]+"/,
-    `<dimension ref="A1:AL${Math.max(FIRST_ROW, lastRow)}"`,
+    `<dimension ref="A1:AN${Math.max(FIRST_ROW, lastRow)}"`,
   );
 
   zip.file(SHEET_PATH, xml);

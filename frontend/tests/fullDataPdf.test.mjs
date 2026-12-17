@@ -99,7 +99,6 @@ test("the full export prints the FULL_DATA_INFO template columns and the employe
     "PLANTILLA INFORMATION",
     "PERSONAL INFORMATION",
     "APPOINTMENT INFORMATION",
-    "CONTACT INFORMATION",
     "SUSPENSION RECORDS",
     "LEAVE RECORDS",
     "TOTAL SUSPENSION IN MONTHS",
@@ -118,6 +117,16 @@ test("the full export prints the FULL_DATA_INFO template columns and the employe
   assert.ok(text.includes("Male"), "the sex must be printed");
   assert.ok(text.includes("Permanent"), "the employment status must be printed");
   assert.ok(text.includes("14 days"), "the suspension total must be printed");
+  assert.ok(
+    !text.includes("CONTACT INFORMATION"),
+    "the contact information group must not be printed",
+  );
+  assert.ok(!text.includes("EMAIL ADDRESS"), "the email column must not be printed");
+  assert.ok(!text.includes("MOBILE NUMBER"), "the mobile column must not be printed");
+  assert.ok(
+    !text.includes("RESIDENTIAL ADDRESS"),
+    "the address column must not be printed",
+  );
 });
 
 test("the employee id is not printed in the export", async () => {
@@ -132,14 +141,14 @@ test("a long record wraps instead of losing its values", async () => {
   const { doc } = await build([LONG_EMPLOYEE]);
   const text = await wholeText(doc);
 
-  assert.ok(
-    text.includes("Magallanes Drive, Camp 6, Baguio City, Benguet, 2600"),
-    "the long address must be printed",
-  );
   const compact = text.replace(/\s+/g, "");
   assert.ok(
     compact.includes("SupervisingTransportationDevelopmentOfficerIII"),
     "the long position must be printed",
+  );
+  assert.ok(
+    compact.includes("CordilleraAdministrativeRegion"),
+    "the long operating unit must be printed",
   );
 });
 
