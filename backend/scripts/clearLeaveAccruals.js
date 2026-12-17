@@ -39,7 +39,6 @@ async function main() {
     host: process.env.DB_HOST,
     port: process.env.DB_PORT,
     database: process.env.DB_NAME,
-    ...(process.env.DB_SSL_CA ? { ssl: { ca: require('fs').readFileSync(process.env.DB_SSL_CA) } } : {}),
   });
 
   const conn = await pool.getConnection();

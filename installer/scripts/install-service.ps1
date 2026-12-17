@@ -66,6 +66,13 @@ function Set-EnvValue {
     return $true
 }
 
+function Remove-RemoteDbEnvKeys {
+    param([string]$EnvFile)
+    if (-not (Test-Path $EnvFile)) { return }
+    $lines = @(Get-Content -Path $EnvFile -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*(DB_SSL_CA|AIVEN[A-Z0-9_]*)\s*=' })
+    Set-Content -Path $EnvFile -Value $lines -Encoding ASCII
+}
+
 # Self-heal a missing SESSION_SECRET / BACKUP_ENCRYPTION_KEY before starting,
 # so the backend does not refuse to load and leave the service in a restart loop.
 $envLines = @(Get-Content $EnvFile -ErrorAction SilentlyContinue)
@@ -274,12 +281,13 @@ $settingsPath = Join-Path $configDir 'db-settings.json'
 $dataRoot = Split-Path -Parent $configDir
 
 # The installed app must use its own environment, never the developer's
-# repository paths or a remote (Aiven) database. Rewrite the machine-specific
-# keys on every service install/repair before any login test runs.
+# repository paths or a remote database. Rewrite the machine-specific keys on
+# every service install/repair before any login test runs.
 Set-EnvValue -EnvFile $EnvFile -Key 'ENV_FILE' -Value $EnvFile | Out-Null
 Set-EnvValue -EnvFile $EnvFile -Key 'BACKUP_DIR' -Value (Join-Path $dataRoot 'Backups') | Out-Null
 Set-EnvValue -EnvFile $EnvFile -Key 'LOG_FILE' -Value (Join-Path $LogsDir 'backend.log') | Out-Null
-Set-EnvValue -EnvFile $EnvFile -Key 'DB_SSL_CA' -Value '' | Out-Null
+Set-EnvValue -EnvFile $EnvFile -Key 'DB_HOST' -Value 'localhost' | Out-Null
+Remove-RemoteDbEnvKeys -EnvFile $EnvFile
 if (Test-Path -LiteralPath $settingsPath) {
     try {
         $dbSettings = Get-Content -Path $settingsPath -Raw | ConvertFrom-Json
@@ -288,7 +296,6 @@ if (Test-Path -LiteralPath $settingsPath) {
         $appUser = if ($dbSettings.AppUser) { [string]$dbSettings.AppUser } elseif ($dbSettings.User) { [string]$dbSettings.User } else { '' }
         $appPass = if ($null -ne $dbSettings.AppPassword) { [string]$dbSettings.AppPassword } elseif ($null -ne $dbSettings.Password) { [string]$dbSettings.Password } else { '' }
         if ($appUser) {
-            Set-EnvValue -EnvFile $EnvFile -Key 'DB_HOST' -Value 'localhost' | Out-Null
             Set-EnvValue -EnvFile $EnvFile -Key 'DB_USER' -Value $appUser | Out-Null
             Set-EnvValue -EnvFile $EnvFile -Key 'DB_PASSWORD' -Value $appPass | Out-Null
         }
@@ -404,7 +411,7 @@ Write-Host "nssm install: $($install.Output)"
 if ($install.ExitCode -ne 0) { throw "nssm install failed (exit $($install.ExitCode)): $($install.Output)" }
 
 Invoke-Nssm @('set', $serviceName, 'AppDirectory', $AppDir) | Out-Null
-Invoke-Nssm @('set', $serviceName, 'AppEnvironmentExtra', 'ELECTRON_RUN_AS_NODE=1', "ENV_FILE=$EnvFile") | Out-Null
+Invoke-Nssm @('set', $serviceName, 'AppEnvironmentExtra', 'ELECTRON_RUN_AS_NODE=1', "ENV_FILE=$EnvFile", 'DB_HOST=localhost') | Out-Null
 Invoke-Nssm @('set', $serviceName, 'AppStdout', (Join-Path $LogsDir 'backend-out.log')) | Out-Null
 Invoke-Nssm @('set', $serviceName, 'AppStderr', (Join-Path $LogsDir 'backend-err.log')) | Out-Null
 Invoke-Nssm @('set', $serviceName, 'AppRotateFiles', '1') | Out-Null

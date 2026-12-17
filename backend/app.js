@@ -5,6 +5,7 @@ const fs = require('node:fs');
 // server starts the same way from the repo root or from backend/.
 require('dotenv').config({
   path: path.resolve(__dirname, process.env.ENV_FILE || '.env.local'),
+  override: true,
 });
 
 const express = require('express');
@@ -113,7 +114,7 @@ app.get('/api/health', async (req, res) => {
 // Fail fast: an unset session secret means every session is guessable, so the
 // server refuses to start rather than silently running with a hardcoded one.
 if (!process.env.SESSION_SECRET) {
-  throw new Error('SESSION_SECRET is not set. Add it to the selected env file (.env.local / .env.test / .env.aiven) (openssl rand -hex 32), never a default value.');
+  throw new Error('SESSION_SECRET is not set. Add it to the selected env file (.env.local / .env.test) (openssl rand -hex 32), never a default value.');
 }
 
 // Sessions live in MySQL (utils/sessionStore.js) so a backend restart keeps

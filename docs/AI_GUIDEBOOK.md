@@ -134,7 +134,7 @@ Frontend (`frontend/`, ESM, Vite):
 
 - 🟠 Git-safety, commit-request, commit-message, unrelated-change and uncommitted-change rules are owned by [AGENTS.md](../AGENTS.md) §Git safety; do not duplicate them here.
 - 🟠 Branch workflow uses PRs (`backend` and `frontend` branches merged by PR, per git history).
-- 🔴 Never commit secrets/env files or generated artifacts: `backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear; see [SECURITY_RULES.md](SECURITY_RULES.md) §Environment variables.
+- 🔴 Never commit secrets/env files or generated artifacts: `backend/.env.local`, `backend/.env.test`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear; see [SECURITY_RULES.md](SECURITY_RULES.md) §Environment variables.
 - 🟠 Root `opencode.json` is machine-local (per `.gitignore`); shared agent config lives in `.opencode/` (committed) — see §14.
 
 ## 13. Documentation maintenance

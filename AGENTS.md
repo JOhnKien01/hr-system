@@ -45,8 +45,8 @@ Details, verified commands, and troubleshooting: [docs/ENVIRONMENT_GUIDE.md](doc
   server never requires touching them.
 - 🔴 **Verify the active database before any command that reads or writes data.** `ENV_FILE`
   selects the env file relative to `backend/`; unset means `backend/.env.local` → local `hris`,
-  which holds live office data, not a sandbox. `.env.aiven` is remote production; `.env.test` is
-  the disposable `hris_test`. The MySQL port does not identify the instance.
+  which holds live office data, not a sandbox. `.env.test` is the disposable `hris_test`. The
+  MySQL port does not identify the instance.
 - 🔴 **Backend startup applies pending migrations automatically** (`utils/autoMigrate.js`), so
   starting the dev backend against a live database alters it. `npm run seed` writes through the
   API, and `npm run reset*` deletes personnel data from the selected database.
@@ -98,7 +98,7 @@ Skill selection and invocation must happen before performing the requested work.
 
 ## Database protection (CRITICAL)
 
-- Before any database command, state the env file that will load (`ENV_FILE` unset ⇒ `.env.local`), its `DB_HOST`/`DB_PORT`/`DB_NAME`, and whether the target is `hris_test`, local live `hris`, Aiven, or the installed production database. Never print credentials. See [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) §Database safety.
+- Before any database command, state the env file that will load (`ENV_FILE` unset ⇒ `.env.local`),   its `DB_HOST`/`DB_PORT`/`DB_NAME`, and whether the target is `hris_test`, local live `hris`, or the installed production database. Never print credentials. See [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) §Database safety.
 - Inspect the real schema (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md), or query `information_schema` against the configured DB) before modifying database-related code.
 - Preserve existing relationships, foreign keys, constraints, indexes, and triggers.
 - Never overwrite historical records — service records, contract service records, audit/system logs, and certificate history are append-only by design. Employment changes (promotions, step increments, renewals) append a new record and close the previous one. Service-record corrections are allowed only with a stored reason plus before/after audit (`service_record_audit`), and an erroneous entry is **voided** (`voided_at`), never physically deleted.
@@ -109,7 +109,7 @@ Skill selection and invocation must happen before performing the requested work.
 
 ## Security (CRITICAL)
 
-- Never expose credentials, tokens, or secrets in code, logs, reports, or commits. Real env files (`backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`) are gitignored — never track them.
+- Never expose credentials, tokens, or secrets in code, logs, reports, or commits. Real env files (`backend/.env.local`, `backend/.env.test`, `frontend/.env`) are gitignored — never track them.
 - Preserve the session-cookie authentication (passport + MySQL-backed sessions) and all `requireSession` guards. Never bypass server-side permission checks.
 - Validate input on the server even when the frontend validates (see `backend/middleware/validators.js` + `validate.js`, and inline checks in auth routes).
 - Continue using the established response conventions: errors as `{ error }`, validation failures as `{ error, fields }`.

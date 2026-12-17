@@ -199,6 +199,18 @@ function Set-EnvValues {
     return ,$result.ToArray()
 }
 
+# Remove remote-database keys that older builds or a developer setup could
+# leave in .env. The installed app uses local MySQL only.
+function Remove-RemoteDbEnvKeys {
+    param([string[]]$Lines)
+    $result = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $Lines) {
+        if ($line -match '^\s*(DB_SSL_CA|AIVEN[A-Z0-9_]*)\s*=') { continue }
+        $result.Add($line)
+    }
+    return ,$result.ToArray()
+}
+
 # Locate mysqldump.exe: the folder recorded by setup-database.ps1, the usual
 # MySQL install folders, the installer registry record, then PATH. The backend
 # needs it to make backup and safety-backup files.
@@ -321,9 +333,9 @@ if (Test-Path $envPath) {
         Write-Host "Set MYSQLDUMP_PATH in .env to $detectedDump."
     }
     # Every install owns its configuration. An old .env (for example from a dev
-    # or Aiven setup) could still point at a remote database, the developer's
-    # project folder, or keep DB_SSL_CA. Rewrite the machine-specific keys to
-    # this installation: local MySQL from db-settings.json, files under
+    # or remote setup) could still point at another database, the developer's
+    # project folder, or keep remote SSL keys. Rewrite the machine-specific keys
+    # to this installation: local MySQL from db-settings.json, files under
     # ProgramData\HRIS, and this .env file itself. Secrets and operator settings
     # stay as they are.
     $logFileValue = Join-Path $LogsDir 'backend.log'
@@ -331,16 +343,16 @@ if (Test-Path $envPath) {
         ENV_FILE    = $envPath
         BACKUP_DIR  = $BackupsDir
         LOG_FILE    = $logFileValue
-        DB_SSL_CA   = ''
+        DB_HOST     = 'localhost'
     }
     if ($hasDbSettings -and $MySqlName -and $MySqlUser) {
-        $forced['DB_HOST']     = 'localhost'
         $forced['DB_PORT']     = $MySqlPort
         $forced['DB_NAME']     = $MySqlName
         $forced['DB_USER']     = $MySqlUser
         $forced['DB_PASSWORD'] = $MySqlPassword
     }
     $forcedLines = Set-EnvValues -Lines @(Get-Content $envPath) -Values $forced
+    $forcedLines = Remove-RemoteDbEnvKeys -Lines $forcedLines
     Set-Content -Path $envPath -Value $forcedLines -Encoding ASCII
     Write-Host 'Set the installed database, env file and data paths in .env (local install values).'
     # Secrets typed on the setup page replace the stored ones; a blank field was
