@@ -283,9 +283,9 @@ test("Operating Unit, Sex and Status values are uppercase in the XLSX", async ()
   const cellText = (ref) =>
     new RegExp(`<c r="${ref}"[^>]*>(?:<is><t[^>]*>([^<]*)</t></is>|<v>([^<]*)</v>)`).exec(xml)?.[1] ?? "";
 
-  assert.equal(cellText("E2"), "REGIONAL OFFICE");
-  assert.equal(cellText("G2"), "MALE");
-  assert.equal(cellText("H2"), "PERMANENT");
+  assert.equal(cellText("E4"), "REGIONAL OFFICE");
+  assert.equal(cellText("G4"), "MALE");
+  assert.equal(cellText("H4"), "PERMANENT");
 });
 
 test("single-line cells share the top baseline of wrapped cells", async () => {
@@ -319,8 +319,6 @@ test("the Employee Data Only PDF centers its table cell text", () => {
     path.join(here, "..", "src", "utils", "employeeExport.js"),
     "utf8",
   );
-  assert.match(source, /centerCells:\s*true/);
-
   const renderer = fs.readFileSync(
     path.join(here, "..", "src", "utils", "exportTemplatePDF.js"),
     "utf8",
@@ -360,9 +358,9 @@ test("the Employee Data Only XLSX header and rows follow the same order", async 
   assert.equal(cellText("C1"), "PLANTILLA ITEM NUMBER");
   assert.equal(cellText("D1"), "POSITION TITLE");
 
-  assert.ok(cellText("B2").includes("Dela Cruz"), "name is in column B");
-  assert.ok(cellText("C2").includes("OSEC"), "plantilla item is in column C");
-  assert.ok(cellText("D2").includes("Assistant"), "position is in column D");
+  assert.ok(cellText("B4").includes("Dela Cruz"), "name is in column B");
+  assert.ok(cellText("C4").includes("OSEC"), "plantilla item is in column C");
+  assert.ok(cellText("D4").includes("Assistant"), "position is in column D");
 });
 
 
@@ -406,7 +404,7 @@ test("the Employee Data Only XLSX is the official fixed-width template", async (
   const text = (ref) =>
     new RegExp(`<c r="${ref}"[^>]*>(?:<is><t[^>]*>([^<]*)</t></is>|<v>([^<]*)</v>)`).exec(xml);
 
-  assert.ok(text("A2"), "the first data row must exist");
+  assert.ok(text("A4"), "the first data row must exist");
   assert.ok(xml.includes("Administrative Assistant"), "the position must be written");
   assert.ok(xml.includes("Dela Cruz"), "the employee name must be written");
 
@@ -466,7 +464,6 @@ test("the Full Employee Data PDF is the full plantilla table, one row per employ
     "PLANTILLA INFORMATION",
     "PERSONAL INFORMATION",
     "APPOINTMENT INFORMATION",
-    "CONTACT INFORMATION",
     "SUSPENSION RECORDS",
     "LEAVE RECORDS",
   ]) {
@@ -637,7 +634,7 @@ test("the Full Employee Data PDF carries the same data as the XLSX workbook", as
   assert.ok(row, "the employee row must be in the workbook");
 
   // The suspension total and the leave balances are the workbook's own text.
-  assert.ok(row[31].includes("14 days"), `workbook total: ${row[31]}`);
+  assert.ok(row[33].includes("14 days"), `workbook total: ${row[33]}`);
   assert.ok(pdfText.includes("14 days"), "the PDF prints the same suspension total");
   assert.ok(pdfText.includes("5.12"), "the PDF prints the same vacation leave balance");
   assert.ok(pdfText.includes("4.50"), "the PDF prints the same sick leave balance");

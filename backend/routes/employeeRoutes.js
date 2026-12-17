@@ -170,6 +170,7 @@ router.delete(
   employeeController.deleteContractServiceRecord
 );
 router.get('/employees', requirePermission('employees', 'view'), employeeController.getAllEmployees);
+router.get('/employees/vacant-plantilla', requirePermission('employees', 'view'), employeeController.getVacantPlantillaItems);
 router.post('/employees', requirePermission('employees', 'create'), createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', requirePermission('employees', 'create'), bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
 // Single employee profile. Registered after every single-segment GET route
