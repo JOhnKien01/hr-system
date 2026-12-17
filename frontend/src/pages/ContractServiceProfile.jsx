@@ -1619,7 +1619,7 @@ export default function ContractServiceProfile() {
               className="confirm-overlay"
               style={{ animation: "cosModalOverlayIn 0.2s ease" }}
               onMouseDown={(event) => {
-                if (event.target === event.currentTarget && !savingBox) handleBoxCancel();
+                if (event.target === event.currentTarget && !savingBox && !hasUnsavedBoxChanges()) handleBoxCancel();
               }}
             >
               <div

@@ -1555,7 +1555,7 @@ export default function LeaveLedgerTable({
     if (editingId !== record.id || !draft) return null;
     if (String(draft.earned ?? "").trim() === "") return null;
     const value = Number(draft.earned);
-    return Number.isFinite(value) ? value.toFixed(3).replace(/\.0+$/, "") : null;
+    return Number.isFinite(value) ? value.toFixed(2) : null;
   };
 
   const numberCell = (record, field, leaveType, display) => {
@@ -1794,7 +1794,7 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "VL",
-                    monetized === "SL" ? "" : earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3).replace(/\.0+$/, "")
+                    monetized === "SL" ? "" : earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(2)
                   )}
                   {numberCell(
                     record,
@@ -1818,7 +1818,7 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "SL",
-                    monetized === "VL" ? "" : earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3).replace(/\.0+$/, "")
+                    monetized === "VL" ? "" : earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(2)
                   )}
                   {numberCell(
                     record,

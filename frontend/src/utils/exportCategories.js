@@ -22,7 +22,7 @@ export function buildExportCategories({
   return [
     {
       id: "core",
-      label: "Employee Data Only",
+      label: "Summary of Plantilla Employee",
       description: `Compact roster of the ${scopeNote}`,
       items: [
         {
@@ -39,18 +39,18 @@ export function buildExportCategories({
     },
     {
       id: "full",
-      label: "Full Employee Data",
+      label: "Full Plantilla Employee Data",
       description: `Every available field of the ${scopeNote}`,
       items: [
         {
           key: "pdf",
           label: "PDF",
-          hint: "Section-based report per employee",
+          hint: "Full data summary, one row per employee",
         },
         {
           key: "xlsx",
           label: "XLSX",
-          hint: "Profile documents, one sheet per employee",
+          hint: "Full data summary, one row per employee",
         },
       ],
     },

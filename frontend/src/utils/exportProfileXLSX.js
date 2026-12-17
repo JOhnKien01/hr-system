@@ -19,6 +19,10 @@ import {
 } from "./leaveRecordExport.js";
 import { mergeWorkbooks } from "./mergeWorkbooks.js";
 import { formatEmployeeName } from "./display.js";
+import {
+  FULL_PLANTILLA_TEMPLATE_NAME,
+  buildFullPlantillaXLSX,
+} from "./exportFullPlantillaXLSX.js";
 
 // The Employee Profile's "All Data" workbook and the Employees page's
 // "Full Employee Data" workbook: the four profile documents themselves,
@@ -138,47 +142,28 @@ export async function buildProfileAllDataXLSX(
   );
 }
 
-// The Full Employee Data workbook (the Employees page's export button): the
-// profile's four documents for every picked employee, in the picked order —
-// the same documents, in the same order, as the Full Employee Data PDF.
+// The Full Plantilla Employee Data workbook (the Employees page's export
+// button): the official FULL_DATA_INFO.xlsx template with one row per picked
+// employee. The old per-employee sheet workbook is no longer used; the PDF
+// remains the profile's documents.
 //
-// `related.serviceRecords`, `related.suspensions` and `related.leaveRecords`
-// are keyed by employee id — the shape the page fetches them in for the
-// PDF — so both formats carry exactly the same histories.
+// `related.serviceRecords`, `related.suspensions`, `related.leaveRecords`
+// and `related.leaveBalances` are keyed by employee id.
 export async function buildFullEmployeeDataXLSX(
   employees = [],
   related = {},
   { templateBytes = {} } = {},
 ) {
-  const documents = [];
-
-  for (const [index, employee] of employees.entries()) {
-    const employeeId = employee.employee_id;
-    const sheets = await profileDocumentSheets(
-      employee,
-      {
-        serviceRecords: related.serviceRecords?.[employeeId] ?? [],
-        suspensions: related.suspensions
-          ? related.suspensions[employeeId] ?? []
-          : employee.suspension ?? [],
-        leaveRecords: related.leaveRecords?.[employeeId] ?? [],
-      },
-      { templateBytes },
-    );
-
-    // A workbook's sheet names must be unique: one employee keeps the
-    // documents' own names, several are numbered in the order they print.
-    const prefix = employees.length > 1 ? `${index + 1}. ` : "";
-    documents.push(
-      ...sheets.map((sheet) => ({ ...sheet, name: `${prefix}${sheet.name}` })),
-    );
-  }
-
-  if (documents.length === 0) {
+  if (!employees || employees.length === 0) {
     throw new Error("No employee data to export.");
   }
 
-  return mergeWorkbooks(documents);
+  const buffer =
+    templateBytes?.full ??
+    templateBytes?.FULL_DATA_INFO ??
+    (await fetchTemplateBuffer(FULL_PLANTILLA_TEMPLATE_NAME));
+
+  return buildFullPlantillaXLSX(buffer, employees, related);
 }
 
 export async function exportFullEmployeeDataXLSX(

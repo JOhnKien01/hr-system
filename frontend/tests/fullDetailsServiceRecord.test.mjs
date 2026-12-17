@@ -1,8 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   PDFArray,
@@ -12,17 +9,6 @@ import {
 } from "pdf-lib";
 
 import { exportEmployeeListPDF } from "../src/utils/employeeExport.js";
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "Export-template.pdf"),
-);
-const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf"),
-);
-const LEAVE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "Leave record template.pdf"),
-);
 
 const EMPLOYEE = {
   employee_id: 2843,
@@ -48,194 +34,137 @@ const OTHER_EMPLOYEE = {
   position_title: "Records Officer",
 };
 
-// Each employee's own history — the export must never mix them up.
-const SERVICE_RECORDS = {
+// Each employee's own suspension history — the export must never mix them up.
+const SUSPENSIONS = {
   2843: [
     {
-      date_from: "2015-01-06",
-      date_to: "2020-05-31",
-      designation: "Administrative Officer I",
-      status: "Permanent",
-      salary: "30000",
-      station: "Baguio City Office",
-    },
-    {
-      date_from: "2020-06-01",
-      designation: "Administrative Officer II",
-      status: "Permanent",
-      salary: "35000",
-      station: "Manila Central Office",
+      start_date: "2023-05-01",
+      end_date: "2023-05-15",
+      remarks: "Under investigation",
     },
   ],
   2844: [
     {
-      date_from: "2019-03-01",
-      designation: "Records Officer",
-      status: "Job Order",
-      salary: "20000",
-      station: "Cebu Field Office",
+      start_date: "2024-01-01",
+      end_date: "2024-02-01",
+      remarks: "Late filing",
     },
   ],
 };
 
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 
-// Every text token of a page, decoded from its content streams (pdf-lib
-// writes the values it draws as hex strings).
-async function pageText(doc, index) {
+// Every text token of a page, decoded from its content streams, in drawing
+// order (row by row).
+async function pageTokens(doc, index) {
   const page = doc.getPage(index);
   const resolved = doc.context.lookup(page.node.Contents());
   const refs = resolved instanceof PDFArray ? resolved.asArray() : [resolved];
-
-  let text = "";
+  const tokens = [];
 
   for (const ref of refs) {
     const stream = doc.context.lookup(ref);
     if (!(stream instanceof PDFRawStream)) continue;
 
-    text += Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+    const raw = Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+    for (const match of raw.matchAll(/<([0-9A-Fa-f\s]+)>\s*Tj/g)) {
+      const clean = match[1].replace(/\s+/g, "");
+      let out = "";
+      for (let i = 0; i < clean.length; i += 2) {
+        out += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
+      }
+      tokens.push(out);
+    }
   }
 
-  return text.replace(/<([0-9A-Fa-f\s]+)>\s*Tj/g, (_, hex) => {
-    const clean = hex.replace(/\s+/g, "");
-    let out = "";
-    for (let i = 0; i < clean.length; i += 2) {
-      out += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
-    }
-    return out;
-  });
+  return tokens;
 }
 
-async function build(employees, serviceRecords) {
+async function build(employees, options = {}) {
   const blob = await exportEmployeeListPDF(employees, "full", {
     save: false,
-    templateBytes: TEMPLATE_BYTES,
-    serviceRecords,
-    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
-    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
+    ...options,
   });
 
   const doc = await PDFDocument.load(await bytesOf(blob));
   const pages = [];
 
   for (let index = 0; index < doc.getPageCount(); index += 1) {
-    pages.push(await pageText(doc, index));
+    pages.push(await pageTokens(doc, index));
   }
 
   return { blob, doc, pages };
 }
 
-const formPages = (pages) =>
-  pages
-    .map((text, index) => (text.includes("Issued in compliance") ? index : -1))
-    .filter((index) => index !== -1);
+test("each picked employee gets one row with only their own records", async () => {
+  const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], {
+    suspensions: SUSPENSIONS,
+  });
+  const tokens = pages.flat();
+  const text = tokens.join(" ");
 
-const personalPages = (pages) =>
-  pages
-    .map((text, index) => (text.includes("PERSONAL INFORMATION") ? index : -1))
-    .filter((index) => index !== -1);
+  const firstIndex = tokens.indexOf("Juan");
+  const secondIndex = tokens.indexOf("Ana");
+  assert.ok(firstIndex >= 0, "the first employee's row must be printed");
+  assert.ok(secondIndex >= 0, "the second employee's row must be printed");
+  assert.ok(firstIndex < secondIndex, "rows follow the picked order");
 
-const suspensionPages = (pages) =>
-  pages
-    .map((text, index) => (text.includes("SUSPENSION HISTORY") ? index : -1))
-    .filter((index) => index !== -1);
-
-test("the full export is the profile's three documents per employee", async () => {
-  const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], SERVICE_RECORDS);
-
-  assert.equal(
-    personalPages(pages).length,
-    2,
-    "every employee gets their Personal Information document",
-  );
-  assert.equal(
-    formPages(pages).length,
-    2,
-    "every employee gets one Service Record form",
-  );
-  assert.equal(
-    suspensionPages(pages).length,
-    2,
-    "every employee gets their Suspension Records document",
-  );
-});
-
-test("each employee's documents stay in the profile's order", async () => {
-  const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], SERVICE_RECORDS);
-  const [firstPersonal] = personalPages(pages);
-  const [firstForm] = formPages(pages);
-  const [firstSuspension] = suspensionPages(pages);
-  const secondPersonal = pages.findIndex(
-    (text, index) =>
-      index > firstSuspension && text.includes("PERSONAL INFORMATION"),
-  );
-
-  assert.ok(firstPersonal < firstForm, "Personal Information precedes the Service Record");
-  assert.ok(firstForm < firstSuspension, "the Service Record precedes the suspensions");
   assert.ok(
-    firstSuspension < secondPersonal,
-    "the next employee's documents start after the first employee's",
+    tokens.slice(firstIndex, secondIndex).includes("Under"),
+    "the first employee's own suspension is on their row",
   );
-  assert.ok(pages[firstPersonal].includes("Juan Santos Dela Cruz"));
-  assert.ok(pages[secondPersonal].includes("Ana Reyes Santos"));
-});
-
-test("each form prints only the entries of its own employee", async () => {
-  const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], SERVICE_RECORDS);
-  const [delaCruzForm, santosForm] = formPages(pages);
-
-  // Dela Cruz: both of his entries, and none of Ana's.
-  assert.ok(pages[delaCruzForm].includes("Dela Cruz"));
-  assert.ok(pages[delaCruzForm].includes("2015-01-06"), "the first entry must be printed");
-  assert.ok(pages[delaCruzForm].includes("Baguio City Office"));
-  assert.ok(pages[delaCruzForm].includes("2020-06-01"), "the later entry must be printed");
-  assert.ok(pages[delaCruzForm].includes("Manila Central Office"));
   assert.ok(
-    !pages[delaCruzForm].includes("Cebu Field Office"),
-    "another employee's entry must not appear on this form",
+    !tokens.slice(secondIndex).includes("Under"),
+    "the first employee's suspension must not appear on the next row",
   );
-
-  // Santos: her own entry only.
-  assert.ok(pages[santosForm].includes("Santos"));
-  assert.ok(pages[santosForm].includes("2019-03-01"));
-  assert.ok(pages[santosForm].includes("Cebu Field Office"));
   assert.ok(
-    !pages[santosForm].includes("Baguio City Office"),
-    "the other employee's entry must not appear on this form",
+    text.includes("Late filing") || text.includes("Late"),
+    "the second employee's suspension remarks are printed",
   );
 });
 
-test("the personal profile stays ahead of its service record and suspensions", async () => {
-  const withRecords = await build([EMPLOYEE], SERVICE_RECORDS);
+test("the suspension total prints as months and days", async () => {
+  const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], {
+    suspensions: SUSPENSIONS,
+  });
+  const text = pages.flat().join(" ");
 
-  const [personal] = personalPages(withRecords.pages);
-  const [form] = formPages(withRecords.pages);
-  const [suspension] = suspensionPages(withRecords.pages);
-
-  assert.ok(withRecords.pages[form].includes("Baguio City Office"), "the entries reach the form");
-  assert.ok(personal < form, "Personal Information comes first");
-  assert.ok(form < suspension, "the Service Record comes before the suspensions");
-  assert.ok(
-    withRecords.pages[personal].includes("Administrative Assistant"),
-    "the position is printed on the personal document",
-  );
+  assert.ok(text.includes("14 days"), "14 days must be printed");
+  assert.ok(text.includes("1 month"), "1 month must be printed for the second employee");
 });
 
-test("an employee with no entries still gets the empty profile documents", async () => {
-  const { pages } = await build([EMPLOYEE], { 2843: [] });
+test("leave balances come from the employee's own balance, blank when absent", async () => {
+  const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], {
+    suspensions: SUSPENSIONS,
+    leaveBalances: {
+      2843: { vl: 5.123, sl: 4.5, flMl: 0, spl: 1, wl: 2 },
+    },
+  });
+  const tokens = pages.flat();
 
-  assert.equal(personalPages(pages).length, 1);
-  assert.equal(formPages(pages).length, 1);
-  assert.equal(suspensionPages(pages).length, 1);
-  assert.ok(pages[formPages(pages)[0]].includes("Dela Cruz"));
-  assert.ok(pages.some((text) => text.includes("No suspension records on file.")));
+  const firstIndex = tokens.indexOf("Juan");
+  const secondIndex = tokens.indexOf("Ana");
+  const firstRow = tokens.slice(firstIndex, secondIndex).join(" ");
+  const secondRow = tokens.slice(secondIndex).join(" ");
+
+  assert.ok(firstRow.includes("5.12"), "the vacation leave balance is printed");
+  assert.ok(firstRow.includes("4.50"), "the sick leave balance is printed");
+  assert.ok(!secondRow.includes("5.12"), "another employee's balance must not be printed");
 });
 
-test("without service record histories the export still has all three documents", async () => {
-  const { pages } = await build([EMPLOYEE], null);
+test("an employee with no records still gets a row", async () => {
+  const { pages } = await build([EMPLOYEE], { suspensions: { 2843: [] } });
+  const tokens = pages[0];
 
-  assert.equal(formPages(pages).length, 1, "the empty Service Record form is still appended");
-  assert.equal(personalPages(pages).length, 1);
-  assert.equal(suspensionPages(pages).length, 1);
-  assert.ok(pages[0].includes("Juan Santos Dela Cruz"));
+  assert.ok(tokens.includes("Juan"), "the employee's name is printed");
+  assert.ok(tokens.includes("Baguio City"), "the place of assignment is printed");
+  assert.ok(!tokens.includes("month") && !tokens.includes("days"), "no suspension total is printed");
+});
+
+test("without suspension histories the export still prints the row", async () => {
+  const { doc, pages } = await build([EMPLOYEE]);
+
+  assert.ok(doc.getPageCount() >= 1);
+  assert.ok(pages[0].includes("Juan"));
+  assert.ok(pages[0].includes("PLANTILLA INFORMATION"));
 });

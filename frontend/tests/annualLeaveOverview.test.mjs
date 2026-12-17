@@ -37,7 +37,7 @@ test("the annual table lists only FL/ML, SPL and Wellness", () => {
   assert.match(cards, /\["FL_ML", "SPL", "WL"\]\.includes\(category\.code\)/);
   const annualSection = cards.slice(cards.indexOf('className="leave-annual-card"'));
   assert.doesNotMatch(annualSection, /Vacation Leave|Sick Leave/);
-  assert.match(annualSection, /\{days\(visibleTotal\)\}/);
+  assert.match(annualSection, /\{Number\(visibleTotal \|\| 0\)\.toFixed\(0\)\}/);
 });
 
 test("entitlements are configurable in Settings, not hardcoded", () => {

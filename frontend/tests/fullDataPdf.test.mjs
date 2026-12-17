@@ -9,12 +9,6 @@ import { PDFDocument, PDFArray, PDFRawStream, decodePDFRawStream } from "pdf-lib
 import { exportEmployeeListPDF } from "../src/utils/employeeExport.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "Export-template.pdf")
-);
-const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf")
-);
 
 // A complete employee record, exactly as the API returns it.
 const EMPLOYEE = {
@@ -45,7 +39,9 @@ const LONG_EMPLOYEE = {
   operating_unit_name: "Cordillera Administrative Region — Land Transportation Office",
 };
 
-// Every content stream of a page — the letterhead's own and the document's.
+const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
+
+// Every content stream of a page.
 async function pageStreams(doc, index) {
   const page = doc.getPage(index);
   const resolved = doc.context.lookup(page.node.Contents());
@@ -61,58 +57,67 @@ async function pageStreams(doc, index) {
   return streams;
 }
 
-function decodeText(stream) {
-  return [...stream.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)]
-    .map((match) => {
+// The text tokens a page draws, in drawing order. Each token is one drawn
+// line of a cell; joining them with spaces rebuilds the wrapped cell text.
+async function pageTokens(doc, index) {
+  const tokens = [];
+  for (const stream of await pageStreams(doc, index)) {
+    for (const match of stream.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) {
       const hex = match[1];
       let text = "";
       for (let i = 0; i < hex.length; i += 2) {
         text += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
       }
-      return text;
-    })
-    .join("\n");
+      tokens.push(text);
+    }
+  }
+  return tokens;
 }
 
 async function wholeText(doc) {
-  let text = "";
+  const tokens = [];
   for (let index = 0; index < doc.getPageCount(); index += 1) {
-    for (const stream of await pageStreams(doc, index)) {
-      text += decodeText(stream) + "\n";
-    }
+    tokens.push(...(await pageTokens(doc, index)));
   }
-  return text;
+  return tokens.join(" ").replace(/\s+/g, " ").trim();
 }
 
-async function build(employees) {
+async function build(employees, options = {}) {
   const blob = await exportEmployeeListPDF(employees, "full", {
     save: false,
-    templateBytes: TEMPLATE_BYTES,
-    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    ...options,
   });
-  const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()));
+  const doc = await PDFDocument.load(await bytesOf(blob));
   return { blob, doc };
 }
 
-test("the full export prints the personal profile's fields", async () => {
+test("the full export prints the FULL_DATA_INFO template columns and the employee's data", async () => {
   const { doc } = await build([EMPLOYEE]);
   const text = await wholeText(doc);
 
   for (const label of [
+    "PLANTILLA INFORMATION",
+    "PERSONAL INFORMATION",
+    "APPOINTMENT INFORMATION",
+    "CONTACT INFORMATION",
+    "SUSPENSION RECORDS",
+    "LEAVE RECORDS",
+    "TOTAL SUSPENSION IN MONTHS",
     "Full Name",
     "Date of Birth",
-    "Position Title",
-    "Plantilla Item No.",
+    "POSITION TITLE",
     "Employment Status",
-    "Operating Unit",
-    "Place of Assignment",
+    "OPERATING UNIT",
+    "PLACE OF ASSIGNMENT",
   ]) {
     assert.ok(text.includes(label), `${label} must be printed`);
   }
 
-  assert.ok(text.includes("Juan Santos Dela Cruz"), "the employee's name must be printed");
-  assert.ok(text.includes("Administrative Assistant"), "the position must be printed");
-  assert.ok(text.includes("Under investigation"), "the suspension must be printed");
+  assert.ok(text.includes("Juan"), "the employee's first name must be printed");
+  assert.ok(text.includes("Cruz"), "the employee's surname must be printed");
+  assert.ok(text.includes("Male"), "the sex must be printed");
+  assert.ok(text.includes("Permanent"), "the employment status must be printed");
+  assert.ok(text.includes("14 days"), "the suspension total must be printed");
 });
 
 test("the employee id is not printed in the export", async () => {
@@ -120,7 +125,7 @@ test("the employee id is not printed in the export", async () => {
   const text = await wholeText(doc);
 
   assert.ok(!text.includes("Employee ID"), "the employee id label must not be printed");
-  assert.ok(!text.includes("2843"), "the employee id must not be printed");
+  assert.ok(!/\b2843\b/.test(text), "the employee id must not be printed");
 });
 
 test("a long record wraps instead of losing its values", async () => {
@@ -131,8 +136,35 @@ test("a long record wraps instead of losing its values", async () => {
     text.includes("Magallanes Drive, Camp 6, Baguio City, Benguet, 2600"),
     "the long address must be printed",
   );
+  const compact = text.replace(/\s+/g, "");
   assert.ok(
-    text.includes("Supervising Transportation Development Officer"),
+    compact.includes("SupervisingTransportationDevelopmentOfficerIII"),
     "the long position must be printed",
   );
+});
+
+test("the data cells are centred in their columns", async () => {
+  const source = fs.readFileSync(
+    path.join(here, "..", "src", "utils", "exportFullPlantillaPDF.js"),
+    "utf8",
+  );
+
+  assert.match(source, /x: left \+ Math\.max\(0, \(width - textWidth\) \/ 2\)/);
+  assert.match(source, /const centerY = top - height \/ 2/);
+});
+
+test("the full export prints the suspension total as months and days", async () => {
+  const employee = {
+    ...EMPLOYEE,
+    suspension: [
+      { start_date: "2023-05-01", end_date: "2023-05-15", remarks: "" },
+      { start_date: "2024-01-01", end_date: "2024-02-01", remarks: "" },
+    ],
+  };
+  const { doc } = await build([employee], {
+    suspensions: { [employee.employee_id]: employee.suspension },
+  });
+
+  const text = await wholeText(doc);
+  assert.ok(text.includes("1 month and 14 days"), "months and days must be printed");
 });

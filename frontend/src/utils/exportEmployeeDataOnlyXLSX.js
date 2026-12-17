@@ -15,7 +15,7 @@ const STYLES_PATH = "xl/styles.xml";
 const TEMPLATE_NAME = "employee_data_only_template_xlsx.xlsx";
 export { TEMPLATE_NAME as DATA_ONLY_TEMPLATE_NAME };
 const FIRST_ROW = 2;
-const LINE_HEIGHT = 15;
+const LINE_HEIGHT = 16;
 
 // Column → position per template. The workbook's fixed widths/styles stay
 // where the template put them; only the header labels and values are reordered
@@ -74,12 +74,12 @@ export function buildEmployeeDataOnlyXLSX(templateBuffer, employees = []) {
       const values = valuesOf(employee, idx + 1);
       const lines = Math.max(
         1,
-        ...COLS.map(({ width }, c) => wrapLines(String(values[c]), width)),
+        ...COLS.map(({ width }, c) => wrapLines(String(values[c]), Math.round(width * 0.9))),
       );
       const cells = COLS.map(({ col, style, number }, c) =>
         cellXml(`${col}${r}`, style, values[c], { number }),
       ).join("");
-      return `<row r="${r}" ht="${lines * LINE_HEIGHT}" customHeight="1">${cells}</row>`;
+      return `<row r="${r}" ht="${lines * LINE_HEIGHT}" customHeight="0">${cells}</row>`;
     });
 
     xml = xml.replace("</sheetData>", `${rows.join("")}</sheetData>`);

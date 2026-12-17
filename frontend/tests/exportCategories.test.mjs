@@ -23,8 +23,8 @@ test("the export menu has exactly four categories", () => {
   assert.deepEqual(
     categories.map((category) => category.label),
     [
-      "Employee Data Only",
-      "Full Employee Data",
+      "Summary of Plantilla Employee",
+      "Full Plantilla Employee Data",
       "Service Records",
       "Leave Records",
     ],

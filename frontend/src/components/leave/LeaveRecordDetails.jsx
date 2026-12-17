@@ -97,7 +97,7 @@ export default function LeaveRecordDetails({ record, onClose }) {
             <h4>Vacation Leave (VL)</h4>
             <div className="leave-review-grid">
               <div>
-                <strong>VL Earned:</strong> {number(record.vlEarned)}
+                <strong>VL Earned:</strong> {record.vlEarned === null || record.vlEarned === undefined || record.vlEarned === "" ? "—" : Number(record.vlEarned).toFixed(2)}
               </div>
               <div>
                 <strong>VL Abs w/ Pay:</strong>{" "}
@@ -119,7 +119,7 @@ export default function LeaveRecordDetails({ record, onClose }) {
             <h4>Sick Leave (SL)</h4>
             <div className="leave-review-grid">
               <div>
-                <strong>SL Earned:</strong> {number(record.slEarned)}
+                <strong>SL Earned:</strong> {record.slEarned === null || record.slEarned === undefined || record.slEarned === "" ? "—" : Number(record.slEarned).toFixed(2)}
               </div>
               <div>
                 <strong>SL Abs w/ Pay:</strong>{" "}
