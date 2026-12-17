@@ -312,42 +312,49 @@ function Invoke-ServiceRepair {
 
 function Test-Health {
     param([int]$HealthPort)
+    $deadline = (Get-Date).AddSeconds(20)
     $result = [pscustomobject]@{ Ok = $false; Status = 0; Detail = '' }
-    $url = "http://127.0.0.1:$HealthPort/api/health"
-    try {
-        $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
-        $result.Status = [int]$response.StatusCode
+    while ($true) {
+        $result = [pscustomobject]@{ Ok = $false; Status = 0; Detail = '' }
+        $url = "http://127.0.0.1:$HealthPort/api/health"
         try {
-            $body = $response.Content | ConvertFrom-Json
-            if ($body.ok) {
-                $result.Ok = $true
-            } elseif ($body.database -and $body.database.error) {
-                $result.Detail = "database unreachable: $($body.database.error)"
-            }
-        } catch {
-            $result.Ok = ($response.StatusCode -eq 200)
-        }
-    } catch {
-        $response = $_.Exception.Response
-        if ($response) {
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
+            $result.Status = [int]$response.StatusCode
             try {
-                $stream = $response.GetResponseStream()
-                $reader = New-Object System.IO.StreamReader($stream)
-                $text = $reader.ReadToEnd()
-                $reader.Dispose()
-                $body = $text | ConvertFrom-Json
-                $result.Status = [int]$body.StatusCode
-                if ($body.database -and $body.database.error) {
+                $body = $response.Content | ConvertFrom-Json
+                if ($body.ok) {
+                    $result.Ok = $true
+                } elseif ($body.database -and $body.database.error) {
                     $result.Detail = "database unreachable: $($body.database.error)"
-                } else {
-                    $result.Detail = $text
                 }
             } catch {
+                $result.Ok = ($response.StatusCode -eq 200)
+            }
+        } catch {
+            $response = $_.Exception.Response
+            if ($response) {
+                try {
+                    $stream = $response.GetResponseStream()
+                    $reader = New-Object System.IO.StreamReader($stream)
+                    $text = $reader.ReadToEnd()
+                    $reader.Dispose()
+                    $body = $text | ConvertFrom-Json
+                    $result.Status = [int]$body.StatusCode
+                    if ($body.database -and $body.database.error) {
+                        $result.Detail = "database unreachable: $($body.database.error)"
+                    } else {
+                        $result.Detail = $text
+                    }
+                } catch {
+                    $result.Detail = $_.Exception.Message
+                }
+            } else {
                 $result.Detail = $_.Exception.Message
             }
-        } else {
-            $result.Detail = $_.Exception.Message
         }
+        if ($result.Ok -or $result.Status -ne 0) { break }
+        if ((Get-Date) -ge $deadline) { break }
+        Start-Sleep -Seconds 2
     }
     return $result
 }

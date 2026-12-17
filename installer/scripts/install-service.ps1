@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
-Start-Transcript -Path (Join-Path $LogsDir 'install-service.log') -Append | Out-Null
+Start-Transcript -Path (Join-Path $LogsDir 'install-service.log') | Out-Null
 
 # nssm writes status lines to stderr ("Unexpected status SERVICE_START_PENDING in
 # response to START control"). A native stderr line under $ErrorActionPreference
@@ -506,8 +506,12 @@ $deadline = (Get-Date).AddSeconds(180)
 $healthy = $false
 while ((Get-Date) -lt $deadline) {
     try {
-        $r = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/health" -UseBasicParsing -TimeoutSec 3
-        if ($r.StatusCode -eq 200) { $healthy = $true; break }
+        $req = [System.Net.WebRequest]::Create("http://127.0.0.1:$Port/api/health")
+        $req.Timeout = 3000
+        $resp = $req.GetResponse()
+        if ([int]$resp.StatusCode -eq 200) { $healthy = $true }
+        $resp.Close()
+        if ($healthy) { break }
     } catch {}
     $watch = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($watch -and $watch.Status -eq 'Paused') { break }

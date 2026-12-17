@@ -24,7 +24,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.3.20"
+#define AppVersion "1.3.21"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -101,11 +101,13 @@ Filename: "certutil.exe"; Parameters: "-delstore TrustedPublisher 6427EBF809F0C8
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "taskbaricon"; Description: "Pin {#AppName} to the taskbar"; GroupDescription: "{cm:AdditionalIcons}"
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{group}\{#AppName} (Check installation)"; Filename: "{app}\scripts\check-install.cmd"
 Name: "{group}\{#AppName} (Backend service logs)"; Filename: "{commonappdata}\HRIS\Logs"
 Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: taskbaricon; WorkingDir: "{app}"
 
 [Code]
 const
@@ -437,7 +439,7 @@ begin
         if not WizardSilent then
         begin
           WizardForm.StatusLabel.Caption := Format(
-            '%s  Still working - %d s elapsed. Setup is not frozen; please wait.', [Title, Elapsed]);
+            '%s  Still working... %d s elapsed.', [Title, Elapsed]);
           WizardForm.StatusLabel.Update;
         end;
       except
@@ -474,10 +476,12 @@ end;
 // that failure can reach the operator.
 function RunInstallCheck(): Integer;
 var
-  Body, AppDir, ConfigDir: String;
+  Body, AppDir, ConfigDir, ReportPath: String;
 begin
   AppDir := ExpandConstant('{app}');
   ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
+  ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
+  DeleteFile(ReportPath);
   Body :=
     'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\check-install.ps1"' +
     ' -AppDir "' + AppDir + '"' +
@@ -500,6 +504,24 @@ begin
   for I := 0 to GetArrayLength(Lines) - 1 do
     if Pos('[FAIL]', Lines[I]) > 0 then
       Result := Result + Trim(Lines[I]) + #13#10;
+end;
+
+// True only when the freshest install-check report says PASS. This keeps a
+// stale report from turning a failed install into a successful one.
+function LatestCheckPassed(): Boolean;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := False;
+  if not FileExists(ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt')) then Exit;
+  if not LoadStringsFromFile(ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt'), Lines) then Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Pos('RESULT: PASS', Trim(Lines[I])) = 1 then
+    begin
+      Result := True;
+      Exit;
+    end;
 end;
 
 // Used as the Check: parameter of the "Launch" entry, so a failed check never
@@ -577,9 +599,14 @@ begin
   Log('install-service.ps1 exit code: ' + IntToStr(StepCode));
 
   CheckCode := RunInstallCheck();
-  if CheckCode = 0 then
+  if (CheckCode = 0) and LatestCheckPassed() then
   begin
     Log('Installation check passed.');
+    if not WizardSilent then
+      MsgBox('Installation successful.' + #13#10#13#10 +
+        'DOTr HRIS is installed and the backend is healthy.' + #13#10#13#10 +
+        'Use the checkbox below to launch it now, or the Start Menu shortcut later.',
+        mbInformation, MB_OK);
     Exit;
   end;
 
@@ -588,7 +615,7 @@ begin
   ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
   Problems := FailedCheckLines(ReportPath);
   if Problems = '' then
-    Problems := 'The check did not finish; open ' + ReportPath + ' for details.';
+    Problems := 'The latest installation check did not report PASS (exit code ' + IntToStr(CheckCode) + '). Open ' + ReportPath + ' for details.';
   Log('Installation check failed: ' + Problems);
 
   if not WizardSilent then
