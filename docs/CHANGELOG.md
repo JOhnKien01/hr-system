@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-17 - Service no longer depends on the MySQL service on start (1.3.18)
+
+- **Module:** `installer/scripts/install-service.ps1`; version files `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** the 1.3.17 test run (`install-service.log`, 2026-12-17 10:52) still failed with `START: The dependency service or group failed to start` because the retry check matched plain text in nssm output that contains NUL bytes between characters (UTF-16 read as ANSI), so the fallback never fired. `install-service.ps1` no longer sets `DependOnService` at all; it already waits for MySQL and starts it when stopped. The fallback now strips NUL bytes and collapses spaces before matching. `npm run installer:build` produced `installer/output/DOTr-HRIS-Setup-1.3.18.exe` (294,829,040 bytes, `sha256:f95f9be8701ef451f297abdc7dea7084d64ad280cd86733b9d4024c5114ee711`, signed `CN=jjcompany`), version 1.3.18. **Not verified:** not run on the test PC.
+
 ## 2026-12-17 - Service start tolerates a failed MySQL dependency and reports only fresh errors
 
 - **Module:** `installer/scripts/install-service.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
