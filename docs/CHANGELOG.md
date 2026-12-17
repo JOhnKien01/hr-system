@@ -1,5 +1,20 @@
 # Implementation History (Changelog)
 
+## 2026-12-17 - Restore failed on MySQL binary logging (ERROR 1419 / 1227)
+
+- **Module:** `backend/utils/backupService.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** restoring a `.sql` dump failed at the first trigger with `ERROR 1419 (HY000): You do not have the SUPER privilege and binary logging is enabled` (MySQL 8.4 logs by default; the app user `hris` has rights on `hris` only). Removing the `DEFINER` text alone is not enough: the same import then fails with `ERROR 1227` because a non-SUPER account cannot create an object for another definer. Restore now looks up the setup (root) account in `db-settings.json` next to the env file and, only when binary logging is on and `log_bin_trust_function_creators` is 0, sets `SET GLOBAL log_bin_trust_function_creators = 1` for the import, then puts the old value back in a `finally`. The imported SQL has its `DEFINER` clauses stripped, so triggers/views/routines belong to the application user. If the setup account is unavailable, the 1419 error is replaced by a clear message telling the operator to set `log_bin_trust_function_creators=1`. **Checks:** `node --check` OK; DB-backed restore test on `hris_test` as a new non-SUPER user (ALL on `hris_test` only, `log_bin=ON`, `trust=0`) passed: backup and restore succeeded, trigger recreated with the app user as definer, global setting returned to 0. **Not verified:** not rebuilt or installed; no browser UI check.
+
+## 2026-12-17 - Post-install warning fixed: setup read every step's exit code as -1
+
+- **Module:** `installer/hris.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** after a healthy install, setup still showed "The latest installation check did not report PASS (exit code -1)". `RunSetupStep` wrote the step result with `echo %errorlevel%>"<marker>"`; cmd reads a digit before `>` as a file handle, so exit code `0` wrote an empty file and `1` wrote "ECHO is on.". Setup then parsed that as `-1` and treated a passing check as failed (the report said `RESULT: PASS`, so the dialog showed the generic message). The line is now `(echo %errorlevel%)>"<marker>"`, which writes a plain number. The same bug affected the logged exit code of every setup step. **Dialogs:** a passing check now shows an info confirmation with the app version, install folder, health URL and report path; a failed check now shows a warning dialog with the failed lines, report path and repair step (`mbWarning`). **Checks:** cmd test of the old and new forms; expected content `0`/`1`. **Not verified:** not rebuilt or installed.
+
+## 2026-12-17 - Backend logs reset on each start (no stale entries)
+
+- **Module:** `backend/utils/logger.js`, `backend/server.js`, `installer/scripts/install-service.ps1`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `DEPLOYMENT_GUIDE.md`.
+- **Summary:** log files used to accumulate across runs, so old errors (such as the earlier `SESSION_SECRET` startup trace) stayed in `backend-err.log`/`backend.log` after a healthy install and made the files harder to read. `logger.js` now opens `LOG_FILE` with `flags: 'w'`; `server.js` truncates `backend-out.log` and `backend-err.log` in the `LOG_FILE` folder before writing any startup line; `install-service.ps1` empties `backend.log`, `backend-out.log` and `backend-err.log` before it starts the service. NSSM's 10 MB rotation stays as a size cap within one long run. **Checks:** `node --check` on both backend files OK; PowerShell parser check on `install-service.ps1` OK. **Not verified:** no live service restart to see the cleared files; needs a rebuilt installer to reach installed machines.
+
 ## 2026-12-17 - Installer build guards, guaranteed install-check log, rebuild guide; rebuilt as 1.3.22
 
 - **Module:** `installer/verify-build.js` (new), `package.json`, `installer/hris.iss`, `docs/BUILD_GUIDE.md` (new), `AGENTS.md`, `README.md`, `docs/ENVIRONMENT_GUIDE.md`, `docs/DEPLOYMENT_GUIDE.md`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`.

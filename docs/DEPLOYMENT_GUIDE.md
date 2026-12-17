@@ -383,8 +383,8 @@ the database manually. The uninstaller never touches application data.
 | Service status | `Get-Service HRIS-Backend` |
 | Database service (only if the setup installed one) | `Get-Service MySQL84`; data in `C:\ProgramData\HRIS\MySQL\Data`; root password in `.env`; log `ProgramData\HRIS\Logs\mysql-error.log` |
 | Start / stop / restart | `& 'C:\Program Files\DOTr HRIS\tools\nssm.exe' start\|stop\|restart HRIS-Backend` (admin) |
-| App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (rotated at 10 MB) |
-| Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`) |
+| App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (emptied at each backend start; capped at 10 MB per run) |
+| Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`; replaced at each backend start, so it shows only the current run) |
 | Configuration | `C:\ProgramData\HRIS\config\.env` — edit as administrator, then **restart the service** (the folder is readable only by SYSTEM and Administrators) |
 | Configuration status | Settings → System → Configuration in the app (admin only): build, env-file path, database state, last migration, `config-version.json` marker, service state, and **Test database connection** |
 | Installation check | Start Menu → `DOTr HRIS (Check installation)`, or `powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\DOTr HRIS\scripts\check-install.ps1' -Repair` (admin); report: `Logs\install-check.txt` |

@@ -7,6 +7,21 @@ const path = require('node:path');
 const envFile = path.resolve(__dirname, process.env.ENV_FILE || '.env.local');
 require('dotenv').config({ path: envFile, override: true });
 
+// NSSM opens backend-out.log / backend-err.log in append mode, so without this
+// every restart would carry the old run's lines. Empty them now (before any
+// startup message) so the logs show only this run.
+try {
+  if (process.env.LOG_FILE) {
+    const logDir = path.dirname(path.resolve(__dirname, process.env.LOG_FILE));
+    for (const name of ['backend-out.log', 'backend-err.log']) {
+      const file = path.join(logDir, name);
+      if (fs.existsSync(file)) fs.truncateSync(file, 0);
+    }
+  }
+} catch {
+  // A locked log file must never stop the backend from starting.
+}
+
 // Preflight the configuration before any other module loads. Without this, a
 // missing or half-written env file surfaced as an obscure crash (a module-load
 // stack trace for SESSION_SECRET) or as MySQL's "Access denied for user

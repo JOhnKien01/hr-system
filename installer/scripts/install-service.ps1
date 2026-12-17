@@ -427,6 +427,15 @@ Invoke-Nssm @('set', $serviceName, 'AppExit', 'Default', 'Restart') | Out-Null
 # it when it is stopped. At boot NSSM restarts the backend if MySQL is not up
 # yet, so the dependency is not needed.
 
+# Start the service with empty backend logs so old runs never mix with this
+# one. backend.log is also replaced at each backend start (utils/logger.js).
+foreach ($logName in @('backend.log', 'backend-out.log', 'backend-err.log')) {
+    $logPath = Join-Path $LogsDir $logName
+    if (Test-Path -LiteralPath $logPath) {
+        try { [System.IO.File]::WriteAllText($logPath, '') } catch {}
+    }
+}
+
 # Remember where backend-err.log ends before the service starts, so a failure
 # below shows only the lines this start produced. Reading the last 30 lines of
 # the whole file used to show old "Access denied" lines from earlier runs and

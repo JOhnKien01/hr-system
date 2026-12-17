@@ -428,10 +428,13 @@ begin
     BatchPath := ExpandConstant('{tmp}\') + StepName + '.cmd';
     WorkingDir := ExpandConstant('{app}');
     DeleteFile(DonePath);
+    // Parentheses keep a digit exit code from being read as a file handle
+    // (echo 1>file redirects stdout and writes "ECHO is on."; echo 0>file
+    // writes an empty file), which made every step report exit code -1.
     if not SaveStringToFile(BatchPath,
       '@echo off' + #13#10 +
       Body + #13#10 +
-      'echo %errorlevel%>"' + DonePath + '"' + #13#10, False) then
+      '(echo %errorlevel%)>"' + DonePath + '"' + #13#10, False) then
     begin
       Log(Title + ': could not write the temporary step file.');
       Exit;
@@ -643,8 +646,11 @@ begin
     Log('Installation check passed.');
     if not WizardSilent then
       MsgBox('Installation successful.' + #13#10#13#10 +
-        'DOTr HRIS is installed and the backend is healthy.' + #13#10#13#10 +
-        'Use the checkbox below to launch it now, or the Start Menu shortcut later.',
+        'DOTr HRIS {#AppVersion} is installed and the backend is healthy.' + #13#10#13#10 +
+        'Installed to: ' + AppDir + #13#10 +
+        'Backend health check: http://127.0.0.1:5000/api/health' + #13#10 +
+        'Check report: ' + ReportPath + #13#10#13#10 +
+        'Use the checkbox below to launch it now, or open it later from the Start Menu.',
         mbInformation, MB_OK);
     Exit;
   end;
@@ -657,12 +663,12 @@ begin
   Log('Installation check failed: ' + Problems);
 
   if not WizardSilent then
-    MsgBox('Setup finished, but the installation check found a problem:' + #13#10#13#10 +
-      Problems + #13#10 +
-      'The backend will not be available until this is fixed.' + #13#10#13#10 +
+    MsgBox('Installation finished, but the health check failed.' + #13#10#13#10 +
+      Trim(Problems) + #13#10#13#10 +
+      'The backend is not available until this is fixed.' + #13#10#13#10 +
       'Full report: ' + ReportPath + #13#10 +
-      'Run Start Menu > DOTr HRIS > Check installation to retry and repair.',
-      mbError, MB_OK);
+      'To fix it: Start Menu > DOTr HRIS > Check installation (it retries and repairs).',
+      mbWarning, MB_OK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
