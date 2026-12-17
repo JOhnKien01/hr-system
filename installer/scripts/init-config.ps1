@@ -211,7 +211,7 @@ function Find-MySqlDumpPath {
     foreach ($candidate in $candidates) {
         if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
     }
-    $onPath = Get-Command mysqldump.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    $onPath = Get-Command mysqldump.exe -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'xampp|mariadb' } | Select-Object -First 1
     if ($onPath) { return $onPath.Source }
     return ''
 }
@@ -299,7 +299,7 @@ if (Test-Path $envPath) {
             break
         }
     }
-    if ($detectedDump -and ((-not $dumpValue) -or (-not (Test-Path -LiteralPath $dumpValue)))) {
+    if ($detectedDump -and ((-not $dumpValue) -or (-not (Test-Path -LiteralPath $dumpValue)) -or ($dumpValue -match 'xampp|mariadb'))) {
         if ($dumpIndex -ge 0) { $envLines[$dumpIndex] = "MYSQLDUMP_PATH=$detectedDump" }
         else { $envLines += "MYSQLDUMP_PATH=$detectedDump" }
         Set-Content -Path $envPath -Value $envLines -Encoding ASCII
