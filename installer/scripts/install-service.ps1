@@ -271,6 +271,29 @@ function Repair-AppDatabaseLogin {
 
 $configDir = Split-Path -Parent $EnvFile
 $settingsPath = Join-Path $configDir 'db-settings.json'
+$dataRoot = Split-Path -Parent $configDir
+
+# The installed app must use its own environment, never the developer's
+# repository paths or a remote (Aiven) database. Rewrite the machine-specific
+# keys on every service install/repair before any login test runs.
+Set-EnvValue -EnvFile $EnvFile -Key 'ENV_FILE' -Value $EnvFile | Out-Null
+Set-EnvValue -EnvFile $EnvFile -Key 'BACKUP_DIR' -Value (Join-Path $dataRoot 'Backups') | Out-Null
+Set-EnvValue -EnvFile $EnvFile -Key 'LOG_FILE' -Value (Join-Path $LogsDir 'backend.log') | Out-Null
+Set-EnvValue -EnvFile $EnvFile -Key 'DB_SSL_CA' -Value '' | Out-Null
+if (Test-Path -LiteralPath $settingsPath) {
+    try {
+        $dbSettings = Get-Content -Path $settingsPath -Raw | ConvertFrom-Json
+        if ($dbSettings.Port) { Set-EnvValue -EnvFile $EnvFile -Key 'DB_PORT' -Value ([string]$dbSettings.Port) | Out-Null }
+        if ($dbSettings.Name) { Set-EnvValue -EnvFile $EnvFile -Key 'DB_NAME' -Value ([string]$dbSettings.Name) | Out-Null }
+        $appUser = if ($dbSettings.AppUser) { [string]$dbSettings.AppUser } elseif ($dbSettings.User) { [string]$dbSettings.User } else { '' }
+        $appPass = if ($null -ne $dbSettings.AppPassword) { [string]$dbSettings.AppPassword } elseif ($null -ne $dbSettings.Password) { [string]$dbSettings.Password } else { '' }
+        if ($appUser) {
+            Set-EnvValue -EnvFile $EnvFile -Key 'DB_HOST' -Value 'localhost' | Out-Null
+            Set-EnvValue -EnvFile $EnvFile -Key 'DB_USER' -Value $appUser | Out-Null
+            Set-EnvValue -EnvFile $EnvFile -Key 'DB_PASSWORD' -Value $appPass | Out-Null
+        }
+    } catch {}
+}
 $envMap = Read-KeyValueFile -Path $EnvFile
 $envHost = if ($envMap.ContainsKey('DB_HOST')) { $envMap['DB_HOST'] } else { 'localhost' }
 $isLocalEnv = @('localhost', '127.0.0.1', '::1', '.') -contains $envHost

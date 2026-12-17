@@ -2,6 +2,11 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-12-17 - Installed app keeps its own environment; no Aiven or repo paths (1.3.19)
+
+- **Module:** `installer/scripts/init-config.ps1`, `installer/scripts/install-service.ps1`, `installer/scripts/check-install.ps1`, `desktop/main.js`; version files `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** an installed machine could keep an old `.env` with a remote Aiven `DB_HOST`, `DB_SSL_CA`, and data/log paths under the developer's repository, because the upgrade path kept existing values and only fixed local hosts. Every install/repair now rewrites the machine-specific keys to this installation: `DB_HOST=localhost`, the local MySQL port/name/user/password from `db-settings.json`, `DB_SSL_CA=`, `ENV_FILE` to `ProgramData\HRIS\config\.env`, and `BACKUP_DIR`/`LOG_FILE` under `ProgramData\HRIS`. The config folder ACL also grants the setup account, so the operator can open `.env` in a normal editor. The packaged desktop app now passes the installed `ENV_FILE` to a backend it spawns and reads `PORT` from it. The install check flags and repairs an environment that points away from the install. `init-config.ps1` upgrade path tested in a temporary folder: remote host, SSL path, repo paths and old credentials were replaced with local values. PowerShell parse OK; `node --check desktop/main.js` OK; `npm run installer:build` produced `installer/output/DOTr-HRIS-Setup-1.3.19.exe` (294,858,448 bytes, `sha256:50322d51f81bdf189626965cddd4db2649e8eb78ff65565e5a89d6ceccaefb49`, signed `CN=jjcompany`). **Not verified:** not installed on the test PC.
+
 ## 2026-12-17 - Service no longer depends on the MySQL service on start (1.3.18)
 
 - **Module:** `installer/scripts/install-service.ps1`; version files `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.

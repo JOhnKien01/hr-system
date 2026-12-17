@@ -67,12 +67,25 @@ function Set-ConfigAcl {
         $candidate = Join-Path $ConfigDir $name
         if (Test-Path -LiteralPath $candidate) { $files += $candidate }
     }
+    # Also grant the account that runs setup, so the operator can open .env in a
+    # normal (non-elevated) editor. Administrators alone does not help a
+    # filtered admin token, which is why Notepad said "no permission".
+    $userSid = ''
+    try { $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch {}
     $problems = @()
     foreach ($target in $files) {
-        & icacls $target /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' > $null 2>&1
+        if ($userSid) {
+            & icacls $target /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' "*${userSid}:F" > $null 2>&1
+        } else {
+            & icacls $target /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' > $null 2>&1
+        }
         if ($LASTEXITCODE -ne 0) { $problems += $target }
     }
-    & icacls $ConfigDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' > $null 2>&1
+    if ($userSid) {
+        & icacls $ConfigDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "*${userSid}:(OI)(CI)F" > $null 2>&1
+    } else {
+        & icacls $ConfigDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' > $null 2>&1
+    }
     if ($LASTEXITCODE -ne 0) { $problems += $ConfigDir }
     if ($problems.Count -gt 0) {
         $message = "Could not restrict permissions on: $($problems -join ', ')"
@@ -116,9 +129,11 @@ $dbSettingsPath = Join-Path $ConfigDir 'db-settings.json'
 $appUserValue = ''
 $appPasswordValue = ''
 $mysqlBinSetting = ''
+$hasDbSettings = $false
 if (Test-Path $dbSettingsPath) {
     try {
         $db = Get-Content $dbSettingsPath -Raw | ConvertFrom-Json
+        $hasDbSettings = $true
         if ($db.Host)     { $MySqlHost     = $db.Host }
         if ($db.Port)     { $MySqlPort     = [string]$db.Port }
         if ($db.Name)     { $MySqlName     = $db.Name }
@@ -305,47 +320,29 @@ if (Test-Path $envPath) {
         Set-Content -Path $envPath -Value $envLines -Encoding ASCII
         Write-Host "Set MYSQLDUMP_PATH in .env to $detectedDump."
     }
-    # Upgrade: an older database step wrote DB_PORT=3306 even when MySQL listens
-    # elsewhere, and every later check then said "No database server answers at
-    # localhost:3306". If .env points at a local server and db-settings.json
-    # records another port, correct DB_PORT. A remote DB_HOST is never touched.
-    if (Test-Path $dbSettingsPath) {
-        $envHost = 'localhost'
-        $envPort = ''
-        foreach ($line in (Get-Content $envPath)) {
-            if ($line -match '^\s*DB_HOST\s*=\s*(\S+)\s*$') { $envHost = $matches[1] }
-            elseif ($line -match '^\s*DB_PORT\s*=\s*(\S+)\s*$') { $envPort = $matches[1] }
-        }
-        $envUser = ''
-        $envPassword = ''
-        foreach ($line in (Get-Content $envPath)) {
-            if ($line -match '^\s*DB_USER\s*=\s*(.*)$') { $envUser = $matches[1].Trim() }
-            elseif ($line -match '^\s*DB_PASSWORD\s*=\s*(.*)$') { $envPassword = $matches[1].Trim() }
-        }
-        $isLocalEnv = @('localhost', '127.0.0.1', '::1', '.') -contains $envHost
-        $fixPort = $isLocalEnv -and $MySqlPort -match '^\d+$' -and $envPort -match '^\d+$' -and [int]$envPort -ne [int]$MySqlPort
-        # A verified dedicated account replaces root on an upgraded install; an
-        # account that .env already points at is left alone. An empty DB_USER
-        # counts as wrong: after a failed database step the previous run wrote
-        # the template defaults (empty user and password), and without this the
-        # second run kept the empty pair even though db-settings.json held a
-        # working account. The password counts too: setup-database.ps1 gives the
-        # dedicated account a new password on a repaired install and records it
-        # in db-settings.json, so an .env with the same user name and the old
-        # password must be corrected or the backend fails with "Access denied".
-        $fixUser = $isLocalEnv -and $appUserValue -and (($envUser -ne $appUserValue) -or ($envPassword -ne $appPasswordValue))
-        if ($fixPort -or $fixUser) {
-            $envLines = @(Get-Content $envPath)
-            for ($i = 0; $i -lt $envLines.Count; $i++) {
-                if ($fixPort -and $envLines[$i] -match '^\s*DB_PORT\s*=') { $envLines[$i] = "DB_PORT=$MySqlPort" }
-                if ($fixUser -and $envLines[$i] -match '^\s*DB_USER\s*=') { $envLines[$i] = "DB_USER=$appUserValue" }
-                if ($fixUser -and $envLines[$i] -match '^\s*DB_PASSWORD\s*=') { $envLines[$i] = "DB_PASSWORD=$appPasswordValue" }
-            }
-            Set-Content -Path $envPath -Value $envLines -Encoding ASCII
-            if ($fixPort) { Write-Host "Corrected DB_PORT in .env to $MySqlPort (the port the database step recorded)." }
-            if ($fixUser) { Write-Host "Set DB_USER/DB_PASSWORD in .env to the dedicated MySQL user '$appUserValue'." }
-        }
+    # Every install owns its configuration. An old .env (for example from a dev
+    # or Aiven setup) could still point at a remote database, the developer's
+    # project folder, or keep DB_SSL_CA. Rewrite the machine-specific keys to
+    # this installation: local MySQL from db-settings.json, files under
+    # ProgramData\HRIS, and this .env file itself. Secrets and operator settings
+    # stay as they are.
+    $logFileValue = Join-Path $LogsDir 'backend.log'
+    $forced = @{
+        ENV_FILE    = $envPath
+        BACKUP_DIR  = $BackupsDir
+        LOG_FILE    = $logFileValue
+        DB_SSL_CA   = ''
     }
+    if ($hasDbSettings -and $MySqlName -and $MySqlUser) {
+        $forced['DB_HOST']     = 'localhost'
+        $forced['DB_PORT']     = $MySqlPort
+        $forced['DB_NAME']     = $MySqlName
+        $forced['DB_USER']     = $MySqlUser
+        $forced['DB_PASSWORD'] = $MySqlPassword
+    }
+    $forcedLines = Set-EnvValues -Lines @(Get-Content $envPath) -Values $forced
+    Set-Content -Path $envPath -Value $forcedLines -Encoding ASCII
+    Write-Host 'Set the installed database, env file and data paths in .env (local install values).'
     # Secrets typed on the setup page replace the stored ones; a blank field was
     # already dropped by set-app-secrets.ps1, so an old value is never wiped.
     if ($secretValues.Count -gt 0) {
@@ -416,12 +413,13 @@ Set-Content -Path $envPath -Value $content -Encoding ASCII
 if (Test-Path $appSecretsPath) {
     Remove-Item -Path $appSecretsPath -Force -ErrorAction SilentlyContinue
 }
-# APP_VERSION is a fact about the installed build, not a user setting.
+# APP_VERSION is a fact about the installed build, not a user setting. ENV_FILE
+# must name this install's own file, never the repository's .env.local.
 $freshVersion = Get-InstalledAppVersion
-if ($freshVersion) {
-    $versionLines = Set-EnvValues -Lines @(Get-Content $envPath) -Values @{ APP_VERSION = $freshVersion }
-    Set-Content -Path $envPath -Value $versionLines -Encoding ASCII
-}
+$freshFixed = @{ ENV_FILE = $envPath; BACKUP_DIR = $BackupsDir; LOG_FILE = (Join-Path $LogsDir 'backend.log'); DB_HOST = 'localhost' }
+if ($freshVersion) { $freshFixed['APP_VERSION'] = $freshVersion }
+$versionLines = Set-EnvValues -Lines @(Get-Content $envPath) -Values $freshFixed
+Set-Content -Path $envPath -Value $versionLines -Encoding ASCII
 Write-ConfigVersion -Mode 'fresh' -AddedKeys @() -PendingKeys @()
 Set-ConfigAcl
 Write-Host "Generated new .env at $envPath"

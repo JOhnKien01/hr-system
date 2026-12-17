@@ -68,6 +68,17 @@ function handleProtocolUrl(rawUrl) {
 }
 
 const isDev = !app.isPackaged;
+const INSTALLED_ENV_FILE = path.join(process.env.ProgramData || 'C:\ProgramData', 'HRIS', 'config', '.env');
+function readInstalledEnvValue(key) {
+  try {
+    if (!fs.existsSync(INSTALLED_ENV_FILE)) return '';
+    for (const line of fs.readFileSync(INSTALLED_ENV_FILE, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+      if (m && m[1] === key) return m[2].trim().replace(/^"|"$/g, '');
+    }
+  } catch {}
+  return '';
+}
 
 // Client mode: when HRIS_SERVER_URL is set, this Electron instance does NOT
 // spawn a backend. Instead it acts as a thin client that connects to a remote
@@ -102,7 +113,7 @@ const INITIAL_WINDOW_RATIO = 0.85;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2;
 
-const BACKEND_PORT = Number(process.env.BACKEND_PORT || process.env.PORT || 5000);
+const BACKEND_PORT = Number(process.env.BACKEND_PORT || process.env.PORT || (!isDev ? readInstalledEnvValue('PORT') : '') || 5000);
 const BACKEND_HOST = '127.0.0.1';
 const BACKEND_HEALTH_PATH = '/api/health';
 const FRONTEND_DEV_URL = 'http://localhost:5173';
@@ -544,9 +555,11 @@ async function ensureBackendStartedOrReady(statusCb) {
 
   statusCb({ message: 'Starting backend server…' });
   try {
+    const spawnEnv = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+    if (!isDev) spawnEnv.ENV_FILE = INSTALLED_ENV_FILE;
     backendProcess = spawn(process.execPath, [entry], {
       cwd: path.dirname(entry),
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      env: spawnEnv,
       stdio: 'ignore',
       windowsHide: true,
     });
