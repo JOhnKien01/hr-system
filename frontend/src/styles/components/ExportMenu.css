@@ -52,7 +52,7 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  min-width: 320px;
+  min-width: 240px;
   /* The menu can outgrow a short viewport — it scrolls instead of being
      clipped, and the panel itself never scrolls the page away. */
   max-height: min(70vh, 560px);

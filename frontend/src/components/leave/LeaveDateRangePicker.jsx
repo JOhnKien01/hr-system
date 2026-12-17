@@ -299,7 +299,7 @@ export default function LeaveDateRangePicker({
   };
 
   const earnedText =
-    credit.vlEarned === null ? "—" : Number(credit.vlEarned).toFixed(3);
+    credit.vlEarned === null ? "—" : Number(credit.vlEarned).toFixed(2);
 
   const inlineError = error || credit.periodError || "";
   const attendanceError = activeAttendance?.error || "";

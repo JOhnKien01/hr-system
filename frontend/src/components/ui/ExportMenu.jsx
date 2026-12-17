@@ -105,9 +105,6 @@ export default function ExportMenu({
               >
                 <span className="export-menu-category-text">
                   <span className="export-menu-category-label">{category.label}</span>
-                  <span className="export-menu-category-description">
-                    {category.description}
-                  </span>
                 </span>
               </button>
             </div>

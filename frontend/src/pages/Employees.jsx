@@ -1071,6 +1071,7 @@ export default function EmployeesPage() {
   // Leave records for the full export, keyed by employee id and retried
   // like the service records and suspensions.
   const leaveRecordsCache = useRef(new Map());
+  const leaveBalanceCache = useRef(new Map());
 
   const loadLeaveRecords = useCallback(async (list, onProgress) => {
     let done = 0;
@@ -1085,6 +1086,19 @@ export default function EmployeesPage() {
             (async () => {
               try {
                 const response = await getEmployeeLeaveLedger(employeeId);
+                const byCode = Object.fromEntries(
+                  (response?.annualOverview?.categories ?? []).map((category) => [
+                    category.code,
+                    category.remaining,
+                  ]),
+                );
+                leaveBalanceCache.current.set(employeeId, {
+                  vl: byCode.VL,
+                  sl: byCode.SL,
+                  flMl: byCode.FL_ML,
+                  spl: byCode.SPL,
+                  wl: byCode.WL,
+                });
                 const byYear = response?.recordsByYear;
                 if (byYear && typeof byYear === "object") {
                   const records = Object.values(byYear).flat().filter(Boolean);
@@ -1130,11 +1144,22 @@ export default function EmployeesPage() {
             ])
           : [null, null, null];
 
+      const leaveBalances =
+        variant === "full"
+          ? Object.fromEntries(
+              list.map((employee) => [
+                employee.employee_id,
+                leaveBalanceCache.current.get(employee.employee_id) ?? null,
+              ]),
+            )
+          : null;
+
       if (format === "pdf") {
         fileContent = await exportEmployeeListPDF(list, variant, {
           serviceRecords,
           suspensions,
           leaveRecords,
+          leaveBalances,
         });
       } else if (format === "xlsx") {
         const result =
@@ -1144,6 +1169,7 @@ export default function EmployeesPage() {
                 serviceRecords,
                 suspensions,
                 leaveRecords,
+                leaveBalances,
               });
 
         if (!result) return null;
@@ -1381,10 +1407,9 @@ export default function EmployeesPage() {
         });
       }
 
-      // Full Employee Data writes four documents per employee, so its preview
-      // is capped exactly like the record sets: 25 profiles until the user
-      // asks for all of them, and the download always carries the whole
-      // selection.
+      // Full Plantilla Employee Data writes one table row per employee, so its
+      // preview is capped like the record sets: 25 rows until the user asks
+      // for all of them, and the download always carries the whole selection.
       if (exportPreview?.categoryId === "full") {
         const total = selectedExportEmployees.length;
         const limit = previewAll ? total : PREVIEW_FORM_LIMIT;
@@ -1403,6 +1428,12 @@ export default function EmployeesPage() {
           serviceRecords,
           suspensions,
           leaveRecords,
+          leaveBalances: Object.fromEntries(
+            shown.map((employee) => [
+              employee.employee_id,
+              leaveBalanceCache.current.get(employee.employee_id) ?? null,
+            ]),
+          ),
           onProgress: (done, count) =>
             onProgress?.(done, count, "building"),
         });
@@ -1415,7 +1446,7 @@ export default function EmployeesPage() {
           total,
           note:
             shown.length < total
-              ? `Preview shows the first ${shown.length} of ${total} employee profiles. Downloading will include all ${total}.`
+              ? `Preview shows the first ${shown.length} of ${total} employee records. Downloading will include all ${total}.`
               : "",
         };
       }
@@ -1492,6 +1523,12 @@ export default function EmployeesPage() {
         serviceRecords,
         suspensions,
         leaveRecords,
+        leaveBalances: Object.fromEntries(
+          selectedExportEmployees.map((employee) => [
+            employee.employee_id,
+            leaveBalanceCache.current.get(employee.employee_id) ?? null,
+          ]),
+        ),
       });
     }
 
@@ -2017,12 +2054,10 @@ export default function EmployeesPage() {
                   pdf: () => downloadExportPreview("pdf"),
                   xlsx: () => downloadExportPreview("xlsx"),
                 }}
-                alwaysShowPdf={
-                  exportPreview.categoryId === "full" ? true : false
-                }
+                alwaysShowPdf={false}
                 previewNoun={
                   exportPreview.categoryId === "full"
-                    ? "employee profiles"
+                    ? "employee records"
                     : "employee forms"
                 }
                 employeeSelection={

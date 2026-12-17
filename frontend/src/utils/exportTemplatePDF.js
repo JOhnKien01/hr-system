@@ -186,7 +186,7 @@ const WIN_ANSI_REPLACEMENTS = {
 // Latin-1 plus the WinAnsi printable range is safe; everything else is mapped
 // or replaced. Iterating code points (not a regex) keeps control characters
 // out of the source and the conversion itself simple.
-const toWinAnsi = (text) =>
+export const toWinAnsi = (text) =>
   Array.from(String(text ?? ""))
     .map((char) =>
       char.charCodeAt(0) <= 0xff ? char : WIN_ANSI_REPLACEMENTS[char] ?? "?",

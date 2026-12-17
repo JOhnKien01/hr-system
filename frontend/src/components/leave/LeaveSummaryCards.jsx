@@ -120,9 +120,9 @@ export default function LeaveSummaryCards({
               {categories.map((category) => (
                 <tr key={category.code}>
                   <td className="leave-annual-category">{category.label}</td>
-                  <td className="leave-annual-total">{days(category.total)}</td>
-                  <td className="leave-annual-used">{days(category.used)}</td>
-                  <td className="leave-annual-remaining">{days(category.remaining)}</td>
+                  <td className="leave-annual-total">{Number(category.total || 0).toFixed(0)}</td>
+                  <td className="leave-annual-used">{Number(category.used || 0).toFixed(0)}</td>
+                  <td className="leave-annual-remaining">{Number(category.remaining || 0).toFixed(0)}</td>
                 </tr>
               ))}
             </tbody>
@@ -131,7 +131,7 @@ export default function LeaveSummaryCards({
                 <tr>
                   <td colSpan={3}>Total remaining annual credits</td>
                   <td className="leave-annual-remaining">
-                    {days(visibleTotal)}
+                    {Number(visibleTotal || 0).toFixed(0)}
                   </td>
                 </tr>
               </tfoot>

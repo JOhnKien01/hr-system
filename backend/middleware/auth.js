@@ -889,7 +889,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       'SELECT * FROM users WHERE email = ?',
       [normalizedEmail]
     );
-    const user = rows[0];
+    let user = rows[0];
 
     // bcrypt-compare even when the user is missing to keep response timing flat
     // (the hash is a static throwaway string).

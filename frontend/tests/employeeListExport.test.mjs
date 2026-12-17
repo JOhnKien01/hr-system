@@ -44,6 +44,9 @@ const LEAVE_RECORD_XLSX_TEMPLATE_BYTES = fs.readFileSync(
 const LEAVE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Leave record template.pdf")
 );
+const FULL_DATA_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "FULL_DATA_INFO.xlsx")
+);
 
 // Node cannot fetch, so the workbook builders are handed the templates.
 const XLSX_OPTIONS = {
@@ -51,6 +54,7 @@ const XLSX_OPTIONS = {
     personal: XLSX_TEMPLATE_BYTES,
     service: SERVICE_RECORD_XLSX_TEMPLATE_BYTES,
     leave: LEAVE_RECORD_XLSX_TEMPLATE_BYTES,
+    full: FULL_DATA_TEMPLATE_BYTES,
   },
 };
 
@@ -413,7 +417,7 @@ test("the Employee Data Only XLSX is the official fixed-width template", async (
 
 // ── Full Employee Data ────────────────────────────────────────────────────
 
-test("the Full Employee Data PDF reports each profile it finishes", async () => {
+test("the Full Employee Data PDF reports each employee it writes", async () => {
   const suspensions = Object.fromEntries(
     EMPLOYEES.map((employee) => [employee.employee_id, employee.suspension ?? []]),
   );
@@ -439,97 +443,78 @@ test("the Full Employee Data PDF reports each profile it finishes", async () => 
   );
 });
 
-test("the Full Employee Data PDF is the profile's documents per employee", async () => {
+test("the Full Employee Data PDF is the full plantilla table, one row per employee", async () => {
   const suspensions = Object.fromEntries(
     EMPLOYEES.map((employee) => [employee.employee_id, employee.suspension ?? []]),
   );
   const blob = await exportEmployeeListPDF(EMPLOYEES, "full", {
     save: false,
-    templateBytes: TEMPLATE_BYTES,
-    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
-    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
     suspensions,
   });
   const doc = await PDFDocument.load(await bytesOf(blob));
 
-  assert.equal(doc.getTitle(), "Plantilla Employee Data");
-  assert.equal(doc.getSubject(), "Plantilla Employee Data");
-
-  // Every employee gets their own Personal, Service Record and Suspension
-  // documents — never mixed with the next employee's.
-  assert.ok(doc.getPageCount() >= EMPLOYEES.length * 3);
+  assert.equal(doc.getTitle(), "FULL PLANTILLA EMPLOYEE DATA");
+  const { width, height } = doc.getPage(0).getSize();
+  assert.ok(width > height, "the table prints on landscape pages");
 
   let text = "";
   for (let index = 0; index < doc.getPageCount(); index += 1) {
-    text += await pageText(doc, index);
+    text += await pageText(doc, index).then((page) => `${page}\n`);
   }
 
-  assert.ok(text.includes("PERSONAL INFORMATION"), "the personal document must be printed");
-  assert.ok(text.includes("Issued in compliance"), "the Service Record form must be printed");
-  assert.ok(text.includes("SUSPENSION HISTORY"), "the suspension document must be printed");
-  assert.ok(text.includes("Dela Cruz"), "the employee name must be printed");
-  assert.ok(text.includes("Administrative Assistant"), "the position must be printed");
-  assert.ok(text.includes("Under investigation"), "the suspension must be printed");
+  for (const header of [
+    "PLANTILLA INFORMATION",
+    "PERSONAL INFORMATION",
+    "APPOINTMENT INFORMATION",
+    "CONTACT INFORMATION",
+    "SUSPENSION RECORDS",
+    "LEAVE RECORDS",
+  ]) {
+    assert.ok(text.includes(header), `${header} must be printed`);
+  }
+
+  assert.ok(text.includes("Juan"), "the employee name must be printed");
+  assert.ok(text.includes("Cruz"), "the employee surname must be printed");
+  assert.ok(text.includes("14 days"), "the suspension total must be printed");
 });
 
-test("the Full Employee Data XLSX is the profile's documents per employee", async () => {
+test("the Full Employee Data XLSX is one row per employee on the full template", async () => {
   const bytes = await buildFullEmployeeDataXLSX(EMPLOYEES, RELATED, XLSX_OPTIONS);
   const workbook = XLSX.read(bytes, { type: "array" });
 
   assert.deepEqual(
     workbook.SheetNames,
-    [
-      "1. Personal Information",
-      "1. Service Record",
-      "1. Leave Records",
-      "1. Suspension Records",
-      "2. Personal Information",
-      "2. Service Record",
-      "2. Leave Records",
-      "2. Suspension Records",
-    ],
-    "every employee gets the profile's four documents, in the order they print",
+    ["FULL DATA "],
+    "every employee keeps one row on the template's single sheet",
   );
+
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets["FULL DATA "], {
+    header: 1,
+    blankrows: false,
+    defval: "",
+  });
+  const dataRows = rows.filter((row) => row[0] === "1" || row[0] === "2");
+  assert.equal(dataRows.length, 2, "one row for each picked employee");
 });
 
-test("each employee's sheets carry only their own documents", async () => {
+test("each employee's row carries only their own data", async () => {
   const bytes = await buildFullEmployeeDataXLSX(EMPLOYEES, RELATED, XLSX_OPTIONS);
   const workbook = XLSX.read(bytes, { type: "array" });
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets["FULL DATA "], {
+    header: 1,
+    blankrows: false,
+    defval: "",
+  });
+  const rowText = (row) => row.join(" ");
+  const first = rows.find((row) => rowText(row).includes("Juan"));
+  const second = rows.find((row) => rowText(row).includes("Ana"));
 
-  // The Personal Information sheet is the personal document itself.
-  assert.ok(
-    sheetText(workbook, "1. Personal Information").includes("Administrative Assistant"),
-    "the personal document must carry the employee's own fields",
-  );
-  assert.ok(
-    sheetText(workbook, "2. Personal Information").includes("Ana"),
-    "the next employee's own document must follow",
-  );
-  assert.ok(
-    !sheetText(workbook, "2. Personal Information").includes("Juan"),
-    "an employee's document must never carry another's name",
-  );
-
-  // The official Service Record form, filled with that employee's history.
-  const firstService = sheetText(workbook, "1. Service Record");
-  const secondService = sheetText(workbook, "2. Service Record");
-  assert.ok(firstService.includes("Baguio City Office"), "the entries must reach the form");
-  assert.ok(
-    !firstService.includes("Cebu Field Office"),
-    "another employee's entry must not appear on this form",
-  );
-  assert.ok(secondService.includes("Cebu Field Office"));
-  assert.ok(!secondService.includes("Baguio City Office"));
-
-  // The Suspension Records document, on the same letterhead.
-  assert.ok(
-    sheetText(workbook, "1. Suspension Records").includes("Under investigation"),
-    "the suspension history must be exported",
-  );
-  assert.ok(
-    sheetText(workbook, "2. Suspension Records").includes("No suspension records on file."),
-    "an empty history still gets its document",
-  );
+  assert.ok(first, "the first employee's row must exist");
+  assert.ok(second, "the second employee's row must exist");
+  assert.ok(rowText(first).includes("Administrative Assistant"));
+  assert.ok(rowText(first).includes("Under investigation"));
+  assert.ok(rowText(second).includes("Ana"));
+  assert.ok(!rowText(second).includes("Under investigation"));
 });
 
 test("the employee id is not printed in the XLSX", async () => {
@@ -563,14 +548,14 @@ test("the exports cover only the employees that were picked", async () => {
   assert.ok(text.includes("Juan"), "the picked employee must be printed");
   assert.ok(!text.includes("Ana"), "an employee that was not picked must not be printed");
 
-  // XLSX — the workbook holds the picked employees only.
+  // XLSX — the sheet holds the picked employees only.
   const bytes = await buildFullEmployeeDataXLSX(selected, RELATED, XLSX_OPTIONS);
   const workbook = XLSX.read(bytes, { type: "array" });
 
   assert.deepEqual(
     workbook.SheetNames,
-    ["Personal Information", "Service Record", "Leave Records", "Suspension Records"],
-    "one employee keeps the documents' own sheet names",
+    ["FULL DATA "],
+    "one sheet holds the picked employee",
   );
 
   const xlsxText = workbookText(workbook);
@@ -624,32 +609,39 @@ const pdfTextOf = async (blob) => {
   return text;
 };
 
-test("the Full Employee Data documents are the profile's All Data documents", async () => {
+test("the Full Employee Data PDF carries the same data as the XLSX workbook", async () => {
   const related = {
-    serviceRecords: SERVICE_RECORDS[EMPLOYEE.employee_id] ?? [],
-    suspensions: SUSPENSIONS[EMPLOYEE.employee_id] ?? [],
+    serviceRecords: SERVICE_RECORDS,
+    suspensions: SUSPENSIONS,
+    leaveRecords: {},
+    leaveBalances: { 2843: { vl: 5.123, sl: 4.5, flMl: 0, spl: 1, wl: 2 } },
   };
-
-  const profile = await exportEmployeeProfileAllDataPDF(
-    EMPLOYEE,
-    related,
-    PROFILE_OPTIONS,
-  );
 
   const list = await exportEmployeeListPDF([EMPLOYEE], "full", {
     save: false,
-    templateBytes: TEMPLATE_BYTES,
-    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
-    leaveTemplateBytes: LEAVE_RECORD_TEMPLATE_BYTES,
-    serviceRecords: SERVICE_RECORDS,
-    suspensions: SUSPENSIONS,
+    suspensions: related.suspensions,
+    leaveBalances: related.leaveBalances,
   });
+  const pdfText = (await pdfTextOf(list)).replace(/\s+/g, " ");
 
-  assert.equal(
-    await pdfTextOf(list),
-    await pdfTextOf(profile),
-    "the list export must write the profile's own documents",
+  const workbook = XLSX.read(
+    await buildFullEmployeeDataXLSX([EMPLOYEE], related, XLSX_OPTIONS),
+    { type: "array" },
   );
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets["FULL DATA "], {
+    header: 1,
+    blankrows: false,
+    defval: "",
+  });
+  const row = rows.find((item) => item[0] === "1");
+  assert.ok(row, "the employee row must be in the workbook");
+
+  // The suspension total and the leave balances are the workbook's own text.
+  assert.ok(row[31].includes("14 days"), `workbook total: ${row[31]}`);
+  assert.ok(pdfText.includes("14 days"), "the PDF prints the same suspension total");
+  assert.ok(pdfText.includes("5.12"), "the PDF prints the same vacation leave balance");
+  assert.ok(pdfText.includes("4.50"), "the PDF prints the same sick leave balance");
+  assert.ok(pdfText.includes("Baguio"), "the PDF prints the place of assignment");
 });
 
 test("the Full Employee Data documents print no internal system fields", async () => {

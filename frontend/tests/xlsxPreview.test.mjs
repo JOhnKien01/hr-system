@@ -24,6 +24,9 @@ const SERVICE_TEMPLATE_BYTES = fs.readFileSync(
 const LEAVE_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Leave record template.xlsx")
 );
+const FULL_DATA_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "FULL_DATA_INFO.xlsx")
+);
 
 const RELATED = {
   serviceRecords: {
@@ -55,6 +58,7 @@ const OPTIONS = {
     personal: PERSONAL_TEMPLATE_BYTES,
     service: SERVICE_TEMPLATE_BYTES,
     leave: LEAVE_TEMPLATE_BYTES,
+    full: FULL_DATA_TEMPLATE_BYTES,
   },
 };
 
@@ -103,8 +107,8 @@ test("the Full Employee Data workbook previews its own cells", async () => {
 
   assert.deepEqual(
     preview.sheets.map((sheet) => sheet.name),
-    ["Personal Information", "Service Record", "Leave Records", "Suspension Records"],
-    "one tab per profile document",
+    ["FULL DATA "],
+    "one sheet holds every employee as a row",
   );
 
   const hasText = (sheet, text) =>
@@ -112,15 +116,15 @@ test("the Full Employee Data workbook previews its own cells", async () => {
 
   assert.ok(
     hasText(preview.sheets[0], "Administrative Assistant"),
-    "the personal document's own values must be previewed",
+    "the position must be previewed",
   );
   assert.ok(
-    hasText(preview.sheets[1], "Dela Cruz"),
-    "the Service Record form's own cells must be previewed",
+    hasText(preview.sheets[0], "Dela Cruz"),
+    "the employee name must be previewed",
   );
   assert.ok(
-    hasText(preview.sheets[3], "Under investigation"),
-    "the suspension document's own cells must be previewed",
+    hasText(preview.sheets[0], "Under investigation"),
+    "the suspension remarks must be previewed",
   );
 });
 

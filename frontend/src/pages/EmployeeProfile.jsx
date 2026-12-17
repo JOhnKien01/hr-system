@@ -2257,7 +2257,7 @@ const [promoting, setPromoting] = useState(false);
                    className="confirm-overlay"
                    style={{ animation: "empModalOverlayIn 0.2s ease" }}
                    onMouseDown={(event) => {
-                     if (event.target === event.currentTarget && !savingBox) handleBoxCancel();
+                     if (event.target === event.currentTarget && !savingBox && !hasUnsavedBoxChanges()) handleBoxCancel();
                    }}
                  >
                    <div

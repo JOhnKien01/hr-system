@@ -10,6 +10,7 @@ import { formatDisplayDate } from "./date.js";
 import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
+import { fullPlantillaPDFBlob } from "./exportFullPlantillaPDF.js";
 import { buildServiceRecordPDF } from "./serviceRecordForm.js";
 import { exportEmployeeLeaveRecordsPDF } from "./leaveRecordExport.js";
 import { showError } from "./toast.js";
@@ -374,6 +375,7 @@ export async function exportEmployeeListPDF(
     suspensionTemplateBytes = null,
     leaveRecords = null,
     leaveTemplateBytes = null,
+    leaveBalances = null,
     onProgress = null,
   } = {},
 ) {
@@ -410,52 +412,17 @@ export async function exportEmployeeListPDF(
     });
   }
 
-  // Full Details: one employee's complete profile at a time — the same four
-  // documents the Employee Profile's "All Data" export joins, in the same
-  // order: Personal Information, the official Service Record form,
-  // Leave Records document, then the Suspension Records document. Each
-  // keeps its own layout.
-  const fileName = employeeListFileName("full", "pdf");
-  const letterhead = templateBytes ?? (await fetchExportTemplateBytes());
-  const parts = [];
-  let done = 0;
-
-  for (const employee of employees) {
-    // The caller supplies the full stored history (the Employees page fetches
-    // it); without it, the row's own latest suspension is printed.
-    const employeeSuspensions = suspensions
-      ? suspensions[employee.employee_id] ?? []
-      : employee.suspension ?? [];
-
-    // The profile's own documents for this employee, in the profile's order —
-    // one employee's records are never mixed with the next employee's.
-    parts.push(
-      ...(await buildProfileDocumentPDFs(
-        employee,
-        {
-          serviceRecords: serviceRecords?.[employee.employee_id] ?? [],
-          suspensions: employeeSuspensions,
-          leaveRecords: leaveRecords?.[employee.employee_id] ?? [],
-        },
-        {
-          templateBytes: {
-            personal: letterhead,
-            service: serviceTemplateBytes,
-            suspension: suspensionTemplateBytes ?? letterhead,
-            leave: leaveTemplateBytes ?? null,
-          },
-        },
-      )),
-    );
-
-    onProgress?.(++done, employees.length);
-  }
-
-  const merged = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);
-  const blob = await withExportTitle(merged, "Plantilla Employee Data");
+  // Full Plantilla Employee Data: the same table as the FULL_DATA_INFO.xlsx
+  // workbook — the template's grouped headers over one row per employee in
+  // columns A-AL, built from the same row values so both formats match.
+  const blob = await fullPlantillaPDFBlob(
+    employees,
+    { suspensions, leaveBalances },
+    { onProgress },
+  );
 
   if (save) {
-    const saved = await savePDFBlob(blob, fileName);
+    const saved = await savePDFBlob(blob, employeeListFileName("full", "pdf"));
     if (saved === "canceled") {
       return null;
     }
