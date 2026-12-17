@@ -1,5 +1,10 @@
 # Implementation History (Changelog)
 
+## 2026-12-17 - Release 1.3.23 built (restore fix, fresh logs, setup dialogs)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; built from the changes below.
+- **Summary:** version bumped to 1.3.23 and the setup rebuilt with the full `npm run installer:build` (all pre/payload/setup checks passed; backend `node_modules` 3,636 files; `app.asar` 1.3.23; payload clean). The failed-check dialog uses `mbError` because Inno Setup 6 has no `mbWarning`. Signed `installer/output/DOTr-HRIS-Setup-1.3.23.exe` (292,697,856 bytes, `sha256:01a3fa96ba7257b46b9d826afedf55b4e92ac43383c11fe107308aca30c241cd`, `CN=jjcompany`). Includes: SQL restore fixed for binary-logged MySQL (1419/1227), backend logs reset on each start, setup install-check exit-code marker fixed and success/failure dialogs made clear. **Not verified:** not installed on a test PC; signature chain shows `UnknownError` on the build PC because the self-signed root is not yet trusted there.
+
 ## 2026-12-17 - Restore failed on MySQL binary logging (ERROR 1419 / 1227)
 
 - **Module:** `backend/utils/backupService.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
@@ -8,7 +13,7 @@
 ## 2026-12-17 - Post-install warning fixed: setup read every step's exit code as -1
 
 - **Module:** `installer/hris.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
-- **Summary:** after a healthy install, setup still showed "The latest installation check did not report PASS (exit code -1)". `RunSetupStep` wrote the step result with `echo %errorlevel%>"<marker>"`; cmd reads a digit before `>` as a file handle, so exit code `0` wrote an empty file and `1` wrote "ECHO is on.". Setup then parsed that as `-1` and treated a passing check as failed (the report said `RESULT: PASS`, so the dialog showed the generic message). The line is now `(echo %errorlevel%)>"<marker>"`, which writes a plain number. The same bug affected the logged exit code of every setup step. **Dialogs:** a passing check now shows an info confirmation with the app version, install folder, health URL and report path; a failed check now shows a warning dialog with the failed lines, report path and repair step (`mbWarning`). **Checks:** cmd test of the old and new forms; expected content `0`/`1`. **Not verified:** not rebuilt or installed.
+- **Summary:** after a healthy install, setup still showed "The latest installation check did not report PASS (exit code -1)". `RunSetupStep` wrote the step result with `echo %errorlevel%>"<marker>"`; cmd reads a digit before `>` as a file handle, so exit code `0` wrote an empty file and `1` wrote "ECHO is on.". Setup then parsed that as `-1` and treated a passing check as failed (the report said `RESULT: PASS`, so the dialog showed the generic message). The line is now `(echo %errorlevel%)>"<marker>"`, which writes a plain number. The same bug affected the logged exit code of every setup step. **Dialogs:** a passing check now shows an info confirmation with the app version, install folder, health URL and report path; a failed check now shows an error/warning dialog with the failed lines, report path and repair step (`mbError`; Inno Setup 6 has no `mbWarning` constant). **Checks:** cmd test of the old and new forms; expected content `0`/`1`. **Not verified:** not rebuilt or installed.
 
 ## 2026-12-17 - Backend logs reset on each start (no stale entries)
 
