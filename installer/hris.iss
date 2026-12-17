@@ -23,8 +23,17 @@
   #error "installer/certs-public/dotr-hris-codesign.cer is missing. Copy it from installer/certs/ before compiling."
 #endif
 
+; The install check is one of the five log files setup must leave in
+; ProgramData\HRIS\Logs. Refuse to compile a setup that cannot run it.
+#if !FileExists("scripts\check-install.ps1")
+  #error "installer/scripts/check-install.ps1 is missing. The install check would be skipped."
+#endif
+#if !FileExists("scripts\check-install.cmd")
+  #error "installer/scripts/check-install.cmd is missing. The Start Menu check shortcut would be broken."
+#endif
+
 #define AppName "DOTr HRIS"
-#define AppVersion "1.3.21"
+#define AppVersion "1.3.22"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -419,10 +428,13 @@ begin
     BatchPath := ExpandConstant('{tmp}\') + StepName + '.cmd';
     WorkingDir := ExpandConstant('{app}');
     DeleteFile(DonePath);
+    // Parentheses keep a digit exit code from being read as a file handle
+    // (echo 1>file redirects stdout and writes "ECHO is on."; echo 0>file
+    // writes an empty file), which made every step report exit code -1.
     if not SaveStringToFile(BatchPath,
       '@echo off' + #13#10 +
       Body + #13#10 +
-      'echo %errorlevel%>"' + DonePath + '"' + #13#10, False) then
+      '(echo %errorlevel%)>"' + DonePath + '"' + #13#10, False) then
     begin
       Log(Title + ': could not write the temporary step file.');
       Exit;
@@ -470,20 +482,47 @@ begin
   end;
 end;
 
+// Writes a minimal FAIL report when the check script cannot run or never
+// writes install-check.txt. ProgramData\HRIS\Logs must always get that fifth
+// log file; its absence used to hide that the install check never ran.
+procedure WriteFallbackCheckReport(const Reason: String);
+var
+  ReportPath, Text: String;
+begin
+  ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
+  Text :=
+    'DOTr HRIS - installation check' + #13#10 +
+    '  App dir: ' + ExpandConstant('{app}') + #13#10 +
+    '[FAIL] ' + Reason + #13#10 +
+    'RESULT: FAIL - the installation check did not produce its normal report.' + #13#10;
+  if SaveStringToFile(ReportPath, Text, False) then
+    Log('Wrote fallback install-check.txt: ' + Reason)
+  else
+    Log('Could not write fallback install-check.txt: ' + Reason);
+end;
+
 // Verifies the whole install once the setup steps are done. Inno ignores the
 // exit code of a [Run] entry, so a failed install-service.ps1 used to end in a
 // silent "Finish" with no HRIS-Backend service; this check is the only place
 // that failure can reach the operator.
 function RunInstallCheck(): Integer;
 var
-  Body, AppDir, ConfigDir, ReportPath: String;
+  Body, AppDir, ConfigDir, ReportPath, CheckScript: String;
 begin
   AppDir := ExpandConstant('{app}');
   ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
   ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
+  CheckScript := AppDir + '\scripts\check-install.ps1';
+  if not FileExists(CheckScript) then
+  begin
+    Log('Install check script is missing: ' + CheckScript);
+    WriteFallbackCheckReport('The install check script is missing: ' + CheckScript + '. Re-run the setup file.');
+    Result := -1;
+    Exit;
+  end;
   DeleteFile(ReportPath);
   Body :=
-    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\check-install.ps1"' +
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + CheckScript + '"' +
     ' -AppDir "' + AppDir + '"' +
     ' -ConfigDir "' + ConfigDir + '"' +
     ' -LogsDir "' + ExpandConstant('{commonappdata}\HRIS\Logs') + '"' +
@@ -568,6 +607,7 @@ begin
   ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
   DataDir := ExpandConstant('{commonappdata}\HRIS\MySQL\Data');
   LogsDir := ExpandConstant('{commonappdata}\HRIS\Logs');
+  ReportPath := LogsDir + '\install-check.txt';
 
   // Database: the longest step (MySQL MSI, service start, schema import).
   Body :=
@@ -599,32 +639,36 @@ begin
   Log('install-service.ps1 exit code: ' + IntToStr(StepCode));
 
   CheckCode := RunInstallCheck();
+  if not FileExists(ReportPath) then
+    WriteFallbackCheckReport('The installation check did not write install-check.txt (exit code ' + IntToStr(CheckCode) + ').');
   if (CheckCode = 0) and LatestCheckPassed() then
   begin
     Log('Installation check passed.');
     if not WizardSilent then
       MsgBox('Installation successful.' + #13#10#13#10 +
-        'DOTr HRIS is installed and the backend is healthy.' + #13#10#13#10 +
-        'Use the checkbox below to launch it now, or the Start Menu shortcut later.',
+        'DOTr HRIS {#AppVersion} is installed and the backend is healthy.' + #13#10#13#10 +
+        'Installed to: ' + AppDir + #13#10 +
+        'Backend health check: http://127.0.0.1:5000/api/health' + #13#10 +
+        'Check report: ' + ReportPath + #13#10#13#10 +
+        'Use the checkbox below to launch it now, or open it later from the Start Menu.',
         mbInformation, MB_OK);
     Exit;
   end;
 
   InstallCheckFailed := True;
 
-  ReportPath := ExpandConstant('{commonappdata}\HRIS\Logs\install-check.txt');
   Problems := FailedCheckLines(ReportPath);
   if Problems = '' then
     Problems := 'The latest installation check did not report PASS (exit code ' + IntToStr(CheckCode) + '). Open ' + ReportPath + ' for details.';
   Log('Installation check failed: ' + Problems);
 
   if not WizardSilent then
-    MsgBox('Setup finished, but the installation check found a problem:' + #13#10#13#10 +
-      Problems + #13#10 +
-      'The backend will not be available until this is fixed.' + #13#10#13#10 +
+    MsgBox('Installation finished, but the health check failed.' + #13#10#13#10 +
+      Trim(Problems) + #13#10#13#10 +
+      'The backend is not available until this is fixed.' + #13#10#13#10 +
       'Full report: ' + ReportPath + #13#10 +
-      'Run Start Menu > DOTr HRIS > Check installation to retry and repair.',
-      mbError, MB_OK);
+      'To fix it: Start Menu > DOTr HRIS > Check installation (it retries and repairs).',
+      mbWarning, MB_OK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

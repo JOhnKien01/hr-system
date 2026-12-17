@@ -1,6 +1,6 @@
 {
   "name": "hr-system-1",
-  "version": "1.3.21",
+  "version": "1.3.22",
   "private": true,
   "description": "DOTr Human Resource Information System Desktop Application",
   "main": "desktop/main.js",
@@ -12,7 +12,8 @@
     "package:client": "electron-builder --config electron-builder.client.json --dir",
     "installer:client": "npm run package:client && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris-client.iss",
     "check:version": "node installer/check-version.js",
-    "installer:build": "node installer/check-version.js && node installer/build-env-template.js && npm run package:dir && node installer/sign-artifacts.js app && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris.iss && node installer/sign-artifacts.js setup"
+    "verify:build": "node installer/verify-build.js",
+    "installer:build": "node installer/check-version.js && node installer/build-env-template.js && node installer/verify-build.js pre && npm run package:dir && node installer/verify-build.js payload && node installer/sign-artifacts.js app && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris.iss && node installer/sign-artifacts.js setup && node installer/verify-build.js setup"
   },
   "build": {
     "appId": "com.dotr.hris",

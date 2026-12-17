@@ -398,6 +398,19 @@ function validateSqlBuffer(sqlBuffer) {
   }
 }
 
+// A dump keeps the DEFINER of the account that created the triggers, views or
+// routines (for example root@localhost). A non-SUPER account cannot recreate
+// objects for another definer: MySQL rejects it with ERROR 1227. Removing the
+// DEFINER clauses makes the current (application) account the definer.
+function stripDefinerClauses(sqlBuffer) {
+  const text = sqlBuffer.toString('utf8');
+  const cleaned = text
+    .replace(/\/\*!50017\s+DEFINER=`[^`]*`@`[^`]*`\s*\*\//gi, '')
+    .replace(/\/\*!50013\s+DEFINER=`[^`]*`@`[^`]*`\s+SQL\s+SECURITY\s+DEFINER\s*\*\//gi, '')
+    .replace(/DEFINER\s*=\s*`[^`]*`@`[^`]*`/gi, '');
+  return Buffer.from(cleaned, 'utf8');
+}
+
 function runMysqlImport(mysqlBin, args, sqlBuffer, env) {
   return new Promise((resolve, reject) => {
     const shellCommand = /\s/.test(mysqlBin) ? `"${mysqlBin}"` : mysqlBin;
@@ -420,6 +433,61 @@ function runMysqlImport(mysqlBin, args, sqlBuffer, env) {
       else reject(new Error(`${mysqlBin} exited with code ${code}: ${stderr || stdout}`));
     });
   });
+}
+
+// A dump that contains triggers, functions or events is rejected by MySQL with
+// ERROR 1419 when binary logging is on and log_bin_trust_function_creators is
+// 0: the application user only has rights on its own database, not SUPER.
+// Use the setup account recorded in db-settings.json for that one GLOBAL
+// setting, then put the old value back after the import.
+function readDbSettings() {
+  try {
+    const envFile = path.resolve(__dirname, '..', process.env.ENV_FILE || '.env.local');
+    const settingsPath = path.join(path.dirname(envFile), 'db-settings.json');
+    if (!fs.existsSync(settingsPath)) return null;
+    return JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+async function enableTriggerImport(fallbackHost, fallbackPort) {
+  const settings = readDbSettings();
+  if (!settings || !settings.User || typeof settings.Password !== 'string') return null;
+  const mysql = require('mysql2/promise');
+  let connection;
+  try {
+    connection = await mysql.createConnection({
+      host: settings.Host || fallbackHost,
+      port: Number(settings.Port || fallbackPort),
+      user: String(settings.User),
+      password: settings.Password,
+    });
+    const [rows] = await connection.query(
+      'SELECT @@GLOBAL.log_bin AS binlog, @@GLOBAL.log_bin_trust_function_creators AS trust'
+    );
+    const binlog = Number(rows[0]?.binlog);
+    const trust = Number(rows[0]?.trust) ? 1 : 0;
+    if (binlog !== 1 || trust === 1) {
+      await connection.end().catch(() => {});
+      return null;
+    }
+    await connection.query('SET GLOBAL log_bin_trust_function_creators = 1');
+    return { connection, previousTrust: trust };
+  } catch {
+    if (connection) await connection.end().catch(() => {});
+    return null;
+  }
+}
+
+async function finishTriggerImport(handle) {
+  if (!handle) return;
+  try {
+    await handle.connection.query(
+      `SET GLOBAL log_bin_trust_function_creators = ${handle.previousTrust ? 1 : 0}`
+    );
+  } catch { /* leave the setting if the connection is gone */ }
+  await handle.connection.end().catch(() => {});
 }
 
 async function restoreLocalBackup(id) {
@@ -453,13 +521,26 @@ async function restoreLocalBackup(id) {
   if (!mysqlBin) {
     throw new Error('MySQL client (mysql.exe) was not found. Set MYSQLDUMP_PATH in the configuration file to the full path of mysqldump.exe, or reinstall the app.');
   }
-  await runMysqlImport(mysqlBin, [
-    `--host=${host}`,
-    `--port=${port}`,
-    `--user=${user}`,
-    '--default-character-set=utf8mb4',
-    database,
-  ], sql, { MYSQL_PWD: process.env.DB_PASSWORD || '' });
+  const trustHandle = await enableTriggerImport(host, port);
+  try {
+    await runMysqlImport(mysqlBin, [
+      `--host=${host}`,
+      `--port=${port}`,
+      `--user=${user}`,
+      '--default-character-set=utf8mb4',
+      database,
+    ], stripDefinerClauses(sql), { MYSQL_PWD: process.env.DB_PASSWORD || '' });
+  } catch (err) {
+    if (/1419|log_bin_trust_function_creators|SUPER privilege/i.test(String(err.message || ''))) {
+      throw new Error(
+        'Restore stopped: the backup contains triggers and this MySQL server has binary logging on. ' +
+        'Set log_bin_trust_function_creators=1 on the MySQL server (or run the setup again so it can be set), then try the restore again.'
+      );
+    }
+    throw err;
+  } finally {
+    await finishTriggerImport(trustHandle);
+  }
 
   return { restored: safe, safetyBackup: safetyManifest };
 }

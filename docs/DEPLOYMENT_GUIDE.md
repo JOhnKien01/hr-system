@@ -72,13 +72,16 @@ runtime file outside `backend/` must be added there too, or the packaged backend
 Everything below is sequential. `npm run installer:build` runs phases 2–4 in one command; each
 phase is also listed separately so a failure can be isolated and re-run.
 
+**Always follow [BUILD_GUIDE.md](BUILD_GUIDE.md)** for a rebuild. Do not skip the payload
+checks or compile `hris.iss` alone from an old `release/win-unpacked`.
+
 | Phase | What | Command | Gate — do not continue unless |
 | --- | --- | --- | --- |
 | 0 | Prerequisites on the build machine | see § 3.0 | Node 20+, Inno Setup 6, `nssm.exe`, MySQL MSI present |
 | 1 | Install dependencies | `npm ci` + `npm ci --prefix backend` + `npm ci --prefix frontend` | no errors; three `node_modules` exist |
 | 2 | Build the UI | `npm run build:frontend` | `frontend/dist/index.html` exists |
-| 3 | Package the app | `npm run package:dir` | `release\win-unpacked\DOTr HRIS.exe` exists |
-| 4 | Compile the installer | `ISCC.exe installer\hris.iss` | `installer\output\DOTr-HRIS-Setup-<version>.exe` exists |
+| 3 | Package the app | `npm run package:dir` then `node installer/verify-build.js payload` | `release\win-unpacked\DOTr HRIS.exe` exists, `verify-build.js payload` passes (app.asar version, backend/node_modules present) |
+| 4 | Compile the installer | `ISCC.exe installer\hris.iss` then `node installer/verify-build.js setup` | `installer\output\DOTr-HRIS-Setup-<version>.exe` exists and passes the setup check |
 | 5 | Install on the server PC | run the setup `.exe` (admin) | exit 0, service Running, `/api/health` 200 |
 | 6 | Database provisioning | automatic, inside phase 5 | `.env` has DB settings; DB reachable |
 | 7 | Verify | § 7 checklist | every tick passes |
@@ -380,8 +383,8 @@ the database manually. The uninstaller never touches application data.
 | Service status | `Get-Service HRIS-Backend` |
 | Database service (only if the setup installed one) | `Get-Service MySQL84`; data in `C:\ProgramData\HRIS\MySQL\Data`; root password in `.env`; log `ProgramData\HRIS\Logs\mysql-error.log` |
 | Start / stop / restart | `& 'C:\Program Files\DOTr HRIS\tools\nssm.exe' start\|stop\|restart HRIS-Backend` (admin) |
-| App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (rotated at 10 MB) |
-| Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`) |
+| App logs | `C:\ProgramData\HRIS\Logs\backend-out.log`, `backend-err.log` (emptied at each backend start; capped at 10 MB per run) |
+| Backend app log | `C:\ProgramData\HRIS\Logs\backend.log` (via `LOG_FILE`; replaced at each backend start, so it shows only the current run) |
 | Configuration | `C:\ProgramData\HRIS\config\.env` — edit as administrator, then **restart the service** (the folder is readable only by SYSTEM and Administrators) |
 | Configuration status | Settings → System → Configuration in the app (admin only): build, env-file path, database state, last migration, `config-version.json` marker, service state, and **Test database connection** |
 | Installation check | Start Menu → `DOTr HRIS (Check installation)`, or `powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\DOTr HRIS\scripts\check-install.ps1' -Repair` (admin); report: `Logs\install-check.txt` |

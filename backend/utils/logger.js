@@ -87,7 +87,8 @@ function runWithRequestId(requestId, fn) {
 
 // Optional file sink: set LOG_FILE (e.g. logs/app.log) to keep a copy of every
 // line on disk, which survives a closed terminal. Relative paths resolve from
-// backend/. Console output is always kept.
+// backend/. Console output is always kept. The file is replaced on each backend
+// start so old runs do not pile up in it.
 let fileStream = null;
 function logFile() {
   if (!process.env.LOG_FILE) return null;
@@ -95,7 +96,7 @@ function logFile() {
     const target = path.resolve(__dirname, '..', process.env.LOG_FILE);
     try {
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fileStream = fs.createWriteStream(target, { flags: 'a' });
+      fileStream = fs.createWriteStream(target, { flags: 'w' });
       fileStream.on('error', () => { fileStream = null; });
     } catch {
       return null;
