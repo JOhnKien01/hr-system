@@ -395,11 +395,47 @@ if ($mysqlSvc) {
     Invoke-Nssm @('set', $serviceName, 'DependOnService', $mysqlSvc.Name) | Out-Null
 }
 
+# Remember where backend-err.log ends before the service starts, so a failure
+# below shows only the lines this start produced. Reading the last 30 lines of
+# the whole file used to show old "Access denied" lines from earlier runs and
+# hid the real error.
+$errLog = Join-Path $LogsDir 'backend-err.log'
+$errOffset = 0
+if (Test-Path -LiteralPath $errLog) { try { $errOffset = (Get-Item -LiteralPath $errLog).Length } catch { $errOffset = 0 } }
+function Get-NewBackendErrorTail {
+    param([int]$Lines = 30)
+    if (-not (Test-Path -LiteralPath $errLog)) { return '' }
+    try {
+        $stream = [System.IO.File]::Open($errLog, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $start = $errOffset
+            if ($start -gt $stream.Length) { $start = 0 }
+            $stream.Seek($start, [System.IO.SeekOrigin]::Begin) | Out-Null
+            $reader = New-Object System.IO.StreamReader($stream)
+            $text = $reader.ReadToEnd()
+            $reader.Dispose()
+        } finally { $stream.Close() }
+        $arr = @($text -split "`r?`n" | Where-Object { $_.Trim() })
+        if ($arr.Count -gt $Lines) { $arr = $arr[($arr.Count - $Lines)..($arr.Count - 1)] }
+        return ($arr -join "`n")
+    } catch { return '' }
+}
+
 # Start the service. nssm's own start command prints "Unexpected status ... in
 # response to START control" for a normal slow start, so its output is logged
 # and the wait below decides: Running is success, Paused is the NSSM throttle.
 $startResult = Invoke-Nssm @('start', $serviceName)
 Write-Host "nssm start (exit $($startResult.ExitCode)): $($startResult.Output)"
+# The MySQL dependency can make Windows refuse the start ("The dependency
+# service or group failed to start") even when MySQL is running. The script
+# already confirmed MySQL is up, so drop the dependency and start again
+# instead of leaving the service stopped.
+if ($mysqlSvc -and ($startResult.Output -match 'dependency service or group failed to start')) {
+    Write-Host "The start was blocked by the MySQL dependency ($($mysqlSvc.Name)). Removing it and starting the service again..."
+    Invoke-Nssm @('reset', $serviceName, 'DependOnService') | Out-Null
+    $startResult = Invoke-Nssm @('start', $serviceName)
+    Write-Host "nssm start (exit $($startResult.ExitCode)): $($startResult.Output)"
+}
 
 # Wait for the service to report RUNNING. The backend applies pending schema
 # migrations before it listens, and a slow or fresh VM can take minutes over
@@ -417,9 +453,8 @@ while ((Get-Date) -lt $svcDeadline) {
     Start-Sleep -Seconds 2
 }
 if (-not $svcReady) {
-    $tail = ''
-    $errLog = Join-Path $LogsDir 'backend-err.log'
-    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 30) -join "`n" }
+    $tail = Get-NewBackendErrorTail
+    if (-not $tail) { $tail = "See $errLog." }
     $svcStatus = (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
     $dbHint = ''
     if (-not $mysqlSvc) {
@@ -444,9 +479,8 @@ while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 2
 }
 if (-not $healthy) {
-    $tail = ''
-    $errLog = Join-Path $LogsDir 'backend-err.log'
-    if (Test-Path $errLog) { $tail = (Get-Content $errLog -Tail 30) -join "`n" }
+    $tail = Get-NewBackendErrorTail
+    if (-not $tail) { $tail = "See $errLog." }
     throw "Backend health check failed within 180s. $tail"
 }
 
