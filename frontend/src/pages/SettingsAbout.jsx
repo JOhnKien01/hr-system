@@ -21,6 +21,25 @@ function formatDate(value) {
   }
 }
 
+function formatSpace(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  return `${Math.ceil(bytes / (1024 ** 2))} MB`;
+}
+
+function describeSpaceProblem(space) {
+  if (!space || space.enough) return "";
+  const parts = [];
+  if (space.installFreeBytes != null && space.installFreeBytes < space.installRequiredBytes) {
+    parts.push(`drive ${space.installDrive} needs about ${formatSpace(space.installRequiredBytes)} free for the installation, but only ${formatSpace(space.installFreeBytes)} is free`);
+  }
+  if (!space.sameDrive && space.downloadFreeBytes != null && space.downloadFreeBytes < space.downloadRequiredBytes) {
+    parts.push(`drive ${space.downloadDrive} needs about ${formatSpace(space.downloadRequiredBytes)} free for the downloaded setup file, but only ${formatSpace(space.downloadFreeBytes)} is free`);
+  }
+  if (!parts.length) return "Not enough free space for this update. Free up some space and try again.";
+  return `Not enough free space: ${parts.join("; ")}. Free up space on that drive, then try again.`;
+}
+
 export default function SettingsAbout() {
   const isDesktop =
     typeof window !== "undefined" &&
@@ -143,6 +162,20 @@ export default function SettingsAbout() {
       }
       return;
     }
+    // Check free space again right before downloading in case the disk filled up
+    // after the update check.
+    if (typeof api.getUpdateSpace === "function") {
+      try {
+        const space = await api.getUpdateSpace(updateResult.assetSize);
+        if (space) {
+          setUpdateResult((prev) => (prev ? { ...prev, space } : prev));
+          if (!space.enough) {
+            setDownloadError(describeSpaceProblem(space));
+            return;
+          }
+        }
+      } catch {}
+    }
     const token = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
       ? crypto.randomUUID()
       : `dl-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -192,6 +225,20 @@ export default function SettingsAbout() {
     const api = window.desktopAPI;
     if (!downloadedPath || !api || typeof api.installUpdate !== "function") return;
     setDownloadError("");
+    // Check free space again before setup starts.
+    if (typeof api.getUpdateSpace === "function") {
+      try {
+        const space = await api.getUpdateSpace(updateResult?.assetSize);
+        if (space) {
+          setUpdateResult((prev) => (prev ? { ...prev, space } : prev));
+          if (!space.enough) {
+            setConfirmInstall(false);
+            setDownloadError(describeSpaceProblem(space));
+            return;
+          }
+        }
+      } catch {}
+    }
     setConfirmInstall(false);
     setInstalling(true);
     try {
@@ -205,6 +252,8 @@ export default function SettingsAbout() {
       setDownloadError(e?.message || "Install failed.");
     }
   };
+
+  const spaceOk = !updateResult?.space || updateResult.space.enough;
 
   return (
     <div className="settings-content-card">
@@ -345,6 +394,19 @@ export default function SettingsAbout() {
                     </dd>
                   </div>
                 )}
+                {updateResult.space && (
+                  <div className="settings-detail-row">
+                    <dt>Required space</dt>
+                    <dd>
+                      {updateResult.space.sameDrive
+                        ? `About ${formatSpace(updateResult.space.installRequiredBytes)} free on drive ${updateResult.space.installDrive} (installation and downloaded setup file). Free now: ${updateResult.space.installFreeBytes != null ? formatSpace(updateResult.space.installFreeBytes) : "unknown"}.`
+                        : `About ${formatSpace(updateResult.space.installRequiredBytes)} free on drive ${updateResult.space.installDrive} for installation, plus ${formatSpace(updateResult.space.downloadRequiredBytes)} on drive ${updateResult.space.downloadDrive} for the download. Free now: ${updateResult.space.installFreeBytes != null ? formatSpace(updateResult.space.installFreeBytes) : "unknown"} on ${updateResult.space.installDrive}${updateResult.space.downloadFreeBytes != null ? ` and ${formatSpace(updateResult.space.downloadFreeBytes)} on ${updateResult.space.downloadDrive}` : ""}.`}
+                    </dd>
+                  </div>
+                )}
+                {updateResult.space && !updateResult.space.enough && (
+                  <SettingsNotice tone="error">{describeSpaceProblem(updateResult.space)}</SettingsNotice>
+                )}
                 {updateResult.notes && (
                   <div
                     style={{
@@ -418,7 +480,7 @@ export default function SettingsAbout() {
                       <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(false)} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
                         Cancel
                       </button>
-                      <button type="button" className="settings-save-btn" onClick={handleInstallUpdate}>
+                      <button type="button" className="settings-save-btn" onClick={handleInstallUpdate} disabled={!spaceOk} title={!spaceOk ? "Not enough free space for this update" : undefined}>
                         Install now
                       </button>
                     </div>
@@ -431,12 +493,12 @@ export default function SettingsAbout() {
                     </button>
                   )}
                   {updateResult.updateAvailable && !downloadedPath && !downloading && !installing && (
-                    <button type="button" className="settings-save-btn" onClick={handleDownload}>
+                    <button type="button" className="settings-save-btn" onClick={handleDownload} disabled={!spaceOk} title={!spaceOk ? "Not enough free space for this update" : undefined}>
                       Download update
                     </button>
                   )}
                   {downloadedPath && !downloading && !confirmInstall && !installing && (
-                    <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(true)}>
+                    <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(true)} disabled={!spaceOk} title={!spaceOk ? "Not enough free space for this update" : undefined}>
                       Install now
                     </button>
                   )}

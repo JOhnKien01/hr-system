@@ -1,5 +1,17 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Update menu shows required free space and warns when space is low
+
+- **Module:** `desktop/main.js`, `desktop/preload.js`, `frontend/src/pages/SettingsAbout.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** `updates:check` now returns a `space` object, and new IPC `updates:space` returns the current figures. The rule matches setup: the install drive needs about 2 GB free (installer preflight in `setup-database.ps1`), plus the downloaded setup file size on the same drive; a different download drive needs the file size. The Update information dialog shows **Required space** with the required and current free space, shows an error notice naming the drive to free up when space is low, and disables **Download update** / **Install now**. Free space is checked again right before the download and right before install. If free space cannot be read, the check does not block the update.
+- **Checks:** `node --check desktop/main.js`, `node --check desktop/preload.js`, `npm run build --prefix frontend` passed. **Not verified:** the update dialog was not viewed in the app, and no low-space case was run.
+
+## 2026-12-19 - In-app update download handles disk errors and removes old installers
+
+- **Module:** `desktop/main.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** `updates:download` now streams the response through `stream/promises` `pipeline` with a hashing `Transform`. This applies backpressure (the loop no longer buffers the whole file) and sends read and disk-write errors (disk full, blocked folder, removed drive) to the existing error handler instead of an unhandled stream error in the desktop process. After a verified download, `cleanupOldInstallers` deletes older `DOTr-HRIS-Setup-*.exe` files in `Downloads\DOTr-HRIS` and keeps the new file; a file in use is skipped and logged to `update.log`. Download retry/resume was not added (intentional).
+- **Checks:** `node --check desktop/main.js` passed. **Not verified:** no real in-app download in the desktop app (needs a new build), and no disk-full or locked-file test.
+
 ## 2026-12-18 - Release 1.6.4 built (uninstall removes the HRIS-installed MySQL)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/scripts/uninstall-database.ps1`; includes the uninstall cleanup below.

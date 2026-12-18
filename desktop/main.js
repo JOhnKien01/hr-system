@@ -3,6 +3,8 @@ const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const { Readable, Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const os = require('node:os');
 const dgram = require('node:dgram');
 const { pathToFileURL } = require('node:url');
@@ -908,6 +910,75 @@ let pendingInstallerPath = null;
 // remove the partial file.
 let activeDownload = null;
 
+// Removes older in-app update setup files from the download folder so every
+// update does not leave ~290 MB behind. Only files named like an HRIS setup
+// are touched, and the just-downloaded file is kept. A file in use (for
+// example a setup that is still running) is skipped and logged.
+const INSTALLER_FILE_RE = /^DOTr-HRIS-Setup-.*\.exe$/i;
+function cleanupOldInstallers(dir, keepName) {
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile() || entry.name === keepName) continue;
+      if (!INSTALLER_FILE_RE.test(entry.name)) continue;
+      try {
+        fs.unlinkSync(path.join(dir, entry.name));
+        logUpdate(`removed old installer: ${entry.name}`);
+      } catch (err) {
+        logUpdate(`could not remove old installer ${entry.name}: ${String(err?.message || err)}`);
+      }
+    }
+  } catch (err) {
+    logUpdate(`old installer cleanup failed: ${String(err?.message || err)}`);
+  }
+}
+
+// Free space the update needs. The installation figure matches the setup
+// preflight in installer/scripts/setup-database.ps1 (MySQL, its data files and
+// the installed app need about 2 GB on the drive that holds the app). The
+// downloaded setup file needs its own space on the download drive.
+const REQUIRED_INSTALL_FREE_BYTES = 2 * 1024 ** 3;
+function getFreeBytes(dir) {
+  try {
+    let target = dir;
+    while (target && !fs.existsSync(target)) {
+      const parent = path.dirname(target);
+      if (parent === target) break;
+      target = parent;
+    }
+    if (!target) return null;
+    const stats = fs.statfsSync(target);
+    return Number(stats.bavail) * Number(stats.bsize);
+  } catch {
+    return null;
+  }
+}
+function getUpdateSpace(downloadSize) {
+  const downloadDir = path.join(app.getPath('downloads'), 'DOTr-HRIS');
+  const installDir = app.isPackaged ? path.dirname(app.getPath('exe')) : 'C:\\Program Files\\DOTr HRIS';
+  const downloadRoot = path.parse(downloadDir).root;
+  const installRoot = path.parse(installDir).root;
+  const sameDrive = downloadRoot.toLowerCase() === installRoot.toLowerCase();
+  const downloadBytes = Math.max(0, Number(downloadSize) || 0);
+  const downloadFreeBytes = getFreeBytes(downloadDir);
+  const installFreeBytes = getFreeBytes(installDir);
+  const installRequiredBytes = REQUIRED_INSTALL_FREE_BYTES + (sameDrive ? downloadBytes : 0);
+  const downloadRequiredBytes = sameDrive ? installRequiredBytes : downloadBytes;
+  const enough = (downloadFreeBytes == null || downloadFreeBytes >= downloadRequiredBytes)
+    && (installFreeBytes == null || installFreeBytes >= installRequiredBytes);
+  return {
+    enough,
+    sameDrive,
+    installDrive: installRoot.replace(/[\\/]+$/, ''),
+    downloadDrive: downloadRoot.replace(/[\\/]+$/, ''),
+    installRequiredBytes,
+    downloadRequiredBytes,
+    installFreeBytes,
+    downloadFreeBytes,
+  };
+}
+
+ipcMain.handle('updates:space', (_event, downloadSize) => getUpdateSpace(downloadSize));
+
 ipcMain.handle('updates:check', async () => {
   const current = app.getVersion();
   try {
@@ -940,6 +1011,7 @@ ipcMain.handle('updates:check', async () => {
       assetSize: installerAsset ? installerAsset.size : 0,
       // GitHub fills this for uploaded assets; null on older releases.
       assetDigest: installerAsset && typeof installerAsset.digest === 'string' ? installerAsset.digest : null,
+      space: getUpdateSpace(installerAsset ? installerAsset.size : 0),
       name: data.name || '',
       notes: data.body || '',
       publishedAt: data.published_at || '',
@@ -984,40 +1056,31 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
       logUpdate(`download failed: HTTP ${res.status}`);
       return { ok: false, error: `HTTP ${res.status}` };
     }
+    if (!res.body) {
+      logUpdate('download failed: empty response body');
+      return { ok: false, error: 'The download returned no data.' };
+    }
     const total = Number(res.headers.get('content-length') || 0);
-    fileStream = fs.createWriteStream(targetPath);
     const hash = crypto.createHash('sha256');
-    const reader = res.body.getReader();
     let received = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = Buffer.from(value);
+    // pipeline applies backpressure and reports both read and disk-write errors
+    // (disk full, blocked folder, removed drive) to this catch block instead of
+    // crashing the desktop process with an unhandled stream error.
+    const progress = new Transform({
+      transform(chunk, _encoding, callback) {
         hash.update(chunk);
-        fileStream.write(chunk);
         received += chunk.length;
         try { event.sender.send('updates:progress', { token: downloadToken, received, total }); } catch {}
-      }
-    } catch (streamErr) {
-      try { fileStream.destroy(); } catch {}
-      if (isCanceled()) {
-        logUpdate('download canceled');
-        try { fs.unlinkSync(targetPath); } catch {}
-        return { ok: false, canceled: true, error: 'Download canceled.' };
-      }
-      throw streamErr;
-    }
+        callback(null, chunk);
+      },
+    });
+    fileStream = fs.createWriteStream(targetPath);
+    await pipeline(Readable.fromWeb(res.body), progress, fileStream);
     if (isCanceled()) {
-      try { fileStream.destroy(); } catch {}
       logUpdate('download canceled');
       try { fs.unlinkSync(targetPath); } catch {}
       return { ok: false, canceled: true, error: 'Download canceled.' };
     }
-    await new Promise((resolve, reject) => {
-      fileStream.end(() => resolve());
-      fileStream.on('error', reject);
-    });
     if (expected) {
       const actual = hash.digest('hex');
       if (actual !== expected) {
@@ -1028,6 +1091,7 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
     }
     logUpdate(`download complete: ${received} bytes, checksum ${expected ? 'verified' : 'not provided'}`);
     pendingInstallerPath = targetPath;
+    cleanupOldInstallers(targetDir, name);
     return { ok: true, path: targetPath, verified: Boolean(expected) };
   } catch (err) {
     try { if (fileStream) fileStream.destroy(); } catch {}
