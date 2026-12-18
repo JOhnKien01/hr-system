@@ -1,5 +1,21 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.6.3 built (update keeps desktop and taskbar icons)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes the `FreshInstallOnly` shortcut fix below.
+- **Summary:** version bumped from 1.6.2 to 1.6.3 (patch: update setup no longer recreates the desktop shortcut or taskbar pin) and the desktop app and setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.3`), pre/payload/setup checks (`Payload app.asar version matches package.json (1.6.3)`), Inno compile, and signing. Signed `installer/output/DOTr-HRIS-Setup-1.6.3.exe` (292,862,720 bytes, `sha256:47f2cb45159413326dd6ad1189179d5010d58279fb6c7fc366b43ab7cbd0afbe`, `CN=jjcompany`). **Not verified:** not installed or opened from the packaged build; no in-app update run with this setup.
+
+## 2026-12-18 - Update setup no longer recreates desktop and taskbar icons
+
+- **Module:** `installer/hris.iss`.
+- **Summary:** update mode hides the task page, but Inno Setup still applies the default checked tasks, so the 1.6.1 → 1.6.2 update log (`temp logs/test/update-setup.log`, 13:12:22) showed it creating `C:\Users\Public\Desktop\DOTr HRIS.lnk` and the Quick Launch taskbar pin again. New `FreshInstallOnly` check (`not IsUpdateMode`) on both `[Icons]` entries limits the desktop shortcut and the taskbar pin to a fresh install. The update itself succeeded: downloads, setup steps (`exit code 0`) and install check passed; both `update.log` and `update-setup.log` were written.
+- **Checks:** Inno script compiled with ISCC using a temporary copy with compression off (exit 0). **Not verified:** no update run with the fixed setup yet; the installer is not rebuilt.
+
+## 2026-12-18 - Release 1.6.2 built (Positions tabs and Backup & Restore layout)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes the Positions tab header fit and the Backup & Restore section reorder below.
+- **Summary:** version bumped from 1.6.1 to 1.6.2 (patch: UI layout fixes) and the desktop app and setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.2`), pre/payload/setup checks (`Payload app.asar version matches package.json (1.6.2)`), Inno compile, and signing. Signed `installer/output/DOTr-HRIS-Setup-1.6.2.exe` (292,872,424 bytes, `sha256:2b05ffb7259634785cee7ebf1a2d3b5dfc192d86b856c912170055d1c25632f2`, `CN=jjcompany`; PowerShell Status `UnknownError` on the build PC because its self-signed root is not trusted there). **Not verified:** not installed or opened from the packaged build.
+
 ## 2026-12-18 - Backup & Restore: backup table above Automatic backups
 
 - **Module:** frontend — `pages/BackupRecoveryPage.jsx`, `styles/pages/BackupRecovery.css`.

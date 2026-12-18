@@ -33,7 +33,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.6.1"
+#define AppVersion "1.6.3"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -115,8 +115,12 @@ Name: "taskbaricon"; Description: "Pin {#AppName} to the taskbar"; GroupDescript
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{group}\{#AppName} (Check installation)"; Filename: "{app}\scripts\check-install.cmd"
 Name: "{group}\{#AppName} (Backend service logs)"; Filename: "{commonappdata}\HRIS\Logs"
-Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
-Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: taskbaricon; WorkingDir: "{app}"
+; Desktop shortcut and taskbar pin are for a fresh install only. Update mode
+; hides the task page but Inno still applies the default checked tasks, so
+; without this check an update created both icons again (seen in the 1.6.2
+; update setup log).
+Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon; Check: FreshInstallOnly
+Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: taskbaricon; WorkingDir: "{app}"; Check: FreshInstallOnly
 
 [Code]
 const
@@ -226,6 +230,13 @@ begin
       'Inno Setup: App Path', InstallDir) then
       Result := InstallDir;
   end;
+end;
+
+// Used as the Check: parameter of the desktop and taskbar shortcuts so an
+// in-app update never creates them again.
+function FreshInstallOnly(): Boolean;
+begin
+  Result := not IsUpdateMode;
 end;
 
 function InitializeSetup(): Boolean;
