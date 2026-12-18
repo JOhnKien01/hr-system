@@ -68,7 +68,21 @@ function handleProtocolUrl(rawUrl) {
 }
 
 const isDev = !app.isPackaged;
-const INSTALLED_ENV_FILE = path.join(process.env.ProgramData || 'C:\\ProgramData', 'HRIS', 'config', '.env');
+const PROGRAM_DATA_HRIS = path.join(process.env.ProgramData || 'C:\\ProgramData', 'HRIS');
+const INSTALLED_ENV_FILE = path.join(PROGRAM_DATA_HRIS, 'config', '.env');
+const UPDATE_LOG_DIR = path.join(PROGRAM_DATA_HRIS, 'Logs');
+const UPDATE_LOG_FILE = path.join(UPDATE_LOG_DIR, 'update.log');
+const UPDATE_SETUP_LOG_FILE = path.join(UPDATE_LOG_DIR, 'update-setup.log');
+
+// Best-effort update log in ProgramData\HRIS\Logs so a failed update leaves a
+// readable trail. The download/install runs as the desktop user; a write can
+// still fail on a locked-down machine, so never let logging break the update.
+function logUpdate(message) {
+  try {
+    fs.mkdirSync(UPDATE_LOG_DIR, { recursive: true });
+    fs.appendFileSync(UPDATE_LOG_FILE, `[${new Date().toISOString()}] [v${app.getVersion()}] ${message}\r\n`);
+  } catch {}
+}
 function readInstalledEnvValue(key) {
   try {
     if (!fs.existsSync(INSTALLED_ENV_FILE)) return '';
@@ -904,7 +918,10 @@ ipcMain.handle('updates:check', async () => {
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (!res.ok) return { current, latest: null, updateAvailable: false, url: null };
+    if (!res.ok) {
+      logUpdate(`check failed: GitHub returned HTTP ${res.status}`);
+      return { current, latest: null, updateAvailable: false, url: null };
+    }
     const data = await res.json();
     const latest = String(data.tag_name || '').replace(/^v/, '');
     const url = data.html_url || 'https://github.com/JOhnKien01/hr-system/releases/latest';
@@ -912,6 +929,7 @@ ipcMain.handle('updates:check', async () => {
     // Prefer the packaged installer asset so the app can download it directly.
     const assets = Array.isArray(data.assets) ? data.assets : [];
     const installerAsset = assets.find((a) => /DOTr-HRIS-Setup-.*\.exe$/i.test(a && a.name)) || assets.find((a) => /\.exe$/i.test(a && a.name));
+    if (updateAvailable) logUpdate(`update available: ${current} -> ${latest} (${installerAsset ? installerAsset.name : 'no installer asset'})`);
     return {
       current,
       latest,
@@ -926,7 +944,8 @@ ipcMain.handle('updates:check', async () => {
       notes: data.body || '',
       publishedAt: data.published_at || '',
     };
-  } catch {
+  } catch (err) {
+    logUpdate(`check failed: ${String(err?.message || err)}`);
     return { current, latest: null, updateAvailable: false, url: null };
   }
 });
@@ -958,9 +977,13 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
   activeDownload = { token: downloadToken, controller, canceled: false };
   const isCanceled = () => Boolean(activeDownload && activeDownload.canceled);
   let fileStream = null;
+  logUpdate(`download start: ${name} -> ${targetPath}`);
   try {
     const res = await fetch(downloadUrl, { redirect: 'follow', signal: controller.signal });
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    if (!res.ok) {
+      logUpdate(`download failed: HTTP ${res.status}`);
+      return { ok: false, error: `HTTP ${res.status}` };
+    }
     const total = Number(res.headers.get('content-length') || 0);
     fileStream = fs.createWriteStream(targetPath);
     const hash = crypto.createHash('sha256');
@@ -979,6 +1002,7 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
     } catch (streamErr) {
       try { fileStream.destroy(); } catch {}
       if (isCanceled()) {
+        logUpdate('download canceled');
         try { fs.unlinkSync(targetPath); } catch {}
         return { ok: false, canceled: true, error: 'Download canceled.' };
       }
@@ -986,6 +1010,7 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
     }
     if (isCanceled()) {
       try { fileStream.destroy(); } catch {}
+      logUpdate('download canceled');
       try { fs.unlinkSync(targetPath); } catch {}
       return { ok: false, canceled: true, error: 'Download canceled.' };
     }
@@ -996,18 +1021,22 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
     if (expected) {
       const actual = hash.digest('hex');
       if (actual !== expected) {
+        logUpdate(`download checksum mismatch: expected ${expected}, got ${actual}`);
         try { fs.unlinkSync(targetPath); } catch {}
         return { ok: false, error: 'The downloaded installer failed its SHA-256 check and was deleted. Download it from the release page instead.' };
       }
     }
+    logUpdate(`download complete: ${received} bytes, checksum ${expected ? 'verified' : 'not provided'}`);
     pendingInstallerPath = targetPath;
     return { ok: true, path: targetPath, verified: Boolean(expected) };
   } catch (err) {
     try { if (fileStream) fileStream.destroy(); } catch {}
     if (isCanceled()) {
+      logUpdate('download canceled');
       try { fs.unlinkSync(targetPath); } catch {}
       return { ok: false, canceled: true, error: 'Download canceled.' };
     }
+    logUpdate(`download failed: ${String(err?.message || err)}`);
     try { fs.unlinkSync(targetPath); } catch {}
     return { ok: false, error: String(err?.message || err) };
   } finally {
@@ -1034,12 +1063,18 @@ ipcMain.handle('updates:install', async (_event, filePath) => {
     return { ok: false, error: 'The downloaded setup file is missing. Download the update again.' };
   }
   // Start setup elevated (Windows shows the UAC prompt) with /update so it runs
-  // in short update mode. The app stays open on purpose: setup closes it when
-  // it starts copying files, so a canceled UAC prompt leaves the app usable.
+  // in short update mode, and /LOG so Inno Setup writes its full log to
+  // ProgramData\HRIS\Logs\update-setup.log. The app stays open on purpose:
+  // setup closes it when it starts copying files, so a canceled UAC prompt
+  // leaves the app usable.
+  try { fs.mkdirSync(UPDATE_LOG_DIR, { recursive: true }); } catch {}
+  const setupArgs = `/update=1 /LOG="${UPDATE_SETUP_LOG_FILE}"`;
+  logUpdate(`install requested: ${filePath}`);
+  logUpdate(`launching setup elevated: ${setupArgs}`);
   return await new Promise((resolve) => {
-    const script = "$ErrorActionPreference='Stop'; Start-Process -FilePath $env:HRIS_SETUP_PATH -ArgumentList '/update=1' -Verb RunAs";
+    const script = "$ErrorActionPreference='Stop'; Start-Process -FilePath $env:HRIS_SETUP_PATH -ArgumentList $env:HRIS_SETUP_ARGS -Verb RunAs";
     const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
-      env: { ...process.env, HRIS_SETUP_PATH: filePath },
+      env: { ...process.env, HRIS_SETUP_PATH: filePath, HRIS_SETUP_ARGS: setupArgs },
       windowsHide: true,
       stdio: 'ignore',
     });
@@ -1047,13 +1082,19 @@ ipcMain.handle('updates:install', async (_event, filePath) => {
     child.on('error', (err) => {
       if (settled) return;
       settled = true;
+      logUpdate(`setup launch failed: ${String(err?.message || err)}`);
       resolve({ ok: false, error: String(err?.message || err) });
     });
     child.on('exit', (code) => {
       if (settled) return;
       settled = true;
-      if (code === 0) resolve({ ok: true });
-      else resolve({ ok: false, error: 'The update was not started. The Windows permission prompt was canceled or setup could not start.' });
+      if (code === 0) {
+        logUpdate('setup launched (UAC accepted)');
+        resolve({ ok: true });
+      } else {
+        logUpdate(`setup launch failed: launcher exit code ${code} (UAC canceled or setup could not start)`);
+        resolve({ ok: false, error: 'The update was not started. The Windows permission prompt was canceled or setup could not start.' });
+      }
     });
   });
 });

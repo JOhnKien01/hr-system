@@ -33,7 +33,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.6.0"
+#define AppVersion "1.6.1"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -193,11 +193,56 @@ begin
   Result := True;
 end;
 
+// Reads the install folder saved by the previous setup. Never expand {app} in
+// InitializeSetup: Inno Setup has not initialized that constant yet, and doing
+// so showed a runtime error on every in-app update (only the /update=1 path
+// reached the check because the parameter test comes first).
+function YesNo(B: Boolean): String;
+begin
+  if B then Result := 'yes' else Result := 'no';
+end;
+
+function GetInstalledAppDir(): String;
+var
+  InstallDir: String;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B8F3A2C1-4D5E-6F70-8A9B-0C1D2E3F4A5B}_is1',
+    'InstallLocation', InstallDir) then
+    Result := InstallDir
+  else if RegQueryStringValue(HKLM,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B8F3A2C1-4D5E-6F70-8A9B-0C1D2E3F4A5B}_is1',
+    'Inno Setup: App Path', InstallDir) then
+    Result := InstallDir;
+  if Result = '' then
+  begin
+    if RegQueryStringValue(HKLM32,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B8F3A2C1-4D5E-6F70-8A9B-0C1D2E3F4A5B}_is1',
+      'InstallLocation', InstallDir) then
+      Result := InstallDir
+    else if RegQueryStringValue(HKLM32,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B8F3A2C1-4D5E-6F70-8A9B-0C1D2E3F4A5B}_is1',
+      'Inno Setup: App Path', InstallDir) then
+      Result := InstallDir;
+  end;
+end;
+
 function InitializeSetup(): Boolean;
+var
+  UpdateParam, InstalledDir: String;
 begin
   DbServerFound := False;
-  IsUpdateMode := (ExpandConstant('{param:update|0}') = '1') and
-    FileExists(ExpandConstant('{app}\{#AppExeName}'));
+  IsUpdateMode := False;
+  UpdateParam := ExpandConstant('{param:update|0}');
+  Log('Update parameter: ' + UpdateParam);
+  if UpdateParam = '1' then
+  begin
+    InstalledDir := GetInstalledAppDir();
+    Log('Previous install folder from registry: ' + InstalledDir);
+    IsUpdateMode := (InstalledDir <> '') and FileExists(InstalledDir + '\{#AppExeName}');
+  end;
+  Log('Update mode: ' + YesNo(IsUpdateMode));
   if (not WizardSilent) and (not IsUpdateMode) then
     DbServerFound := DetectMySqlService();
   Result := True;
@@ -619,6 +664,7 @@ begin
   if CurStep <> ssPostInstall then Exit;
 
   AppDir := ExpandConstant('{app}');
+  Log('Post-install steps starting. App dir: ' + AppDir + '; update mode: ' + YesNo(IsUpdateMode));
   TrustPublisherCertificate();
   ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
   DataDir := ExpandConstant('{commonappdata}\HRIS\MySQL\Data');
@@ -708,17 +754,24 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   NeedsRestart := False;
   Result := '';
+  Log('PrepareToInstall: update mode ' + YesNo(IsUpdateMode));
   if InstalledVersionIsNewer() then
   begin
     Result := 'A newer version of {#AppName} is already installed. This setup (' + '{#AppVersion}' +
       ') is older, and its database may already use the newer schema, so it will not run over it. ' +
       'Use the newer setup file, or uninstall first if you really need this version.';
+    Log('PrepareToInstall refused: installed version is newer. ' + Result);
     Exit;
   end;
   if FileExists(ExpandConstant('{app}\{#AppExeName}')) or ServiceRegistered() then
   begin
     if not StopPreviousInstall() then
+    begin
       Result := 'The previous DOTr HRIS backend service could not be stopped. ' +
         'Restart Windows (or stop the HRIS-Backend service in Services) and run this setup again.';
+      Log('PrepareToInstall failed: ' + Result);
+    end
+    else
+      Log('PrepareToInstall: previous app and service stopped.');
   end;
 end;

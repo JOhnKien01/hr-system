@@ -129,6 +129,9 @@ time and setup will not silently skip it.
 Also open the app once and confirm the backend answers
 `http://localhost:5000/api/health`.
 
+After an in-app update, check `update.log` (app events) and `update-setup.log` (full Inno
+Setup log) in `C:\ProgramData\HRIS\Logs`.
+
 ## 8. Common failures
 
 | Symptom | Cause | Fix |

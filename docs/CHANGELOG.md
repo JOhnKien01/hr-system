@@ -1,5 +1,16 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.6.1 built (in-app update fix and update logs)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `desktop/main.js`, `docs/CHANGELOG.md`; includes the update crash fix and update logging below.
+- **Summary:** version bumped from 1.6.0 to 1.6.1 (patch: fixes the broken in-app update in 1.6.0) and the setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.1`), pre/payload/setup checks (`Payload app.asar version matches package.json (1.6.1)`), Inno compile, and signing. Signed `installer/output/DOTr-HRIS-Setup-1.6.1.exe` (292,862,480 bytes, `sha256:76d183fe0fed94bc4c63dbfe4b39464c77fa0d34b05c2d8278c403efd97f2918`, `CN=jjcompany`; PowerShell Status `UnknownError` on the build PC because its self-signed root is not trusted there). **Not verified:** not installed on a test PC; the in-app update from 1.5.0 to 1.6.1 was not run.
+
+## 2026-12-18 - Fix in-app update crash and add update logs
+
+- **Module:** `installer/hris.iss`, `desktop/main.js`; docs — `DEPLOYMENT_GUIDE.md`, `BUILD_GUIDE.md`.
+- **Summary:** `InitializeSetup` expanded `{app}` before Inno Setup initializes that constant. The check ran only when `/update=1` was passed, so in-app updates showed `Runtime error (at 15:191): Internal error: An attempt was made to expand the "app" constant before it was initialized.` (1.5.0 → 1.6.0). `IsUpdateMode` now reads the previous install folder from the uninstall registry key (`InstallLocation`, fallback `Inno Setup: App Path`) before checking the exe. Update logs: the desktop app appends update check, download, checksum, install request and launch results to `C:\ProgramData\HRIS\Logs\update.log`; setup is started with `/LOG="C:\ProgramData\HRIS\Logs\update-setup.log"` for the full Inno log, and the installer logs update-mode detection, `PrepareToInstall` and post-install start there.
+- **Checks:** `node --check desktop/main.js`; Inno script compiled with ISCC using a temporary copy with compression off. `temp logs/test` contains files from 1.5.0 (install check 10:14, service transcript, backend logs 11:06) and no update attempt, because no update logging existed yet. **Not verified:** a real in-app update was not run; the fixed installer was built as 1.6.1 (entry above).
+
 ## 2026-12-18 - Release 1.6.0 built (notification email details)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes the notification mailer detail changes below.
