@@ -245,7 +245,8 @@ through `http://127.0.0.1:5000` pass.
 ### 3.8 Phase 8 — upgrade and remove
 
 Run the new setup over the existing install; `ProgramData\HRIS\config\.env`, logs and backups are
-kept, the service is replaced, MySQL is not re-provisioned. Removal keeps `ProgramData` and the
+kept, the service is replaced, MySQL is not re-provisioned. An in-app update writes
+`Logs\update.log` and `Logs\update-setup.log` (see § 7). Removal keeps `ProgramData` and the
 database. See § 5.
 
 ### 3.9 Fixed deployment settings (Google sign-in, SMTP)
@@ -343,7 +344,8 @@ bundled — `init-config.ps1` and `setup-database.ps1` generate them on the targ
   service-install transcript, `Logs\backend-out.log` / `backend-err.log` are the service output,
   `config\mysql-install.log` is the MySQL MSI log, and `config\setup-database.log` is written only
   when the database step aborts or warns (e.g. an existing MySQL rejected the stored root
-  password).
+  password). An in-app update also writes `Logs\update.log` (app: check, download, checksum,
+  install launch) and `Logs\update-setup.log` (full Inno Setup log from `/LOG`).
 - **Uninstall** (`[UninstallRun]`, before file removal): runs `uninstall-service.ps1` (stop +
   `nssm remove`, wait, force-close the app), then deletes `{app}` and removes shortcuts.
   `C:\ProgramData\HRIS` and the MySQL database are kept, silently.
@@ -389,6 +391,7 @@ the database manually. The uninstaller never touches application data.
 | Configuration status | Settings → System → Configuration in the app (admin only): build, env-file path, database state, last migration, `config-version.json` marker, service state, and **Test database connection** |
 | Installation check | Start Menu → `DOTr HRIS (Check installation)`, or `powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\Program Files\DOTr HRIS\scripts\check-install.ps1' -Repair` (admin); report: `Logs\install-check.txt` |
 | Install logs | `Logs\install-check.txt` (verification), `Logs\install-service.log` (service), `config\setup-database.log` (database warnings/aborts), `config\mysql-install.log` (MSI), `Logs\backend-out.log` / `backend-err.log` (backend) |
+| Update logs | `Logs\update.log` (app check/download/checksum/install launch), `Logs\update-setup.log` (Inno Setup log from an in-app update) |
 | Backups | `C:\ProgramData\HRIS\Backups` (via `BACKUP_DIR`) |
 | Port | `PORT=` in `.env`; clients learn the URL from the UDP broadcast, but the firewall rule and the installer assume 5000 |
 
