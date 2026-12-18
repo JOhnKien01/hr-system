@@ -1,5 +1,16 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.6.0 built (notification email details)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes the notification mailer detail changes below.
+- **Summary:** version bumped from 1.5.0 to 1.6.0 (minor: new user-facing email details) and the setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.0`), pre/payload/setup checks, and compression (232 s). Signed `installer/output/DOTr-HRIS-Setup-1.6.0.exe` (292,855,808 bytes, `sha256:09f475bf6e082883cd70a0e7eeb45337404eaacd7380fa13193b5a365918288`, `CN=jjcompany`; PowerShell Status `UnknownError` on the build PC because its self-signed root is not trusted there). **Not verified:** not installed or tested on a test PC.
+
+## 2026-12-18 - Automatic notification emails show position, place and contract dates
+
+- **Module:** `backend/utils/birthdayNotificationJob.js`, `backend/utils/contractEndNotificationJob.js`, `backend/utils/contractSeparationJob.js`; docs — `BACKEND_GUIDE.md`.
+- **Summary:** email items now carry a `detail` line (in-app notifications unchanged, no schema change). Birthday digest: official staff show position and `Place of Assignment: <place>` (current service record `designation`/`station_name`, fallback plantilla position title/`place_name`); COS/JO show `contract_information.position` only (no place field for contract staff). Contract Ended and Contract Expiration digests show `position · contract_type · engaged <date> · ended <date>`.
+- **Checks:** `node --test tests/birthdayNotificationPronoun.test.js tests/notificationEmail.test.js tests/contractSeparation.test.js` — 20/20 pass. Read-only run of the new birthday query against `ENV_FILE=.env.test` (`hris_test`) executed without SQL errors (0 personnel rows in that DB, so no sample row was seen). **Not verified:** a real email with the new detail lines was not sent, and the new query was not run against the live database.
+
 ## 2026-12-18 - Release 1.5.0 built (in-app update cancel and update install flow)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes commit `9864561a` (cancel download, update install flow, signed-in update banner, setup update mode).

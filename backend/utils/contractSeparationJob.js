@@ -155,6 +155,7 @@ const DUE_CONTRACTS_SQL = `
   SELECT p.personnel_id AS employee_id,
          p.first_name, p.middle_name, p.last_name,
          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
+         cinf.position AS position,
          cet.type_name AS contract_type,
          cinf.contract_information_id,
          cur.contract_service_record_id,
@@ -356,6 +357,7 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
       summary.employees.push({
         employee_id: employee.employee_id,
         full_name: employee.full_name || null,
+        position: employee.position || null,
         contract_type: employee.contract_type || null,
         engagement_date: employee.engagement_date || null,
         separation_date: employee.separation_date || null,
@@ -464,8 +466,10 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
       items: summary.employees.map((person) => ({
         name: person.full_name,
         detail: [
+          person.position,
           person.contract_type,
           person.engagement_date ? `engaged ${dateOnly(person.engagement_date)}` : null,
+          person.separation_date ? `ended ${dateOnly(person.separation_date)}` : null,
         ].filter(Boolean).join(' · '),
       })),
       db,
