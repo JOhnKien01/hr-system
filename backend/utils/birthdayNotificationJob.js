@@ -9,6 +9,20 @@ const log = createLogger('birthday');
 const AUTOMATIC_ACTOR = 'System (automatic)';
 const DEFAULT_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
+// Detail line for one birthday email item: the position, plus the place of
+// assignment for official staff. COS/JO personnel have no place of assignment
+// yet, so their item shows the position only.
+function formatBirthdayDetail(person) {
+  const position = String(person.position ?? '').trim();
+  const place = person.employment_type === 'Official'
+    ? String(person.place ?? '').trim()
+    : '';
+  return [
+    position,
+    place ? `Place of Assignment: ${place}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
 async function getTodaysBirthdays(db = pool, now = new Date()) {
   const today = philippineToday(now);
   const [year, month, day] = today.split('-');
@@ -19,8 +33,48 @@ async function getTodaysBirthdays(db = pool, now = new Date()) {
       CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
       p.sex,
       p.date_of_birth,
-      p.employment_type
+      p.employment_type,
+      CASE
+        WHEN p.employment_type = 'Official'
+          THEN COALESCE(NULLIF(sr.designation, ''), NULLIF(pos.position_title, ''))
+        ELSE NULLIF(cinf.position, '')
+      END AS position,
+      CASE
+        WHEN p.employment_type = 'Official'
+          THEN COALESCE(NULLIF(sr.station_name, ''), NULLIF(pa.place_name, ''))
+        ELSE NULL
+      END AS place
     FROM personnel p
+    LEFT JOIN official_employment oe
+      ON oe.personnel_id = p.personnel_id AND p.employment_type = 'Official'
+    LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+    LEFT JOIN positions pos ON pos.position_id = pl.position_id
+    LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+    LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+      AND sr.service_record_id = COALESCE(
+        (
+          SELECT service_record_id
+          FROM service_record
+          WHERE official_employment_id = oe.official_employment_id
+            AND voided_at IS NULL
+            AND date_from <= CURDATE()
+            AND (date_to IS NULL OR date_to >= CURDATE())
+          ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
+          LIMIT 1
+        ),
+        (
+          SELECT service_record_id
+          FROM service_record
+          WHERE official_employment_id = oe.official_employment_id
+            AND voided_at IS NULL
+            AND date_from <= CURDATE()
+          ORDER BY date_from DESC, service_record_id DESC
+          LIMIT 1
+        )
+      )
+    LEFT JOIN contract_employment ce
+      ON ce.personnel_id = p.personnel_id AND p.employment_type = 'Contract'
+    LEFT JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
     WHERE p.deleted_at IS NULL 
       AND p.archived_at IS NULL 
       AND p.trashed_at IS NULL
@@ -146,7 +200,10 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
         intro: delivered.length === 1
           ? 'One employee is celebrating a birthday today.'
           : `${delivered.length} employees are celebrating birthdays today.`,
-        items: delivered.map((person) => ({ name: person.full_name })),
+        items: delivered.map((person) => ({
+          name: person.full_name,
+          detail: formatBirthdayDetail(person),
+        })),
         db,
         mailer,
         logger,

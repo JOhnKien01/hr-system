@@ -17,12 +17,15 @@ async function getContractsEndingToday(db = pool, now = new Date()) {
     SELECT p.personnel_id AS employee_id,
            p.first_name, p.middle_name, p.last_name,
            CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
+           cinf.position AS position,
            cet.type_name AS contract_type,
            cur.contract_service_record_id,
            cur.date_from AS engagement_date,
            cur.date_to AS separation_date
     FROM personnel p
     JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+    LEFT JOIN contract_information cinf
+      ON cinf.contract_information_id = ce.contract_information_id
     ${LATEST_CSR_JOIN}
     LEFT JOIN contract_employment_types cet
       ON cet.contract_employment_type_id = COALESCE(cur.contract_employment_type_id, ce.contract_employment_type_id)
@@ -183,7 +186,9 @@ async function processContractEndNotifications({ db = pool, logger = log, now = 
         items: contracts.map((contract) => ({
           name: contract.full_name,
           detail: [
+            contract.position,
             contract.contract_type,
+            contract.engagement_date ? `engaged ${dateOnly(contract.engagement_date)}` : null,
             contract.separation_date ? `ended ${dateOnly(contract.separation_date)}` : null,
           ].filter(Boolean).join(' · '),
         })),
