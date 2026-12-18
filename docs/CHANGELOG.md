@@ -1,5 +1,10 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Release 1.6.5 built (UI fixes and update hardening)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; includes commit `83629132` (update download hardening, old installer cleanup, free-space check) and `aa8f79da` (account dropdown overlap, organizational toolbar layout, sticky toolbar, clearer search/filter edges).
+- **Summary:** version bumped from 1.6.4 to 1.6.5 (patch) and the desktop app and setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.5`), pre checks, payload checks (3,636 backend `node_modules` files, `app.asar` version 1.6.5), Inno compile (233.8 s), signing. Signed `installer/output/DOTr-HRIS-Setup-1.6.5.exe` (287,685,688 bytes, `sha256:c7c01f60c2832ffff126d77148f39a8c9406e45f207ab95b7551da620a31bbf3`, `CN=jjcompany`; PowerShell Status `UnknownError` on the build PC because its self-signed root is not trusted there). **Not verified:** not installed; the in-app update from 1.6.4 to 1.6.5 was not run.
+
 ## 2026-12-19 - Organizational view table toolbar sticks while scrolling rows
 
 - **Module:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
