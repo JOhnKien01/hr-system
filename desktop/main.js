@@ -890,6 +890,9 @@ ipcMain.handle('app:version', () => app.getVersion());
 // this file, so the renderer (or anything that reaches the IPC channel) cannot
 // execute an arbitrary .exe.
 let pendingInstallerPath = null;
+// The download currently running, if any. Lets updates:cancel stop it and
+// remove the partial file.
+let activeDownload = null;
 
 ipcMain.handle('updates:check', async () => {
   const current = app.getVersion();
@@ -938,10 +941,10 @@ ipcMain.handle('shell:open-external', async (_event, url) => {
   }
 });
 
-ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expectedDigest) => {
+ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expectedDigest, token) => {
   if (typeof downloadUrl !== 'string' || !/^https?:\/\//i.test(downloadUrl)) return { ok: false, error: 'invalid url' };
-  const fs = require('node:fs');
-  const path = require('node:path');
+  if (activeDownload) return { ok: false, error: 'A download is already running.' };
+  const downloadToken = typeof token === 'string' && token ? token : `dl-${Date.now()}`;
   const crypto = require('node:crypto');
   // basename: an asset name must never be able to escape the download folder.
   const name = path.basename(typeof assetName === 'string' && assetName ? assetName : 'DOTr-HRIS-Setup-update.exe');
@@ -951,22 +954,40 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
   const expected = typeof expectedDigest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(expectedDigest.trim())
     ? expectedDigest.trim().toLowerCase().slice('sha256:'.length)
     : null;
+  const controller = new AbortController();
+  activeDownload = { token: downloadToken, controller, canceled: false };
+  const isCanceled = () => Boolean(activeDownload && activeDownload.canceled);
+  let fileStream = null;
   try {
-    const res = await fetch(downloadUrl, { redirect: 'follow' });
+    const res = await fetch(downloadUrl, { redirect: 'follow', signal: controller.signal });
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
     const total = Number(res.headers.get('content-length') || 0);
-    const fileStream = fs.createWriteStream(targetPath);
+    fileStream = fs.createWriteStream(targetPath);
     const hash = crypto.createHash('sha256');
     const reader = res.body.getReader();
     let received = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = Buffer.from(value);
-      hash.update(chunk);
-      fileStream.write(chunk);
-      received += chunk.length;
-      try { event.sender.send('updates:progress', { received, total }); } catch {}
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = Buffer.from(value);
+        hash.update(chunk);
+        fileStream.write(chunk);
+        received += chunk.length;
+        try { event.sender.send('updates:progress', { token: downloadToken, received, total }); } catch {}
+      }
+    } catch (streamErr) {
+      try { fileStream.destroy(); } catch {}
+      if (isCanceled()) {
+        try { fs.unlinkSync(targetPath); } catch {}
+        return { ok: false, canceled: true, error: 'Download canceled.' };
+      }
+      throw streamErr;
+    }
+    if (isCanceled()) {
+      try { fileStream.destroy(); } catch {}
+      try { fs.unlinkSync(targetPath); } catch {}
+      return { ok: false, canceled: true, error: 'Download canceled.' };
     }
     await new Promise((resolve, reject) => {
       fileStream.end(() => resolve());
@@ -982,8 +1003,26 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
     pendingInstallerPath = targetPath;
     return { ok: true, path: targetPath, verified: Boolean(expected) };
   } catch (err) {
+    try { if (fileStream) fileStream.destroy(); } catch {}
+    if (isCanceled()) {
+      try { fs.unlinkSync(targetPath); } catch {}
+      return { ok: false, canceled: true, error: 'Download canceled.' };
+    }
+    try { fs.unlinkSync(targetPath); } catch {}
     return { ok: false, error: String(err?.message || err) };
+  } finally {
+    if (activeDownload && activeDownload.token === downloadToken) activeDownload = null;
   }
+});
+
+ipcMain.handle('updates:cancel', async (_event, token) => {
+  if (!activeDownload) return { ok: false, error: 'No download is running.' };
+  if (typeof token === 'string' && token && activeDownload.token !== token) {
+    return { ok: false, error: 'No download is running.' };
+  }
+  activeDownload.canceled = true;
+  try { activeDownload.controller.abort(); } catch {}
+  return { ok: true };
 });
 
 ipcMain.handle('updates:install', async (_event, filePath) => {
@@ -991,18 +1030,32 @@ ipcMain.handle('updates:install', async (_event, filePath) => {
   if (!pendingInstallerPath || filePath !== pendingInstallerPath) {
     return { ok: false, error: 'Download the update from this window before installing it.' };
   }
-  const fs = require('node:fs');
-  if (!fs.existsSync(filePath)) return { ok: false, error: 'file not found' };
-  try {
-    const { spawn } = require('node:child_process');
-    const child = spawn(filePath, [], { detached: true, stdio: 'ignore', shell: true });
-    child.unref();
-    // Give the installer a moment to start, then quit so files can be replaced.
-    setTimeout(() => app.quit(), 500);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err?.message || err) };
+  if (!fs.existsSync(filePath)) {
+    return { ok: false, error: 'The downloaded setup file is missing. Download the update again.' };
   }
+  // Start setup elevated (Windows shows the UAC prompt) with /update so it runs
+  // in short update mode. The app stays open on purpose: setup closes it when
+  // it starts copying files, so a canceled UAC prompt leaves the app usable.
+  return await new Promise((resolve) => {
+    const script = "$ErrorActionPreference='Stop'; Start-Process -FilePath $env:HRIS_SETUP_PATH -ArgumentList '/update=1' -Verb RunAs";
+    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      env: { ...process.env, HRIS_SETUP_PATH: filePath },
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    let settled = false;
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      resolve({ ok: false, error: String(err?.message || err) });
+    });
+    child.on('exit', (code) => {
+      if (settled) return;
+      settled = true;
+      if (code === 0) resolve({ ok: true });
+      else resolve({ ok: false, error: 'The update was not started. The Windows permission prompt was canceled or setup could not start.' });
+    });
+  });
 });
 
 let pendingConnectResolver = null;
