@@ -1,5 +1,16 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.6.4 built (uninstall removes the HRIS-installed MySQL)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/scripts/uninstall-database.ps1`; includes the uninstall cleanup below.
+- **Summary:** version bumped from 1.6.3 to 1.6.4 and the desktop app and setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.4`), pre/payload/setup checks (`Payload app.asar version matches package.json (1.6.4)`, 3,636 `backend/node_modules` files), Inno compile (251.9 s), signing. Signed `installer/output/DOTr-HRIS-Setup-1.6.4.exe` (287,692,384 bytes, `sha256:72d777cc04244f330fd86e8e09b982043dd2f8cca8bd75a8d3280dbdb4f2e926`, `CN=jjcompany`; PowerShell Status `UnknownError` on the build PC because its self-signed root is not trusted there). **Not verified:** not installed; the new uninstall step has not run on a machine with `MySQL84` and MySQL Server 8.4 installed.
+
+## 2026-12-18 - Uninstall removes the HRIS-installed MySQL
+
+- **Module:** `installer/hris.iss`, `installer/scripts/uninstall-database.ps1` (new), `installer/verify-build.js`, `docs/BUILD_GUIDE.md`, `docs/DEPLOYMENT_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CURRENT_STATE.md`.
+- **Summary:** uninstall left the `MySQL84` service and MySQL Server 8.4 behind, and a half-deleted service blocked later installs. `[UninstallRun]` now calls `uninstall-database.ps1` after `uninstall-service.ps1`: it stops and deletes `MySQL84`, waits for the service to disappear, and uninstalls the installed "MySQL Server 8.4" program (`msiexec /x`, retry on 1618). It runs only when `C:\ProgramData\HRIS\MySQL\Data` exists and `db-settings.json` does not name another service. A pre-existing MySQL server and `C:\ProgramData\HRIS` (config, backups, database files) are kept. Upgrades do not run it.
+- **Checks:** PowerShell parser OK for the new script; `node installer/verify-build.js pre` passed; ran the script with temporary config/data/log folders (keep path with `MySQL80`, and no-service path with `MySQL84`): both exit 0 and `MySQL80` stays running. Rebuilt as 1.6.4 (see above). **Not verified:** a real uninstall on a machine with `MySQL84` and MySQL Server 8.4 installed.
+
 ## 2026-12-18 - Release 1.6.3 built (update keeps desktop and taskbar icons)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes the `FreshInstallOnly` shortcut fix below.

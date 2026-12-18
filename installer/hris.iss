@@ -33,7 +33,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.6.3"
+#define AppVersion "1.6.4"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -104,6 +104,11 @@ Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-service.ps1"" -NssmPath ""{app}\tools\nssm.exe"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISBackendService"
+; Remove the MySQL84 service and MySQL Server 8.4 program that the setup
+; installed, so a reinstall starts with no leftover MySQL service. A MySQL
+; server that was already on the computer is left alone; the data directory
+; under ProgramData\HRIS is kept.
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-database.ps1"" -ConfigDir ""{commonappdata}\HRIS\config"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -LogsDir ""{commonappdata}\HRIS\Logs"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISDatabase"
 ; Remove the publisher certificate that setup added to the machine stores.
 Filename: "certutil.exe"; Parameters: "-delstore Root 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertRoot"
 Filename: "certutil.exe"; Parameters: "-delstore TrustedPublisher 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertPublisher"

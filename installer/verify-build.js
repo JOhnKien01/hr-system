@@ -89,6 +89,7 @@ function checkInstallerSources() {
     ['installer/scripts/init-config.ps1', 'installer init-config.ps1'],
     ['installer/scripts/install-service.ps1', 'installer install-service.ps1'],
     ['installer/scripts/uninstall-service.ps1', 'installer uninstall-service.ps1'],
+    ['installer/scripts/uninstall-database.ps1', 'installer uninstall-database.ps1'],
     ['installer/scripts/set-db-settings.ps1', 'installer set-db-settings.ps1'],
     ['installer/scripts/set-app-secrets.ps1', 'installer set-app-secrets.ps1'],
     ['installer/scripts/db-tool.js', 'installer db-tool.js'],
