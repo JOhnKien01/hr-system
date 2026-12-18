@@ -1,5 +1,10 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.6.2 built (Positions tabs and Backup & Restore layout)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes the Positions tab header fit and the Backup & Restore section reorder below.
+- **Summary:** version bumped from 1.6.1 to 1.6.2 (patch: UI layout fixes) and the desktop app and setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.6.2`), pre/payload/setup checks (`Payload app.asar version matches package.json (1.6.2)`), Inno compile, and signing. Signed `installer/output/DOTr-HRIS-Setup-1.6.2.exe` (292,872,424 bytes, `sha256:2b05ffb7259634785cee7ebf1a2d3b5dfc192d86b856c912170055d1c25632f2`, `CN=jjcompany`; PowerShell Status `UnknownError` on the build PC because its self-signed root is not trusted there). **Not verified:** not installed or opened from the packaged build.
+
 ## 2026-12-18 - Backup & Restore: backup table above Automatic backups
 
 - **Module:** frontend — `pages/BackupRecoveryPage.jsx`, `styles/pages/BackupRecovery.css`.
