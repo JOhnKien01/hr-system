@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AppWindow, Info, RefreshCw } from "lucide-react";
 import {
   SettingsNotice,
@@ -37,15 +38,47 @@ export default function SettingsAbout() {
   const [downloadedPath, setDownloadedPath] = useState(null);
   const [downloadVerified, setDownloadVerified] = useState(null);
   const [downloadError, setDownloadError] = useState("");
+  const [downloadNotice, setDownloadNotice] = useState("");
+  const [canceling, setCanceling] = useState(false);
+  const [confirmInstall, setConfirmInstall] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const downloadTokenRef = useRef(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const autoOpenedRef = useRef(false);
+
+  const cancelActiveDownload = () => {
+    const token = downloadTokenRef.current;
+    const api = window.desktopAPI;
+    if (token && api && typeof api.cancelDownload === "function") {
+      try { api.cancelDownload(token).catch(() => {}); } catch {}
+    }
+  };
+
+  const closeUpdateModal = () => {
+    if (installing) return;
+    cancelActiveDownload();
+    setConfirmInstall(false);
+    setUpdateModalOpen(false);
+  };
 
   useEffect(() => {
     if (!updateModalOpen) return undefined;
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") setUpdateModalOpen(false);
+      if (event.key === "Escape") closeUpdateModal();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [updateModalOpen]);
+  }, [updateModalOpen, installing]);
+
+  // Leaving this page while a download is running cancels it in the shell.
+  useEffect(() => () => {
+    const token = downloadTokenRef.current;
+    const api = window.desktopAPI;
+    if (token && api && typeof api.cancelDownload === "function") {
+      try { api.cancelDownload(token).catch(() => {}); } catch {}
+    }
+  }, []);
 
   useEffect(() => {
     const api = window.desktopAPI;
@@ -68,6 +101,9 @@ export default function SettingsAbout() {
     setDownloadedPath(null);
     setDownloadVerified(null);
     setDownloadError("");
+    setDownloadNotice("");
+    setConfirmInstall(false);
+    setInstalling(false);
     setDownloadProgress(0);
     try {
       const res = await api.checkForUpdates();
@@ -81,9 +117,19 @@ export default function SettingsAbout() {
     }
   };
 
+  // The signed-in update banner sends the user here with state.openUpdate.
+  useEffect(() => {
+    if (!location.state || !location.state.openUpdate || autoOpenedRef.current) return;
+    autoOpenedRef.current = true;
+    handleCheckUpdates();
+    navigate("/settings/about", { replace: true, state: {} });
+  }, [location.state]);
+
   const handleDownload = async () => {
     const api = window.desktopAPI;
     setDownloadError("");
+    setDownloadNotice("");
+    setConfirmInstall(false);
     setDownloadedPath(null);
     setDownloadVerified(null);
     if (!api || typeof api.downloadUpdate !== "function" || !updateResult?.downloadUrl) {
@@ -97,33 +143,65 @@ export default function SettingsAbout() {
       }
       return;
     }
+    const token = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+      ? crypto.randomUUID()
+      : `dl-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    downloadTokenRef.current = token;
     setDownloading(true);
+    setCanceling(false);
     setDownloadProgress(0);
     const unsub = typeof api.onUpdateProgress === "function"
       ? api.onUpdateProgress((p) => {
-          if (p && p.total) setDownloadProgress(Math.round((p.received / p.total) * 100));
+          if (!p || p.token !== token) return;
+          if (p.total) setDownloadProgress(Math.round((p.received / p.total) * 100));
         })
       : null;
     try {
-      const res = await api.downloadUpdate(updateResult.downloadUrl, updateResult.assetName, updateResult.assetDigest);
+      const res = await api.downloadUpdate(updateResult.downloadUrl, updateResult.assetName, updateResult.assetDigest, token);
       if (res && res.ok) {
         setDownloadedPath(res.path);
         setDownloadVerified(Boolean(res.verified));
+      } else if (res && res.canceled) {
+        setDownloadProgress(0);
+        setDownloadNotice("Download canceled.");
       } else setDownloadError((res && res.error) || "Download failed.");
     } catch (e) {
       setDownloadError(e?.message || "Download failed.");
     } finally {
       setDownloading(false);
+      setCanceling(false);
+      if (downloadTokenRef.current === token) downloadTokenRef.current = null;
       if (typeof unsub === "function") unsub();
+    }
+  };
+
+  const handleCancelDownload = async () => {
+    const api = window.desktopAPI;
+    const token = downloadTokenRef.current;
+    if (!token || !api || typeof api.cancelDownload !== "function") return;
+    setCanceling(true);
+    try {
+      await api.cancelDownload(token);
+    } catch (e) {
+      setCanceling(false);
+      setDownloadError(e?.message || "Could not cancel the download.");
     }
   };
 
   const handleInstallUpdate = async () => {
     const api = window.desktopAPI;
     if (!downloadedPath || !api || typeof api.installUpdate !== "function") return;
+    setDownloadError("");
+    setConfirmInstall(false);
+    setInstalling(true);
     try {
-      await api.installUpdate(downloadedPath);
+      const res = await api.installUpdate(downloadedPath);
+      if (!res || !res.ok) {
+        setInstalling(false);
+        setDownloadError((res && res.error) || "Install failed.");
+      }
     } catch (e) {
+      setInstalling(false);
       setDownloadError(e?.message || "Install failed.");
     }
   };
@@ -161,7 +239,7 @@ export default function SettingsAbout() {
       <SettingsSection
         icon={<RefreshCw size={16} />}
         title="Updates"
-        description="Check GitHub for a newer release. Updates are downloaded manually and installed over the existing installation."
+        description="Check GitHub for a newer release. Download it here (you can cancel anytime), then install it from this window."
       >
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           <button
@@ -192,7 +270,7 @@ export default function SettingsAbout() {
           <div
             role="dialog"
             aria-modal="true"
-            onClick={() => setUpdateModalOpen(false)}
+            onClick={closeUpdateModal}
             style={{
               position: "fixed",
               inset: 0,
@@ -239,7 +317,8 @@ export default function SettingsAbout() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setUpdateModalOpen(false)}
+                  onClick={closeUpdateModal}
+                  disabled={installing}
                   aria-label="Close"
                   style={{
                     border: "none",
@@ -285,7 +364,7 @@ export default function SettingsAbout() {
                   </div>
                 )}
                 <p style={{ marginTop: "8px", fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
-                  Next: download the installer and run it over your existing installation (your database is preserved). Database migrations run automatically when the backend restarts, so no manual migration step is needed.
+                  Next: click Download update. You can cancel the download while it runs. After it finishes, click Install now. Setup installs the update over the existing installation (your database is kept), then offers to launch DOTr HRIS again. Database migrations run automatically when the backend restarts, so no manual migration step is needed.
                 </p>
               </div>
               <div
@@ -303,8 +382,18 @@ export default function SettingsAbout() {
                     <div style={{ height: "6px", background: "var(--border-color, #e2e8f0)", borderRadius: "999px", overflow: "hidden" }}>
                       <div style={{ height: "100%", width: `${downloadProgress}%`, background: "var(--primary-color, #2563eb)", transition: "width 0.2s ease" }} />
                     </div>
-                    <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>Downloading… {downloadProgress}%</span>
+                    <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
+                      {canceling ? "Canceling…" : `Downloading… ${downloadProgress}%`}
+                    </span>
                   </div>
+                )}
+                {downloadNotice && !downloading && (
+                  <p style={{ fontSize: "13px", color: "var(--text-muted, #5d6b7e)", margin: 0 }}>{downloadNotice}</p>
+                )}
+                {installing && (
+                  <p style={{ fontSize: "13px", color: "var(--text-secondary, #475569)", margin: 0 }}>
+                    Setup is starting. DOTr HRIS closes when setup begins copying files. Use the setup window to finish, then launch DOTr HRIS to use the new version.
+                  </p>
                 )}
                 {downloadError && (
                   <p style={{ fontSize: "13px", color: "#b91c1c", margin: 0 }}>{downloadError}</p>
@@ -320,23 +409,43 @@ export default function SettingsAbout() {
                     This release published no checksum; install only if you trust the source.
                   </p>
                 )}
+                {confirmInstall && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "8px", border: "1px solid var(--border-color, #e2e8f0)", background: "var(--bg-secondary, #ffffff)" }}>
+                    <span style={{ fontSize: "13px", color: "var(--text-primary, #0f172a)" }}>
+                      Install version {updateResult.latest} now? Windows will ask for permission. Setup will close DOTr HRIS when it starts copying files, then you can launch DOTr HRIS again from the setup window.
+                    </span>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
+                      <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(false)} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
+                        Cancel
+                      </button>
+                      <button type="button" className="settings-save-btn" onClick={handleInstallUpdate}>
+                        Install now
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
-                  {updateResult.updateAvailable && !downloadedPath && (
-                    <button type="button" className="settings-save-btn" onClick={handleDownload} disabled={downloading}>
-                      {downloading ? "Downloading…" : "Download update"}
+                  {downloading && (
+                    <button type="button" className="settings-save-btn" onClick={handleCancelDownload} disabled={canceling} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
+                      {canceling ? "Canceling…" : "Cancel download"}
                     </button>
                   )}
-                  {downloadedPath && (
-                    <button type="button" className="settings-save-btn" onClick={handleInstallUpdate}>
+                  {updateResult.updateAvailable && !downloadedPath && !downloading && !installing && (
+                    <button type="button" className="settings-save-btn" onClick={handleDownload}>
+                      Download update
+                    </button>
+                  )}
+                  {downloadedPath && !downloading && !confirmInstall && !installing && (
+                    <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(true)}>
                       Install now
                     </button>
                   )}
-                  {updateResult.url && (
+                  {updateResult.url && !downloading && !installing && (
                     <button type="button" className="settings-save-btn" onClick={async () => { const api = window.desktopAPI; if (api?.openExternal) await api.openExternal(updateResult.url); else window.open(updateResult.url, "_blank", "noopener"); }} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
                       Open release page
                     </button>
                   )}
-                  <button type="button" className="settings-save-btn" onClick={() => setUpdateModalOpen(false)} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
+                  <button type="button" className="settings-save-btn" onClick={closeUpdateModal} disabled={installing} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
                     Later
                   </button>
                 </div>

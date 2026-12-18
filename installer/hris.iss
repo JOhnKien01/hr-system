@@ -124,6 +124,9 @@ const
 
 var
   InstallCheckFailed: Boolean;
+  // Set when the app starts setup with /update over an existing install. Setup
+  // then skips the question pages and shows only progress and the finish page.
+  IsUpdateMode: Boolean;
   DbPage: TWizardPage;
   DbPortEdit: TNewEdit;
   DbPasswordEdit: TNewEdit;
@@ -193,7 +196,9 @@ end;
 function InitializeSetup(): Boolean;
 begin
   DbServerFound := False;
-  if not WizardSilent then
+  IsUpdateMode := (ExpandConstant('{param:update|0}') = '1') and
+    FileExists(ExpandConstant('{app}\{#AppExeName}'));
+  if (not WizardSilent) and (not IsUpdateMode) then
     DbServerFound := DetectMySqlService();
   Result := True;
 end;
@@ -202,6 +207,17 @@ procedure InitializeWizard();
 var
   Label1, Label2, HintLabel: TNewStaticText;
 begin
+  if IsUpdateMode then
+  begin
+    // Update mode: no folder, database or task questions. The existing
+    // installation folder, database and .env stay as they are.
+    WizardForm.WelcomePage.Visible := False;
+    WizardForm.SelectDirPage.Visible := False;
+    WizardForm.SelectComponentsPage.Visible := False;
+    WizardForm.SelectProgramGroupPage.Visible := False;
+    WizardForm.SelectTasksPage.Visible := False;
+    WizardForm.ReadyPage.Visible := False;
+  end;
   if not DbServerFound then Exit;
 
   DbPage := CreateCustomPage(wpSelectDir, 'MySQL database',
@@ -644,7 +660,7 @@ begin
   if (CheckCode = 0) and LatestCheckPassed() then
   begin
     Log('Installation check passed.');
-    if not WizardSilent then
+    if (not WizardSilent) and (not IsUpdateMode) then
       MsgBox('Installation successful.' + #13#10#13#10 +
         'DOTr HRIS {#AppVersion} is installed and the backend is healthy.' + #13#10#13#10 +
         'Installed to: ' + AppDir + #13#10 +
@@ -669,6 +685,23 @@ begin
       'Full report: ' + ReportPath + #13#10 +
       'To fix it: Start Menu > DOTr HRIS > Check installation (it retries and repairs).',
       mbError, MB_OK);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if not IsUpdateMode then Exit;
+  if CurPageID = wpInstalling then
+    // No cancel in the middle of an update: half-replaced files and a stopped
+    // service would leave the app broken.
+    WizardForm.CancelButton.Enabled := False
+  else if CurPageID = wpFinished then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := 'DOTr HRIS update is complete';
+    WizardForm.FinishedLabel.Caption :=
+      'DOTr HRIS {#AppVersion} is installed.' + #13#10#13#10 +
+      'To finish the update, keep "Launch DOTr HRIS" checked below and click Finish. ' +
+      'DOTr HRIS opens on the new version.';
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

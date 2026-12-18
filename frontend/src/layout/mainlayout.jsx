@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
 import SecurityPasscodeGate from "../components/auth/SecurityPasscodeGate";
+import UpdateBanner from "../components/UpdateBanner";
 import { AccountProvider } from "../context/AccountContext";
 import { SecurityPasscodeProvider } from "../context/SecurityPasscodeContext";
 import { RealtimeProvider } from "../context/RealtimeProvider";
@@ -43,6 +44,9 @@ export default function MainLayout() {
                 <main className="layout-content">
                   <Outlet />
                 </main>
+                {/* Signed-in only: hidden on the login page and behind the
+                    passcode lock screen (the gate hides its children). */}
+                <UpdateBanner />
               </div>
             </SecurityPasscodeGate>
           </SecurityPasscodeProvider>

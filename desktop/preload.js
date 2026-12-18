@@ -11,7 +11,8 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   getVersion: () => ipcRenderer.invoke('app:version'),
   openGoogleAuth: (url) => ipcRenderer.invoke('auth:google-open', url),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
-  downloadUpdate: (url, name, digest) => ipcRenderer.invoke('updates:download', url, name, digest),
+  downloadUpdate: (url, name, digest, token) => ipcRenderer.invoke('updates:download', url, name, digest, token),
+  cancelDownload: (token) => ipcRenderer.invoke('updates:cancel', token),
   installUpdate: (filePath) => ipcRenderer.invoke('updates:install', filePath),
   onUpdateProgress: (callback) => {
     const handler = (_event, payload) => { try { callback(payload); } catch {} };
