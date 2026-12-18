@@ -737,126 +737,6 @@ export default function BackupRecoveryPage() {
           </p>
         </div>
 
-        <section className="backup-schedule-panel" aria-label="Automatic backups">
-          <div className="backup-schedule-header">
-            <div className="backup-schedule-title">
-              <Clock size={16} aria-hidden="true" />
-              <div>
-                <h3>Automatic backups</h3>
-                <p>Create one backup every day at a set Philippine time. Manual backups are not changed.</p>
-              </div>
-            </div>
-          </div>
-
-          <label className="backup-transfer-check backup-schedule-enable">
-            <input
-              type="checkbox"
-              checked={schedule.enabled}
-              onChange={(event) =>
-                setSchedule((prev) => ({ ...prev, enabled: event.target.checked }))
-              }
-              disabled={scheduleLoading || scheduleSaving}
-            />
-            <span>Enable daily backup</span>
-          </label>
-
-          <div className="backup-schedule-grid">
-            <label className="backup-transfer-field">
-              <span>Time (Philippine time)</span>
-              <input
-                type="time"
-                value={schedule.time}
-                onChange={(event) =>
-                  setSchedule((prev) => ({ ...prev, time: event.target.value }))
-                }
-                disabled={scheduleLoading || scheduleSaving}
-              />
-            </label>
-            <label className="backup-transfer-field">
-              <span>Local backups to keep</span>
-              <input
-                type="number"
-                min="0"
-                max="365"
-                value={schedule.keepLocal}
-                onChange={(event) =>
-                  setSchedule((prev) => ({
-                    ...prev,
-                    keepLocal: event.target.value === "" ? "" : Number(event.target.value),
-                  }))
-                }
-                disabled={scheduleLoading || scheduleSaving}
-              />
-              <small className="backup-transfer-note">0 keeps all. Manual backups are never removed.</small>
-            </label>
-            <label className="backup-transfer-field">
-              <span>Cloud backups to keep</span>
-              <input
-                type="number"
-                min="0"
-                max="365"
-                value={schedule.keepCloud}
-                onChange={(event) =>
-                  setSchedule((prev) => ({
-                    ...prev,
-                    keepCloud: event.target.value === "" ? "" : Number(event.target.value),
-                  }))
-                }
-                disabled={scheduleLoading || scheduleSaving}
-              />
-              <small className="backup-transfer-note">0 keeps all. Only automatic uploads are removed.</small>
-            </label>
-          </div>
-
-          <div className="backup-schedule-cloud-option">
-            <label className="backup-transfer-check">
-              <input
-                type="checkbox"
-                checked={schedule.uploadCloud}
-                onChange={(event) =>
-                  setSchedule((prev) => ({ ...prev, uploadCloud: event.target.checked }))
-                }
-                disabled={scheduleLoading || scheduleSaving}
-              />
-              <span>Also upload each automatic backup to Google Drive</span>
-            </label>
-            <p className="backup-schedule-note">
-              Cloud upload needs Google Drive connected. If it is not connected,
-              the local backup still runs and the upload is skipped.
-            </p>
-          </div>
-          <p className="backup-schedule-last">
-            {scheduleLastRun
-              ? `Last automatic run: ${scheduleLastRun.at ? formatStamp(scheduleLastRun.at) : scheduleLastRun.date} — ${
-                  scheduleLastRun.status === "success"
-                    ? "Completed"
-                    : scheduleLastRun.status === "partial"
-                      ? "Local backup completed; cloud upload skipped or failed"
-                      : "Failed"
-                }${scheduleLastRun.backupId ? ` (${scheduleLastRun.backupId})` : ""}${
-                  scheduleLastRun.message ? `. ${scheduleLastRun.message}` : ""
-                }`
-              : "No automatic backup has run yet."}
-          </p>
-          {scheduleError && (
-            <p className="backup-transfer-error" role="alert">
-              {scheduleError}
-            </p>
-          )}
-          <div className="backup-schedule-actions">
-            <button
-              type="button"
-              className="settings-save-btn"
-              onClick={handleSaveSchedule}
-              disabled={scheduleLoading || scheduleSaving}
-            >
-              <Check size={16} aria-hidden="true" />
-              {scheduleSaving ? "Saving…" : "Save schedule"}
-            </button>
-            {scheduleLoading && <span className="backup-schedule-loading">Loading…</span>}
-          </div>
-        </section>
-
         <div className="backup-tabs" role="tablist" aria-label="Backup location">
           <button
             type="button"
@@ -1176,6 +1056,126 @@ export default function BackupRecoveryPage() {
           </div>
         </section>
         )}
+
+        <section className="backup-schedule-panel" aria-label="Automatic backups">
+          <div className="backup-schedule-header">
+            <div className="backup-schedule-title">
+              <Clock size={16} aria-hidden="true" />
+              <div>
+                <h3>Automatic backups</h3>
+                <p>Create one backup every day at a set Philippine time. Manual backups are not changed.</p>
+              </div>
+            </div>
+          </div>
+
+          <label className="backup-transfer-check backup-schedule-enable">
+            <input
+              type="checkbox"
+              checked={schedule.enabled}
+              onChange={(event) =>
+                setSchedule((prev) => ({ ...prev, enabled: event.target.checked }))
+              }
+              disabled={scheduleLoading || scheduleSaving}
+            />
+            <span>Enable daily backup</span>
+          </label>
+
+          <div className="backup-schedule-grid">
+            <label className="backup-transfer-field">
+              <span>Time (Philippine time)</span>
+              <input
+                type="time"
+                value={schedule.time}
+                onChange={(event) =>
+                  setSchedule((prev) => ({ ...prev, time: event.target.value }))
+                }
+                disabled={scheduleLoading || scheduleSaving}
+              />
+            </label>
+            <label className="backup-transfer-field">
+              <span>Local backups to keep</span>
+              <input
+                type="number"
+                min="0"
+                max="365"
+                value={schedule.keepLocal}
+                onChange={(event) =>
+                  setSchedule((prev) => ({
+                    ...prev,
+                    keepLocal: event.target.value === "" ? "" : Number(event.target.value),
+                  }))
+                }
+                disabled={scheduleLoading || scheduleSaving}
+              />
+              <small className="backup-transfer-note">0 keeps all. Manual backups are never removed.</small>
+            </label>
+            <label className="backup-transfer-field">
+              <span>Cloud backups to keep</span>
+              <input
+                type="number"
+                min="0"
+                max="365"
+                value={schedule.keepCloud}
+                onChange={(event) =>
+                  setSchedule((prev) => ({
+                    ...prev,
+                    keepCloud: event.target.value === "" ? "" : Number(event.target.value),
+                  }))
+                }
+                disabled={scheduleLoading || scheduleSaving}
+              />
+              <small className="backup-transfer-note">0 keeps all. Only automatic uploads are removed.</small>
+            </label>
+          </div>
+
+          <div className="backup-schedule-cloud-option">
+            <label className="backup-transfer-check">
+              <input
+                type="checkbox"
+                checked={schedule.uploadCloud}
+                onChange={(event) =>
+                  setSchedule((prev) => ({ ...prev, uploadCloud: event.target.checked }))
+                }
+                disabled={scheduleLoading || scheduleSaving}
+              />
+              <span>Also upload each automatic backup to Google Drive</span>
+            </label>
+            <p className="backup-schedule-note">
+              Cloud upload needs Google Drive connected. If it is not connected,
+              the local backup still runs and the upload is skipped.
+            </p>
+          </div>
+          <p className="backup-schedule-last">
+            {scheduleLastRun
+              ? `Last automatic run: ${scheduleLastRun.at ? formatStamp(scheduleLastRun.at) : scheduleLastRun.date} — ${
+                  scheduleLastRun.status === "success"
+                    ? "Completed"
+                    : scheduleLastRun.status === "partial"
+                      ? "Local backup completed; cloud upload skipped or failed"
+                      : "Failed"
+                }${scheduleLastRun.backupId ? ` (${scheduleLastRun.backupId})` : ""}${
+                  scheduleLastRun.message ? `. ${scheduleLastRun.message}` : ""
+                }`
+              : "No automatic backup has run yet."}
+          </p>
+          {scheduleError && (
+            <p className="backup-transfer-error" role="alert">
+              {scheduleError}
+            </p>
+          )}
+          <div className="backup-schedule-actions">
+            <button
+              type="button"
+              className="settings-save-btn"
+              onClick={handleSaveSchedule}
+              disabled={scheduleLoading || scheduleSaving}
+            >
+              <Check size={16} aria-hidden="true" />
+              {scheduleSaving ? "Saving…" : "Save schedule"}
+            </button>
+            {scheduleLoading && <span className="backup-schedule-loading">Loading…</span>}
+          </div>
+        </section>
 
         <section className="backup-section backup-section-secondary" aria-label="Restore logs">
           <header className="backup-section-header">

@@ -68,6 +68,10 @@
     background: var(--bg-secondary);
 }
 
+.backup-section + .backup-schedule-panel {
+    margin-top: 16px;
+}
+
 .backup-schedule-header {
     display: flex;
     align-items: flex-start;

@@ -1,5 +1,15 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Backup & Restore: backup table above Automatic backups
+
+- **Module:** frontend — `pages/BackupRecoveryPage.jsx`, `styles/pages/BackupRecovery.css`.
+- **Summary:** moved the **Automatic backups** panel below the Local/Cloud backups tables (above Restore Logs), directly after the restore tip, so the backup table is at the top. Added top spacing between the table card and the panel.
+
+## 2026-12-18 - Positions tab header fits its tabs
+
+- **Module:** frontend — `styles/components/PositionManagement.css`.
+- **Summary:** `.pm-section-nav` stretched across the full page width because the flex column parent stretches its children. It now aligns to the start with `align-self: flex-start; max-width: 100%`, so the header wraps only the two tabs and still scrolls on narrow screens.
+
 ## 2026-12-18 - Release 1.6.1 built (in-app update fix and update logs)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `desktop/main.js`, `docs/CHANGELOG.md`; includes the update crash fix and update logging below.
