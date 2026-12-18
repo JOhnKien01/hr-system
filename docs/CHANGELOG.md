@@ -1,5 +1,10 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.4.0 built (plantilla export feature)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; built from `4d691f7d feat(export): group plantilla exports by organizational unit and include vacant positions`.
+- **Summary:** version bumped from 1.3.23 to 1.4.0 (minor bump for the new frontend/backend export feature) and the setup rebuilt with `npm run installer:build` (all pre/payload/setup checks passed; `app.asar` 1.4.0; payload clean). Signed `installer/output/DOTr-HRIS-Setup-1.4.0.exe` (292,866,232 bytes, `sha256:f35b1cf2241f3ad1e42d99fb07b2270a3c0e49964efef693ea79f4ca7125c3cb`, `CN=jjcompany`). **Not verified:** not installed on a test PC; signature chain shows not trusted on the build PC because the self-signed root is added only by setup on the target machine.
+
 ## 2026-12-17 - Release 1.3.23 built (restore fix, fresh logs, setup dialogs)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; built from the changes below.
