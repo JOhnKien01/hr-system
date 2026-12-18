@@ -769,7 +769,10 @@
 
     box-shadow: var(--card-shadow);
 
-    z-index: 1200;
+    /* Portalled to <body> (Navbar.jsx), so it is outside the navbar's
+       stacking context. 1500 keeps it above page layers (drawers, page
+       dialogs up to 1400) and below app dialogs (2000+). */
+    z-index: 1500;
 
     animation: profileDropdownIn 0.18s ease;
 }

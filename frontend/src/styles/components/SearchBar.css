@@ -13,15 +13,27 @@
   margin-left: 4px;
   padding: 0 12px;
 
-  border: 1px solid var(--border-color);
+  /* A clearer edge than --border-color so the field is easy to spot against
+     the page wash on every theme. The token mix keeps it theme-aware. */
+  border: 1.5px solid var(--input-border);
+  border-color: color-mix(in srgb, var(--input-border) 45%, var(--text-muted));
   border-radius: 20px;
   background: var(--bg-secondary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search-bar:hover {
+  border-color: var(--text-muted);
 }
 
 .search-bar:focus-within {
   border-color: var(--primary-color);
   outline: 2px solid rgba(37, 99, 235, 0.18);
   outline-offset: -2px;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* Two-column toolbar: search owns the left column, controls start at the
