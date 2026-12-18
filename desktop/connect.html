@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Connect to HRIS server</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 24px; background: #0b1220; color: #e6edf3; }
+    h3 { margin: 0 0 8px; }
+    p { margin: 0 0 12px; font-size: 13px; color: #9fb0c3; }
+    input { width: 100%; padding: 8px; margin: 8px 0 12px; box-sizing: border-box; }
+    button { padding: 8px 16px; margin-right: 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h3>Connect to HRIS server</h3>
+  <p>Enter the admin server address, for example http://192.168.1.10:5000. The client will discover it automatically on the same network.</p>
+  <input id="url" placeholder="http://192.168.1.10:5000" autofocus />
+  <div>
+    <button id="ok">Connect</button>
+    <button id="cancel">Cancel</button>
+  </div>
+  <script>
+    const input = document.getElementById('url');
+    document.getElementById('ok').addEventListener('click', () => {
+      window.connectAPI.submit(input.value);
+    });
+    document.getElementById('cancel').addEventListener('click', () => {
+      window.connectAPI.cancel();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('ok').click();
+    });
+  </script>
+</body>
+</html>
