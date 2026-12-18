@@ -52,7 +52,8 @@ port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTIO
 | `installer/scripts/setup-database.ps1` | detects MySQL; installs/initializes/creates the DB when none exists |
 | `installer/scripts/init-config.ps1` | creates `ProgramData\HRIS\{config,Logs,Backups}` + generates `.env` once; on later runs appends new plain template keys to an existing `.env`; writes `config\config-version.json` and `Logs\init-config.log`; restricts the config folder to SYSTEM + Administrators |
 | `installer/scripts/install-service.ps1` | registers/restarts the NSSM service, waits for `/api/health` |
-| `installer/scripts/uninstall-service.ps1` | stops + removes the service before files are deleted |
+| `installer/scripts/uninstall-service.ps1` | stops + removes the HRIS-Backend service before files are deleted |
+| `installer/scripts/uninstall-database.ps1` | uninstall only: stops + deletes the `MySQL84` service and uninstalls the bundled MySQL Server 8.4 MSI; leaves a pre-existing MySQL* server and the HRIS data directory alone |
 | `installer/config/.env.template` | **tracked** production env template — placeholders (`__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__`) and empty keys only, never a real credential |
 | `installer/build-env-template.js` | writes the **untracked** `installer/config/.env.bundle` (the template plus the fixed Google/SMTP values from `installer/config/.env.fixed` or `backend/.env.local`) — this is the file the setup ships as `{app}\config\.env.template` |
 | `installer/config/.env.fixed` | optional untracked override file for the fixed deployment values (Google sign-in, SMTP); wins over `backend/.env.local` |
@@ -85,7 +86,7 @@ checks or compile `hris.iss` alone from an old `release/win-unpacked`.
 | 5 | Install on the server PC | run the setup `.exe` (admin) | exit 0, service Running, `/api/health` 200 |
 | 6 | Database provisioning | automatic, inside phase 5 | `.env` has DB settings; DB reachable |
 | 7 | Verify | § 7 checklist | every tick passes |
-| 8 | Upgrade / remove | § 5 | old config kept; service removed on uninstall |
+| 8 | Upgrade / remove | § 5 | old config kept; HRIS services and the HRIS-installed MySQL removed on uninstall |
 
 ### 3.0 Phase 0 — prerequisites (once per build machine)
 
@@ -347,8 +348,13 @@ bundled — `init-config.ps1` and `setup-database.ps1` generate them on the targ
   password). An in-app update also writes `Logs\update.log` (app: check, download, checksum,
   install launch) and `Logs\update-setup.log` (full Inno Setup log from `/LOG`).
 - **Uninstall** (`[UninstallRun]`, before file removal): runs `uninstall-service.ps1` (stop +
-  `nssm remove`, wait, force-close the app), then deletes `{app}` and removes shortcuts.
-  `C:\ProgramData\HRIS` and the MySQL database are kept, silently.
+  `nssm remove`, wait, force-close the app), then `uninstall-database.ps1`, which stops and
+  deletes the `MySQL84` service that the setup registered and uninstalls the bundled MySQL Server
+  8.4 program (`msiexec /x`). A MySQL server that was already on the computer (for example
+  `MySQL80`) is not touched. It writes `Logs\uninstall-database.log` (and
+  `Logs\mysql-uninstall.log` for the MSI). `C:\ProgramData\HRIS` (config, logs, backups and the
+  MySQL data directory) is kept, so the next setup reuses the data directory. Uninstall then
+  deletes `{app}` and removes shortcuts, silently.
 
 Installing and uninstalling both require administrator rights (`PrivilegesRequired=admin`).
 
@@ -373,8 +379,11 @@ executable's version and stops before touching files if the installed version is
 - `& 'C:\Program Files\DOTr HRIS\unins000.exe'` (admin)
 - Re-run the setup file and choose Remove
 
-To remove **everything** afterwards: `Remove-Item 'C:\ProgramData\HRIS' -Recurse -Force` and drop
-the database manually. The uninstaller never touches application data.
+To remove **every** trace afterwards (including the HRIS database): the uninstaller removes the
+`HRIS-Backend` and `MySQL84` services and the bundled MySQL Server 8.4 program, but keeps the
+data. Delete `C:\ProgramData\HRIS` after the uninstall:
+`Remove-Item 'C:\ProgramData\HRIS' -Recurse -Force`. The uninstaller never touches application
+data.
 
 ## 6. Operating the server
 
@@ -443,9 +452,11 @@ compile, not re-run).
    property-driven configuration), but the "install 8.4 → initialize → service → password →
    database" branch has never actually run — it would install a second MySQL on the dev machine.
    Validate it on the clean VM first.
-2. **Uninstall keeps MySQL.** The uninstaller removes only `HRIS-Backend`; a `MySQL84` service and
-   its data directory under `C:\ProgramData\HRIS\MySQL` stay behind on purpose (data safety). There
-   is no option to remove them.
+2. **Uninstall removes MySQL but keeps the data directory.** The uninstaller stops and deletes
+   `MySQL84` and uninstalls the bundled MySQL Server 8.4 program, so a reinstall starts with no
+   leftover service. `C:\ProgramData\HRIS\MySQL\Data` stays behind on purpose (data safety); the
+   next setup registers `MySQL84` on it again. There is no option to delete the data during
+   uninstall.
 3. **No clean-VM run** — the current evidence is same-machine.
 4. **Package version is manual** — bump `#define AppVersion` in `installer/hris.iss` together
    with `package.json`.

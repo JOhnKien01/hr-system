@@ -97,7 +97,7 @@ The setup also ships (checked by `verify-build.js pre` and ISCC compile guards):
 - `mysql/mysql-8.4.13.1-winx64.msi`, `schema.sql`, `seed.sql`
 - `scripts/check-install.ps1`, `check-install.cmd`, `setup-database.ps1`,
   `init-config.ps1`, `install-service.ps1`, `uninstall-service.ps1`,
-  `set-db-settings.ps1`, `set-app-secrets.ps1`, `db-tool.js`
+  `uninstall-database.ps1`, `set-db-settings.ps1`, `set-app-secrets.ps1`, `db-tool.js`
 - `certs/dotr-hris-codesign.cer`
 - `config/.env.template` (from `.env.bundle`)
 
