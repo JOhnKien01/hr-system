@@ -1,5 +1,10 @@
 # Implementation History (Changelog)
 
+## 2026-12-18 - Release 1.5.0 built (in-app update cancel and update install flow)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `docs/CHANGELOG.md`; includes commit `9864561a` (cancel download, update install flow, signed-in update banner, setup update mode).
+- **Summary:** version bumped from 1.4.0 to 1.5.0 (minor: new user-facing update features) and the setup rebuilt with `npm run installer:build`. All stages passed: `check:version` (`Version consistent: 1.5.0`), pre/payload/setup checks, and the Inno compile with the new update-mode script. Signed `installer/output/DOTr-HRIS-Setup-1.5.0.exe` (292,857,200 bytes, `sha256:a1c76750662a0b4231f30e7f3de508affe643b59bfa6aec3cdc98301311ed76d`, `CN=jjcompany`). **Not verified:** not installed or tested on a test PC; the in-app cancel and install flow were not run.
+
 ## 2026-12-18 - In-app update: cancel download, signed-in banner, update-mode setup
 
 - **Module:** `desktop/main.js`, `desktop/preload.js`, `frontend/src/App.jsx`, `frontend/src/components/UpdateBanner.jsx` (new), `frontend/src/layout/mainlayout.jsx`, `frontend/src/pages/SettingsAbout.jsx`, `installer/hris.iss`;
