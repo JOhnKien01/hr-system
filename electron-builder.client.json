@@ -1,0 +1,16 @@
+{
+  "appId": "com.dotr.hris.client",
+  "productName": "DOTr HRIS Client",
+  "directories": {
+    "output": "release-client"
+  },
+  "files": [
+    "desktop/**/*",
+    "package.json"
+  ],
+  "extraResources": [],
+  "win": {
+    "target": "dir",
+    "icon": "desktop/assets/app-icon.ico"
+  }
+}

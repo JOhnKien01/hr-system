@@ -68,7 +68,7 @@ function handleProtocolUrl(rawUrl) {
 }
 
 const isDev = !app.isPackaged;
-const INSTALLED_ENV_FILE = path.join(process.env.ProgramData || 'C:\ProgramData', 'HRIS', 'config', '.env');
+const INSTALLED_ENV_FILE = path.join(process.env.ProgramData || 'C:\\ProgramData', 'HRIS', 'config', '.env');
 function readInstalledEnvValue(key) {
   try {
     if (!fs.existsSync(INSTALLED_ENV_FILE)) return '';
@@ -84,11 +84,43 @@ function readInstalledEnvValue(key) {
 // spawn a backend. Instead it acts as a thin client that connects to a remote
 // HRIS server (e.g. the admin desktop over a hotspot). Set via env var or a
 // launcher .bat:  set HRIS_SERVER_URL=http://192.168.43.100:5000
+function loadClientConfig() {
+  try {
+    const p = path.join(app.getPath('userData'), 'client.json');
+    if (!fs.existsSync(p)) return {};
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+function saveClientConfig(cfg) {
+  try {
+    const p = path.join(app.getPath('userData'), 'client.json');
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(cfg || {}, null, 2));
+  } catch {
+    // best-effort
+  }
+}
+function backendEntryExists() {
+  try {
+    return getBackendEntryCandidates().some((c) => {
+      try { return fs.existsSync(c); } catch { return false; }
+    });
+  } catch {
+    return false;
+  }
+}
+
 const CLIENT_SERVER_URL = String(process.env.HRIS_SERVER_URL || '').trim().replace(/\/+$/, '');
-const isClientMode = Boolean(CLIENT_SERVER_URL);
+const CLIENT_CONFIG = loadClientConfig();
+const CLIENT_CONFIG_SERVER_URL = String((CLIENT_CONFIG && CLIENT_CONFIG.serverUrl) || '').trim().replace(/\/+$/, '');
+const isClientBuild = process.env.HRIS_CLIENT === '1' || (!isDev && !backendEntryExists());
+let resolvedServerUrl = (CLIENT_SERVER_URL || CLIENT_CONFIG_SERVER_URL) || null;
+const isClientMode = isClientBuild || Boolean(CLIENT_SERVER_URL) || Boolean(CLIENT_CONFIG_SERVER_URL);
 // Resolved server URL in client mode (env var or auto-discovered). Exposed to
 // the renderer via the sync IPC 'hris:getServerUrl'.
-let resolvedServerUrl = CLIENT_SERVER_URL || null;
 
 // UDP auto-discovery so a client Electron app can find the admin server on the
 // hotspot/LAN without a hardcoded IP. Admin broadcasts its URL; clients listen.
@@ -973,6 +1005,54 @@ ipcMain.handle('updates:install', async (_event, filePath) => {
   }
 });
 
+let pendingConnectResolver = null;
+
+function promptForServerUrl() {
+  return new Promise((resolve) => {
+    pendingConnectResolver = resolve;
+    const win = new BrowserWindow({
+      width: 460,
+      height: 260,
+      resizable: false,
+      center: true,
+      show: true,
+      title: 'Connect to HRIS server',
+      parent: splashWindow && !splashWindow.isDestroyed() ? splashWindow : undefined,
+      modal: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'connect-preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    win.loadFile(path.join(__dirname, 'connect.html')).catch(() => {});
+    win.on('closed', () => {
+      if (pendingConnectResolver) {
+        const r = pendingConnectResolver;
+        pendingConnectResolver = null;
+        r(null);
+      }
+    });
+  });
+}
+
+// IPC for the connect prompt.
+ipcMain.on('connect:submit', (_event, url) => {
+  if (pendingConnectResolver) {
+    const r = pendingConnectResolver;
+    pendingConnectResolver = null;
+    r(String(url || ''));
+  }
+});
+ipcMain.on('connect:cancel', () => {
+  if (pendingConnectResolver) {
+    const r = pendingConnectResolver;
+    pendingConnectResolver = null;
+    r(null);
+  }
+});
+
 async function runStartupAttempt() {
   // Returns { ok, reason, canceled }.
   if (isClientMode) {
@@ -982,9 +1062,19 @@ async function runStartupAttempt() {
       if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
       if (found) {
         resolvedServerUrl = found;
+        saveClientConfig({ serverUrl: found });
         sendSplashStatus({ message: `Found server at ${found}` });
       } else {
-        return { ok: false, reason: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.' };
+        sendSplashStatus({ message: 'No server found. Please enter the server address.' });
+        const entered = await promptForServerUrl();
+        if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
+        const cleaned = String(entered || '').trim().replace(/\/+$/, '');
+        if (!/^https?:\/\//i.test(cleaned)) {
+          return { ok: false, reason: 'No HRIS server address provided.' };
+        }
+        resolvedServerUrl = cleaned;
+        saveClientConfig({ serverUrl: cleaned });
+        sendSplashStatus({ message: `Connecting to ${cleaned}…` });
       }
     } else {
       sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
