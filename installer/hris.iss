@@ -33,7 +33,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.3.22"
+#define AppVersion "1.3.23"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -668,7 +668,7 @@ begin
       'The backend is not available until this is fixed.' + #13#10#13#10 +
       'Full report: ' + ReportPath + #13#10 +
       'To fix it: Start Menu > DOTr HRIS > Check installation (it retries and repairs).',
-      mbWarning, MB_OK);
+      mbError, MB_OK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
