@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -68,6 +69,8 @@ export default function Navbar() {
   const [isProfileOpen, setIsProfileOpen] = useDropdown();
 
   const profileRef = useRef(null);
+  const profileDropdownRef = useRef(null);
+  const [profileDropdownStyle, setProfileDropdownStyle] = useState(null);
 
   // =========================================================
   // NOTIFICATION STATE (hook-owned; dropdown chrome only here)
@@ -135,7 +138,9 @@ export default function Navbar() {
 
   useEffect(() => {
     const handleOutsideClick = (event) => {
-      if (profileRef.current && !profileRef.current.contains(event.target)) {
+      const insideTrigger = profileRef.current && profileRef.current.contains(event.target);
+      const insideMenu = profileDropdownRef.current && profileDropdownRef.current.contains(event.target);
+      if (!insideTrigger && !insideMenu) {
         setIsProfileOpen(false);
       }
     };
@@ -146,6 +151,29 @@ export default function Navbar() {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, [setIsProfileOpen]);
+
+  // The dropdown is portalled to <body> so it is not capped by the navbar's
+  // stacking context and page layers cannot cover it. Position it under the
+  // account button with fixed coordinates.
+  useLayoutEffect(() => {
+    if (!isProfileOpen) return undefined;
+    const updatePosition = () => {
+      const rect = profileRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setProfileDropdownStyle({
+        position: "fixed",
+        top: rect.bottom + 10,
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [isProfileOpen]);
 
   // =========================================================
   // SIGN OUT
@@ -348,8 +376,12 @@ export default function Navbar() {
                 PROFILE DROPDOWN
             ================================================= */}
 
-            {isProfileOpen && (
-              <div className="profile-dropdown">
+            {isProfileOpen && createPortal(
+              <div
+                className="profile-dropdown"
+                ref={profileDropdownRef}
+                style={profileDropdownStyle || undefined}
+              >
 
                 {/* =================================================
                     PROFILE HEADER
@@ -494,7 +526,8 @@ export default function Navbar() {
 
                 </button>
 
-              </div>
+              </div>,
+              document.body
             )}
 
           </div>

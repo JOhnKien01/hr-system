@@ -484,6 +484,10 @@
   min-height: 80vh;
   margin: 0;
   border-radius: 12px;
+  /* The in-page permissions view is normal page content. It must not keep
+     the drawer's z-index: 1000, or it ties with the navbar layer and paints
+     over the account dropdown. */
+  z-index: auto;
 }
 .admin-drawer {
   position: fixed;

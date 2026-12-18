@@ -1,5 +1,35 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Organizational view table toolbar sticks while scrolling rows
+
+- **Module:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** `.ou-table-toolbar` (heading/count, search field and filter row) is now `position: sticky; top: 0` with an opaque `--bg-secondary` background, a bottom border and `z-index: 10` (above the sticky table header at 5). In the dashboard Organizational Overview tab, where `.dashboard-tabpanel--fit .ou-main` scrolls all rows, the toolbar stays at the top while scrolling through the plantilla items.
+- **Checks:** frontend build passed, `docs/check-docs.mjs` passed; targeted organizational/search tests 8/8. **Not verified:** not viewed in a browser.
+
+## 2026-12-19 - Toolbar filters, quick filters and advanced filters get the clearer edge
+
+- **Module:** `frontend/src/styles/components/Sorting.css`, `frontend/src/styles/components/EmployeeToolbar.css`, `frontend/src/styles/components/ContractServiceToolbar.css`, `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** applied the same clearer edge as the shared search bar to the shared `FilterDropdown` trigger and menu (quick filters on every toolbar), the advanced **Filters** button, active filter chips, Clear all, the advanced filter panel and its search/options/reset controls, the contract-service toolbar filter and date inputs, and the organizational view **Reset** button: 1.5px theme-aware border mixed from `--input-border` and `--text-muted`, subtle drop shadow, and a `:focus-visible` ring. The advanced panel's `.search-bar` override no longer resets the search border to the old faint color.
+- **Checks:** frontend build passed, `docs/check-docs.mjs` passed; targeted searchbar/organizational/toolbar tests passed. **Not verified:** not viewed in a browser.
+
+## 2026-12-19 - Search bar edge is clearer on every theme
+
+- **Module:** `frontend/src/styles/components/SearchBar.css`.
+- **Summary:** the shared search field used `--border-color` (very light, #e2e8f0 in light theme), so its edge was hard to see. It now uses a 1.5px theme-aware border mixed from `--input-border` and `--text-muted`, a subtle drop shadow, a darker border on hover, and a focus ring with `--focus-ring`. Applies to every search bar that uses the shared `SearchBar` component.
+- **Checks:** `node --test frontend/tests/searchBar.test.mjs frontend/tests/organizationalUnitPlantillaTable.test.mjs` (8/8), `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser.
+
+## 2026-12-19 - Organizational view toolbar: heading on top, search left of filters
+
+- **Module:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** `.ou-table-toolbar` is now a column. The heading and count label stay at the top left, and `.ou-table-controls` takes the full width on the row below, so the search field sits on the left and the level/status filters and Reset sit on the right of the same row.
+- **Checks:** `node --test frontend/tests/organizationalUnitPlantillaTable.test.mjs frontend/tests/searchBar.test.mjs` (8/8), `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser.
+
+## 2026-12-19 - Account dropdown no longer sits behind the admin permissions page
+
+- **Module:** `frontend/src/components/Navbar.jsx`, `frontend/src/styles/components/Navbar.css`, `frontend/src/styles/pages/AdminUsers.css`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** the in-page permissions view (`.admin-drawer.admin-drawer-page`) kept `z-index: 1000` from `.admin-drawer`. Inside `.layout-content` that tied with `.layout-navbar` (also 1000) and, because the content comes later in the DOM, the permissions page painted over the account dropdown. The page-mode drawer now sets `z-index: auto`. The account dropdown is also portalled to `document.body` with fixed coordinates under the account button (`z-index: 1500`), so page layers cannot cover it. Outside-click detection now checks both the account button and the portalled menu, so menu items still work.
+- **Checks:** `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser or the desktop app.
+
 ## 2026-12-19 - Update menu shows required free space and warns when space is low
 
 - **Module:** `desktop/main.js`, `desktop/preload.js`, `frontend/src/pages/SettingsAbout.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
