@@ -11,6 +11,7 @@ import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
 import { fullPlantillaPDFBlob } from "./exportFullPlantillaPDF.js";
+import { summaryPlantillaPDFBlob } from "./exportSummaryPlantillaPDF.js";
 import { buildServiceRecordPDF } from "./serviceRecordForm.js";
 import { exportEmployeeLeaveRecordsPDF } from "./leaveRecordExport.js";
 import { showError } from "./toast.js";
@@ -377,6 +378,7 @@ export async function exportEmployeeListPDF(
     leaveTemplateBytes = null,
     leaveBalances = null,
     onProgress = null,
+    plantillaTemplateBytes = null,
   } = {},
 ) {
   if (!employees || employees.length === 0) {
@@ -385,40 +387,26 @@ export async function exportEmployeeListPDF(
   }
 
   if (variant === "core") {
-    // Compact roster on the DOTr letterhead — the same template the profile
-    // documents use. The tight type keeps all eight columns on one page.
-    return exportTemplatePDF({
-      blocks: [
-        {
-          kind: "table",
-          title: "Employee Data",
-          centerCells: true,
-          topAlignCells: true,
-          headers: CORE_FIELDS.map((field) => field.label),
-          colWeights: CORE_FIELDS.map((field) => field.weight),
-          rows: employees.map((employee, idx) =>
-            CORE_FIELDS.map((field) =>
-              field.key === "__seq__" ? String(idx + 1) : pdfString(employee, field),
-            ),
-          ),
-        },
-      ],
-      title: "Plantilla Employee Data",
-      subject: "Plantilla Employee Data",
-      fileName: employeeListFileName("core", "pdf"),
-      save,
+    const blob = await summaryPlantillaPDFBlob(employees, {
+      onProgress,
       templateBytes,
-      compact: true,
     });
+
+    if (save) {
+      const saved = await savePDFBlob(blob, employeeListFileName("core", "pdf"));
+      if (saved === "canceled") return null;
+    }
+    return blob;
   }
 
   // Full Plantilla Employee Data: the same table as the FULL_DATA_INFO.xlsx
   // workbook — the template's grouped headers over one row per employee in
-  // columns A-AL, built from the same row values so both formats match.
+  // columns A-AN, grouped by organizational unit, built from the same row
+  // values so both formats match.
   const blob = await fullPlantillaPDFBlob(
     employees,
     { suspensions, leaveBalances },
-    { onProgress },
+    { onProgress, templateBytes: plantillaTemplateBytes },
   );
 
   if (save) {
