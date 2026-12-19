@@ -33,6 +33,7 @@ installer/config/.env.bundle
 temp logs/
 # Packaged app output (electron-builder)
 release/
+release-client/
 
 # Self-signed code signing files (private key and password) — never track.
 installer/certs/

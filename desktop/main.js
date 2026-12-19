@@ -72,13 +72,11 @@ function handleProtocolUrl(rawUrl) {
 const isDev = !app.isPackaged;
 const PROGRAM_DATA_HRIS = path.join(process.env.ProgramData || 'C:\\ProgramData', 'HRIS');
 const INSTALLED_ENV_FILE = path.join(PROGRAM_DATA_HRIS, 'config', '.env');
-const UPDATE_LOG_DIR = path.join(PROGRAM_DATA_HRIS, 'Logs');
-const UPDATE_LOG_FILE = path.join(UPDATE_LOG_DIR, 'update.log');
-const UPDATE_SETUP_LOG_FILE = path.join(UPDATE_LOG_DIR, 'update-setup.log');
 
-// Best-effort update log in ProgramData\HRIS\Logs so a failed update leaves a
-// readable trail. The download/install runs as the desktop user; a write can
-// still fail on a locked-down machine, so never let logging break the update.
+// Best-effort update log in ProgramData\HRIS\Logs (server) or
+// ProgramData\HRIS Client\Logs (client) so a failed update leaves a readable
+// trail. The download/install runs as the desktop user; a write can still fail
+// on a locked-down machine, so never let logging break the update.
 function logUpdate(message) {
   try {
     fs.mkdirSync(UPDATE_LOG_DIR, { recursive: true });
@@ -138,20 +136,44 @@ const isClientMode = isClientBuild || Boolean(CLIENT_SERVER_URL) || Boolean(CLIE
 // Resolved server URL in client mode (env var or auto-discovered). Exposed to
 // the renderer via the sync IPC 'hris:getServerUrl'.
 
+// Server and client share one code base. Each app uses its own ProgramData
+// folder, update log, download folder and installer asset name so an update
+// can never download or install the other app's setup.
+const CLIENT_PROGRAM_DATA_DIR = path.join(process.env.ProgramData || 'C:\\ProgramData', 'HRIS Client');
+const UPDATE_LOG_DIR = path.join(isClientMode ? CLIENT_PROGRAM_DATA_DIR : PROGRAM_DATA_HRIS, 'Logs');
+const UPDATE_LOG_FILE = path.join(UPDATE_LOG_DIR, 'update.log');
+const UPDATE_SETUP_LOG_FILE = path.join(UPDATE_LOG_DIR, 'update-setup.log');
+const INSTALLER_ASSET_RE = isClientMode
+  ? /^DOTr-HRIS-Client-Setup-.*\.exe$/i
+  : /^DOTr-HRIS-Setup-Server-.*\.exe$/i;
+
 // UDP auto-discovery so a client Electron app can find the admin server on the
 // hotspot/LAN without a hardcoded IP. Admin broadcasts its URL; clients listen.
 const DISCOVERY_PORT = 41234;
 const DISCOVERY_INTERVAL_MS = 2000;
 const DISCOVERY_TIMEOUT_MS = 8000;
 
-function getLocalIPv4() {
+// Every non-internal IPv4 interface, with its subnet broadcast address. With a
+// hotspot or Wi-Fi adapter next to the office LAN, one broadcast socket for the
+// first address is not enough: the client may sit on the hotspot subnet.
+function getLocalIPv4Entries() {
   const nets = os.networkInterfaces();
+  const entries = [];
   for (const name of Object.keys(nets)) {
     for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) return net.address;
+      if (net.family !== 'IPv4' || net.internal || !net.address) continue;
+      let broadcast = '255.255.255.255';
+      try {
+        const ip = String(net.address).split('.').map(Number);
+        const mask = String(net.netmask || '').split('.').map(Number);
+        if (ip.length === 4 && mask.length === 4 && ip.every(Number.isFinite) && mask.every(Number.isFinite)) {
+          broadcast = ip.map((part, i) => (part | (~mask[i] & 255)) & 255).join('.');
+        }
+      } catch {}
+      entries.push({ name, address: net.address, broadcast });
     }
   }
-  return null;
+  return entries;
 }
 
 const MIN_WINDOW_WIDTH = 1024;
@@ -847,18 +869,28 @@ async function transitionToMainWindow() {
 }
 
 // --- Server discovery (admin side): broadcast our URL so clients can find us.
+// One packet per IPv4 interface with that interface's own address in the URL,
+// sent to its subnet broadcast so hotspot and LAN clients both hear it.
 let discoverySocket = null;
 let discoveryTimer = null;
-function startDiscoveryBroadcast(serverUrl) {
+function startDiscoveryBroadcast(port) {
   stopDiscoveryBroadcast();
+  const entries = getLocalIPv4Entries();
+  if (entries.length === 0) return;
   const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   sock.on('error', () => {});
   sock.bind(() => {
     try { sock.setBroadcast(true); } catch {}
-    discoveryTimer = setInterval(() => {
-      const buf = Buffer.from(JSON.stringify({ type: 'hris-server', url: serverUrl }));
-      try { sock.send(buf, 0, buf.length, DISCOVERY_PORT, '255.255.255.255'); } catch {}
-    }, DISCOVERY_INTERVAL_MS);
+    const send = () => {
+      for (const entry of entries) {
+        const buf = Buffer.from(JSON.stringify({ type: 'hris-server', url: `http://${entry.address}:${port}` }));
+        for (const dest of [entry.broadcast, '255.255.255.255']) {
+          try { sock.send(buf, 0, buf.length, DISCOVERY_PORT, dest); } catch {}
+        }
+      }
+    };
+    send();
+    discoveryTimer = setInterval(send, DISCOVERY_INTERVAL_MS);
   });
   discoverySocket = sock;
 }
@@ -910,16 +942,19 @@ let pendingInstallerPath = null;
 // remove the partial file.
 let activeDownload = null;
 
+function getUpdateDownloadDir() {
+  return path.join(app.getPath('downloads'), isClientMode ? 'DOTr-HRIS-Client' : 'DOTr-HRIS');
+}
+
 // Removes older in-app update setup files from the download folder so every
-// update does not leave ~290 MB behind. Only files named like an HRIS setup
-// are touched, and the just-downloaded file is kept. A file in use (for
-// example a setup that is still running) is skipped and logged.
-const INSTALLER_FILE_RE = /^DOTr-HRIS-Setup-.*\.exe$/i;
+// update does not leave a large setup behind. Only files named like this app's
+// own setup are touched, and the just-downloaded file is kept. A file in use
+// (for example a setup that is still running) is skipped and logged.
 function cleanupOldInstallers(dir, keepName) {
   try {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isFile() || entry.name === keepName) continue;
-      if (!INSTALLER_FILE_RE.test(entry.name)) continue;
+      if (!INSTALLER_ASSET_RE.test(entry.name)) continue;
       try {
         fs.unlinkSync(path.join(dir, entry.name));
         logUpdate(`removed old installer: ${entry.name}`);
@@ -953,8 +988,9 @@ function getFreeBytes(dir) {
   }
 }
 function getUpdateSpace(downloadSize) {
-  const downloadDir = path.join(app.getPath('downloads'), 'DOTr-HRIS');
-  const installDir = app.isPackaged ? path.dirname(app.getPath('exe')) : 'C:\\Program Files\\DOTr HRIS';
+  const downloadDir = getUpdateDownloadDir();
+  const defaultInstallDir = isClientMode ? 'C:\\Program Files\\DOTr HRIS Client' : 'C:\\Program Files\\DOTr HRIS';
+  const installDir = app.isPackaged ? path.dirname(app.getPath('exe')) : defaultInstallDir;
   const downloadRoot = path.parse(downloadDir).root;
   const installRoot = path.parse(installDir).root;
   const sameDrive = downloadRoot.toLowerCase() === installRoot.toLowerCase();
@@ -999,7 +1035,10 @@ ipcMain.handle('updates:check', async () => {
     const updateAvailable = Boolean(latest) && compareVersions(latest, current) > 0;
     // Prefer the packaged installer asset so the app can download it directly.
     const assets = Array.isArray(data.assets) ? data.assets : [];
-    const installerAsset = assets.find((a) => /DOTr-HRIS-Setup-.*\.exe$/i.test(a && a.name)) || assets.find((a) => /\.exe$/i.test(a && a.name));
+    // Only this app's setup asset: the server never downloads the client
+    // setup (and the client never downloads the server setup). No generic
+    // ".exe" fallback, so a release cannot install the wrong app.
+    const installerAsset = assets.find((a) => INSTALLER_ASSET_RE.test(a && a.name));
     if (updateAvailable) logUpdate(`update available: ${current} -> ${latest} (${installerAsset ? installerAsset.name : 'no installer asset'})`);
     return {
       current,
@@ -1038,8 +1077,9 @@ ipcMain.handle('updates:download', async (event, downloadUrl, assetName, expecte
   const downloadToken = typeof token === 'string' && token ? token : `dl-${Date.now()}`;
   const crypto = require('node:crypto');
   // basename: an asset name must never be able to escape the download folder.
-  const name = path.basename(typeof assetName === 'string' && assetName ? assetName : 'DOTr-HRIS-Setup-update.exe');
-  const targetDir = path.join(app.getPath('downloads'), 'DOTr-HRIS');
+  const defaultName = isClientMode ? 'DOTr-HRIS-Client-Setup-update.exe' : 'DOTr-HRIS-Setup-Server-update.exe';
+  const name = path.basename(typeof assetName === 'string' && assetName ? assetName : defaultName);
+  const targetDir = getUpdateDownloadDir();
   try { fs.mkdirSync(targetDir, { recursive: true }); } catch {}
   const targetPath = path.join(targetDir, name);
   const expected = typeof expectedDigest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(expectedDigest.trim())
@@ -1211,9 +1251,35 @@ ipcMain.on('connect:cancel', () => {
   }
 });
 
+async function checkServerReachable(url) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const target = `${String(url).replace(/\/+$/, '')}/api/health`;
+    const res = await fetch(target, { signal: controller.signal });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function runStartupAttempt() {
   // Returns { ok, reason, canceled }.
   if (isClientMode) {
+    // A saved server address can go stale (the admin IP changed, or the
+    // hotspot was restarted). Check health first, then discover again instead
+    // of failing on the old address.
+    if (resolvedServerUrl) {
+      sendSplashStatus({ message: `Checking HRIS server at ${resolvedServerUrl}…` });
+      const reachable = await checkServerReachable(resolvedServerUrl);
+      if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
+      if (!reachable) {
+        sendSplashStatus({ message: 'Saved server is not reachable. Searching for HRIS server on the network…' });
+        resolvedServerUrl = null;
+        if (!CLIENT_SERVER_URL) saveClientConfig({});
+      }
+    }
     if (!resolvedServerUrl) {
       sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
       const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
@@ -1239,11 +1305,7 @@ async function runStartupAttempt() {
     }
   } else {
     // Admin/server mode: broadcast our URL so clients can auto-discover us.
-    const localIp = getLocalIPv4();
-    if (localIp) {
-      const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
-      startDiscoveryBroadcast(serverUrl);
-    }
+    startDiscoveryBroadcast(BACKEND_PORT);
     const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
     if (shouldAbortStartup()) {
       if (backendStartedByApp) await stopBackendProcess();

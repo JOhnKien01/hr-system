@@ -33,7 +33,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.6.7"
+#define AppVersion "1.6.8"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -45,7 +45,7 @@ AppPublisher={#AppPublisher}
 DefaultDirName={commonpf}\DOTr HRIS
 DefaultGroupName={#AppName}
 OutputDir=output
-OutputBaseFilename=DOTr-HRIS-Setup-{#AppVersion}
+OutputBaseFilename=DOTr-HRIS-Setup-Server-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=admin
@@ -112,6 +112,9 @@ Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\s
 ; Remove the publisher certificate that setup added to the machine stores.
 Filename: "certutil.exe"; Parameters: "-delstore Root 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertRoot"
 Filename: "certutil.exe"; Parameters: "-delstore TrustedPublisher 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertPublisher"
+; Remove the LAN/hotspot firewall rules added by setup.
+Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""DOTr HRIS Server (TCP 5000)"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISFirewallTCP"
+Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""DOTr HRIS Server discovery (UDP 41234)"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISFirewallUDP"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -130,6 +133,8 @@ Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBa
 [Code]
 const
   BackendService = 'HRIS-Backend';
+  ServerPort = '5000';
+  DiscoveryPort = '41234';
 
 var
   InstallCheckFailed: Boolean;
@@ -647,6 +652,28 @@ begin
   Result := not InstallCheckFailed;
 end;
 
+// Allows other PCs on the same LAN or Windows mobile hotspot to reach the
+// backend (TCP 5000) and to hear the server discovery broadcast (UDP 41234).
+// Without these rules Windows Firewall drops client connections silently.
+procedure EnsureFirewallRules();
+var
+  ResultCode: Integer;
+  RuleName: String;
+begin
+  RuleName := 'DOTr HRIS Server (TCP ' + ServerPort + ')';
+  Exec('netsh.exe', 'advfirewall firewall delete rule name="' + RuleName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if Exec('netsh.exe', 'advfirewall firewall add rule name="' + RuleName + '" dir=in action=allow protocol=TCP localport=' + ServerPort + ' profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('Firewall rule added: ' + RuleName)
+  else
+    Log('Could not add firewall rule ' + RuleName + ' (exit code ' + IntToStr(ResultCode) + ').');
+  RuleName := 'DOTr HRIS Server discovery (UDP ' + DiscoveryPort + ')';
+  Exec('netsh.exe', 'advfirewall firewall delete rule name="' + RuleName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if Exec('netsh.exe', 'advfirewall firewall add rule name="' + RuleName + '" dir=in action=allow protocol=UDP localport=' + DiscoveryPort + ' profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Log('Firewall rule added: ' + RuleName)
+  else
+    Log('Could not add firewall rule ' + RuleName + ' (exit code ' + IntToStr(ResultCode) + ').');
+end;
+
 // Adds the shipped public certificate to the machine's Trusted Root and Trusted
 // Publishers stores. Setup runs elevated, so no extra prompt is needed. A
 // failure here is logged and does not stop setup.
@@ -681,6 +708,7 @@ begin
 
   AppDir := ExpandConstant('{app}');
   Log('Post-install steps starting. App dir: ' + AppDir + '; update mode: ' + YesNo(IsUpdateMode));
+  EnsureFirewallRules();
   TrustPublisherCertificate();
   ConfigDir := ExpandConstant('{commonappdata}\HRIS\config');
   DataDir := ExpandConstant('{commonappdata}\HRIS\MySQL\Data');
