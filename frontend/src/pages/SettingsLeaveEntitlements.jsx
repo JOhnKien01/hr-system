@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { getLeaveEntitlements, updateLeaveEntitlement } from "../api/leaveApi";
 import { showError, showSuccess } from "../utils/toast";
+import { isPermissionError } from "../utils/permissionError";
 import SaveButton from "../components/ui/SaveButton";
+import AccessDenied from "../components/ui/AccessDenied";
 import {
   SettingsNotice,
   SettingsPageHeader,
@@ -95,6 +97,15 @@ export default function SettingsLeaveEntitlements() {
         <div className="settings-loading" role="status">
           Loading leave entitlements…
         </div>
+      </div>
+    );
+  }
+
+  if (isPermissionError(error) && saved.length === 0) {
+    return (
+      <div className="settings-content-card">
+        {header}
+        <AccessDenied pageName="Leave Entitlements" className="access-denied--settings" />
       </div>
     );
   }

@@ -7,6 +7,7 @@ export const EVENT_TYPES = Object.freeze([
   "leave.created", "leave.updated", "leave.status_changed",
   "client.created", "client.updated", "client.deleted",
   "notification.created",
+  "account.permissions_changed",
 ]);
 
 export function isValidEvent(value) {

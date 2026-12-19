@@ -5,7 +5,9 @@ import {
   updateRetirementSettings,
 } from "../api/retirementSettingsApi";
 import { showSuccess, showError } from "../utils/toast";
+import { isPermissionError } from "../utils/permissionError";
 import SaveButton from "../components/ui/SaveButton";
+import AccessDenied from "../components/ui/AccessDenied";
 import {
   SettingsField,
   SettingsNotice,
@@ -132,6 +134,15 @@ export default function SettingsRetirement() {
         <div className="settings-loading" role="status">
           Loading retirement settings…
         </div>
+      </div>
+    );
+  }
+
+  if (isPermissionError(error) && saved === null) {
+    return (
+      <div className="settings-content-card">
+        {header}
+        <AccessDenied pageName="Retirement & Archiving" className="access-denied--settings" />
       </div>
     );
   }

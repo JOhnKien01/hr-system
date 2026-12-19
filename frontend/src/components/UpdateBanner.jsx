@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useUpdateDownload } from "../utils/updateDownloadStore";
 
 // Desktop-only update notice. It is mounted inside MainLayout and
 // SecurityPasscodeGate, so it never appears on the login page or the lock
 // screen. Its button opens Settings > About, where the update can be
-// downloaded (with a cancel button) and installed from the app.
+// checked, downloaded and installed from the single Updates control.
 export default function UpdateBanner() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { downloading, downloadedPath, installing } = useUpdateDownload();
   const [updateInfo, setUpdateInfo] = useState(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -20,7 +23,14 @@ export default function UpdateBanner() {
     return () => { active = false; };
   }, []);
 
-  if (!updateInfo || dismissed) return null;
+  if (
+    !updateInfo ||
+    dismissed ||
+    location.pathname.startsWith("/settings/about") ||
+    downloading ||
+    downloadedPath ||
+    installing
+  ) return null;
 
   return (
     <div
@@ -48,7 +58,10 @@ export default function UpdateBanner() {
       </span>
       <button
         type="button"
-        onClick={() => navigate("/settings/about", { state: { openUpdate: true } })}
+        onClick={() => {
+          setDismissed(true);
+          navigate("/settings/about", { state: { openUpdate: true } });
+        }}
         style={{ background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 10px", cursor: "pointer" }}
       >
         View update

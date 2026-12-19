@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } = require('electron');
 const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -1623,6 +1623,10 @@ if (gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    // No application menu, so Alt does not reveal Electron's default
+    // File/Edit/View/Window bar. Main-window zoom stays on the custom
+    // Ctrl+= / Ctrl+- / Ctrl+0 handler in createMainWindow().
+    Menu.setApplicationMenu(null);
     try { app.setAsDefaultProtocolClient(PROTOCOL_SCHEME); } catch {}
     // The server lives on a private address (loopback, hotspot, office LAN). A
     // system proxy cannot reach those addresses, so keep them direct. Without

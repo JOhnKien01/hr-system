@@ -10,13 +10,16 @@ const { WebSocket } = require('ws');
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'realtime-test-secret';
 
 // Stub only the modules the hub needs. No DB, no env files, no network deps.
+const SESSION_USERS = { 'session-91': 91, 'session-92': 92 };
 const fakePool = {
-  async query(sql) {
+  async query(sql, params = []) {
     if (sql.includes('FROM hris_sessions') && sql.includes('data')) {
-      return [[{ data: JSON.stringify({ passport: { user: 91 } }) }]];
+      const userId = SESSION_USERS[params[0]];
+      if (!userId) return [[]];
+      return [[{ data: JSON.stringify({ passport: { user: userId } }) }]];
     }
     if (sql.includes('FROM users') && sql.includes('role')) {
-      return [[{ id: 91, status: 'active', role: 'user' }]];
+      return [[{ id: Number(params[0]) || 91, status: 'active', role: 'user' }]];
     }
     if (sql.includes('FROM users')) return [[{ status: 'active' }]];
     if (sql.includes('FROM hris_sessions')) return [[{ 1: 1 }]];
@@ -36,7 +39,9 @@ Module._load = originalLoad;
 
 const SECRET = process.env.SESSION_SECRET;
 const signedCookie = `connect.sid=s%3A${encodeURIComponent(cookieSignature.sign('session-91', SECRET))}`;
+const signedCookie92 = `connect.sid=s%3A${encodeURIComponent(cookieSignature.sign('session-92', SECRET))}`;
 const opts = { headers: { Cookie: signedCookie, Origin: 'http://localhost:5173' } };
+const opts92 = { headers: { Cookie: signedCookie92, Origin: 'http://localhost:5173' } };
 
 function nextMessage(ws, timeout = 2000) {
   return new Promise((resolve, reject) => {
@@ -90,7 +95,7 @@ test('every required event type is registered, with no ad-hoc types accepted', (
     'employee.created', 'employee.updated', 'employee.deleted',
     'leave.created', 'leave.updated', 'leave.status_changed',
     'client.created', 'client.updated', 'client.deleted',
-    'notification.created',
+    'notification.created', 'account.permissions_changed',
   ]) assert.ok(realtime.EVENT_CHANNELS[type], type);
   assert.equal(realtime.canReceiveEvent({ userId: 91, status: 'active' }, { type: 'drop_tables' }), false);
   assert.equal(realtime.canReceiveEvent({ userId: 91, status: 'inactive' }, { type: 'employee.updated' }), false);
@@ -172,4 +177,35 @@ test('integration: one hub authenticates, broadcasts and scopes events', async (
   const note = nextMessage(a);
   realtime.publish('notification.created', { id: 7 });
   assert.equal((await note).type, 'notification.created');
+});
+
+test('admin permission and role changes publish the targeted account event', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'routes', 'adminRoutes.js'), 'utf8');
+  assert.equal((src.match(/publish\('account\.permissions_changed', \{ userId \}\)/g) || []).length, 3);
+});
+
+test('account permission changes reach only the target user', async (t) => {
+  const server = http.createServer((_req, res) => res.end('ok'));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  realtime.attachRealtime(server);
+  const target = new WebSocket(`ws://127.0.0.1:${port}/ws`, opts);
+  const other = new WebSocket(`ws://127.0.0.1:${port}/ws`, opts92);
+
+  t.after(async () => {
+    for (const c of [target, other]) { try { c.close(); } catch { /* gone */ } }
+    realtime.closeRealtime();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  await Promise.all([opened(target), opened(other)]);
+
+  let leaked = false;
+  other.once('message', () => { leaked = true; });
+  const got = nextMessage(target);
+  assert.equal(realtime.publish('account.permissions_changed', { userId: 91 }), 1);
+  assert.equal((await got).type, 'account.permissions_changed');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(leaked, false, 'another account must not receive the event');
+  assert.equal(realtime.publish('account.permissions_changed', {}), 0, 'missing target fails closed');
 });

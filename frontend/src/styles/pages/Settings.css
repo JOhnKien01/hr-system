@@ -502,6 +502,63 @@
     overflow-wrap: anywhere;
 }
 
+/* Update card detail rows: keep the value close to its label. */
+
+.settings-detail-row--update {
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 4px;
+    padding: 0;
+}
+
+.settings-detail-row--update + .settings-detail-row--update {
+    border-top: none;
+}
+
+.update-release-notes-wrap {
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--bg-secondary, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    max-height: 320px;
+    overflow: auto;
+}
+
+.update-release-notes {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-primary, #0f172a);
+}
+
+.update-release-notes p {
+    margin: 0 0 8px;
+}
+
+.update-release-notes p:last-child {
+    margin-bottom: 0;
+}
+
+.update-release-notes ul {
+    margin: 0 0 8px;
+    padding-left: 18px;
+}
+
+.update-release-notes ul:last-child {
+    margin-bottom: 0;
+}
+
+.update-release-notes li {
+    margin: 2px 0;
+}
+
+.update-release-notes code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--bg-tertiary, #eef1f5);
+}
+
 /* Space indicator in the update modal (Required space row). */
 
 .settings-detail-row--space {
@@ -1269,6 +1326,101 @@
 }
 
 /* Report a Bug (Settings → About) */
+
+.bug-report-launch {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.bug-report-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--overlay-bg);
+    backdrop-filter: blur(3px);
+}
+
+.bug-report-modal {
+    width: 100%;
+    max-width: 640px;
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    padding: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--bg-secondary);
+    box-shadow: var(--card-shadow);
+}
+
+.bug-report-modal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+}
+
+.bug-report-modal-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+.bug-report-modal-heading {
+    min-width: 0;
+    flex: 1;
+}
+
+.bug-report-modal-title {
+    margin: 0;
+    font-size: var(--font-size-section-title);
+    font-weight: var(--font-weight-bold);
+    color: var(--text-primary);
+}
+
+.bug-report-modal-desc {
+    margin: 2px 0 0;
+    font-size: var(--font-size-body);
+    color: var(--text-secondary);
+}
+
+.bug-report-modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted, #5d6b7e);
+    cursor: pointer;
+}
+
+.bug-report-modal-close:hover:not(:disabled) {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.bug-report-modal form {
+    margin-top: 18px;
+}
+
+.bug-report-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
 
 .settings-textarea {
     min-height: 120px;

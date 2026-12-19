@@ -21,6 +21,8 @@ export function eventToRefreshKeys(type) {
     case "client.updated":
     case "client.deleted":
       return ["clients"];
+    case "account.permissions_changed":
+      return ["account"];
     default:
       return [];
   }
