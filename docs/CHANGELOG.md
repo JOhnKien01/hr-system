@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Both setups rebuilt as 1.6.9
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`.
+- **Summary:** the client fixes above (API base `/api`, server URL normalization, startup/proxy handling, separate Electron profile) shipped under the unchanged 1.6.8 version, so the rebuilt client setup had the same filename/version as the previous build and clients on 1.6.8 would not see an update. Bumped the patch version to 1.6.9 in package metadata and both Inno Setup scripts. The server setup was rebuilt too because it packages `frontend/dist` (the old 1.6.8 server UI still calls the API without `/api`). Old 1.6.8 setup files were deleted.
+- **Checks:** `node installer/check-version.js`; `npm run installer:build:client` (signed `DOTr-HRIS-Client-Setup-1.6.9.exe`, payload/setup verification passed); `npm run installer:build` (rebuilt `frontend/dist`, signed `DOTr-HRIS-Setup-Server-1.6.9.exe`, payload/setup verification passed; packaged JS bundle contains the `/api` fix). **Not verified:** installing either 1.6.9 setup or a two-PC LAN test.
+
 ## 2026-12-19 - Client app gets its own profile and single-instance lock
 
 - **Module:** `electron-builder.client.json`, `installer/verify-build.js`; docs — `BUILD_GUIDE.md`, `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
