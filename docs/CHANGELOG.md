@@ -1,5 +1,12 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Both setups rebuilt as 1.6.11
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** bumped the version to 1.6.11 in package metadata and both Inno Setup scripts, then ran `npm run installer:build:all`. Both setups include the patches merged after 1.6.10: live permission-change events, the Access Denied notice, the bug report modal, the single-button Updates page with the banner hidden there, and the Electron default menu removal.
+- **Output:** `installer/output/client/DOTr-HRIS-Client-Setup-1.6.11.exe` (121,767,536 bytes, `sha256:09a56beb944589a53f2315d070bc67982c9d3ef6d1880bf130bf2502c5efc84c`) and `installer/output/server/DOTr-HRIS-Setup-Server-1.6.11.exe` (291,418,344 bytes, `sha256:226e34bd341e0d7005a45ca5aafc891c0289bfa6166c505516961440a193ee7f`).
+- **Checks:** `npm run check:version`; `npm run installer:build:all` (all verification stages passed, both setups signed `CN=jjcompany`; signature status `UnknownError` on this PC because its self-signed root is not trusted here). **Not verified:** installing either setup or a browser click-through of the new UI.
+
 ## 2026-12-20 - Permission and role changes update signed-in clients live
 
 - **Module:** `backend/utils/realtime.js`, `backend/routes/adminRoutes.js`, `frontend/src/api/realtimeClient.js`, `frontend/src/context/RealtimeProvider.jsx`; tests — `backend/tests/realtime.test.js`, `frontend/tests/realtimeClient.test.mjs`.

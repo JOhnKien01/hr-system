@@ -33,7 +33,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.6.10"
+#define AppVersion "1.6.11"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
