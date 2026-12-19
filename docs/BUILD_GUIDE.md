@@ -173,7 +173,9 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
 - Release assets: upload both `DOTr-HRIS-Setup-Server-<version>.exe` and
   `DOTr-HRIS-Client-Setup-<version>.exe` to the same GitHub release. The server
   updater picks only the `DOTr-HRIS-Setup-Server-*` asset; the client updater
-  picks only `DOTr-HRIS-Client-Setup-*`. Never rename one to the other.
+  picks only `DOTr-HRIS-Client-Setup-*`. Never rename one to the other. Write the
+  release message for end users following
+  [RELEASE_NOTES_GUIDE.md](RELEASE_NOTES_GUIDE.md).
 - Update mode: the client setup understands `/update=1` like the server setup
   (skips questions, closes `DOTr HRIS Client.exe`, keeps `client.json` with the
   saved server address). Logs go to `C:\ProgramData\HRIS Client\Logs`.

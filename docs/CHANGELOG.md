@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - End-user release notes guide
+
+- **Module:** docs — `RELEASE_NOTES_GUIDE.md`, `BUILD_GUIDE.md`, `AGENTS.md`, `CHANGELOG.md`.
+- **Summary:** added `docs/RELEASE_NOTES_GUIDE.md` for writing GitHub release messages in plain language end users understand: what each note must answer, how patch/minor/major releases differ, writing rules, bold section titles with `*` bullets (no `#` headings or `-` dashes), a template, bad-to-good rewrites, a publishing checklist, and the `gh release create` command. Linked it from the `AGENTS.md` document table and the `BUILD_GUIDE.md` release-asset section; reformatted the published v1.6.9 release notes to the same style.
+- **Checks:** `node docs/check-docs.mjs`. **Not verified:** no new GitHub release published from this change.
+
 ## 2026-12-19 - Both setups rebuilt as 1.6.9
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`.
