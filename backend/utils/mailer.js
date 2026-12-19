@@ -29,7 +29,7 @@ function getTransport() {
   return transporter;
 }
 
-async function sendMail({ to, subject, text, html }) {
+async function sendMail({ to, subject, text, html, attachments = [], replyTo }) {
   if (!isConfigured()) {
     log.warn('email_not_configured', { to });
     return { sent: false, reason: 'not_configured' };
@@ -38,9 +38,11 @@ async function sendMail({ to, subject, text, html }) {
     await getTransport().sendMail({
       from: `"DOTr HRIS" <${process.env.EMAIL_USER}>`,
       to,
+      replyTo,
       subject,
       text,
       html,
+      ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
     });
     log.info('email_sent', { to });
     return { sent: true };

@@ -27,6 +27,7 @@ import {
   buildLeaveRecordPDF,
   buildLeaveRecordXLSX,
   leaveRecordFileName,
+  leaveRecordYear,
 } from "./leaveRecordExport.js";
 import { serviceRecordFileName } from "./employeeExport.js";
 import { formatEmployeeName } from "./display.js";
@@ -224,27 +225,48 @@ export async function exportServiceRecordSetXLSX(
 // LEAVE RECORDS
 // ─────────────────────────────────────────────────────────────
 
+// For a specific year, keep only the employees who have at least one leave
+// row in that year. Employees with no row for the year are left out of the
+// set instead of producing a blank form. "all" keeps everyone.
+export function leaveRecordSetForYear(employees = [], recordsById = {}, year = "all") {
+  if (!year || year === "all") return { employees, skipped: 0 };
+  const selectedYear = String(year);
+  const eligible = employees.filter((employee) =>
+    recordsFor(recordsById, employee).some(
+      (record) => leaveRecordYear(record) === selectedYear,
+    ),
+  );
+  return { employees: eligible, skipped: employees.length - eligible.length };
+}
+
+function leaveYearNote(skipped, year) {
+  if (!skipped) return "";
+  return `${skipped} employee${skipped === 1 ? "" : "s"} with no leave records in ${year} ${skipped === 1 ? "was" : "were"} left out.`;
+}
+
 export async function buildLeaveRecordSetPDF(
   employees = [],
   recordsById = {},
-  { templateBytes = null, onProgress } = {},
+  { templateBytes = null, onProgress, year = "all" } = {},
 ) {
-  if (employees.length === 0) return null;
+  const { employees: rows } = leaveRecordSetForYear(employees, recordsById, year);
+  if (rows.length === 0) return null;
 
   const template =
     templateBytes ?? (await fetchTemplateBuffer(LEAVE_RECORD_PDF_TEMPLATE));
 
   const blobs = [];
-  for (const [index, employee] of employees.entries()) {
+  for (const [index, employee] of rows.entries()) {
     blobs.push(
       await buildLeaveRecordPDF(
         template,
         employee,
         recordsFor(recordsById, employee),
         null,
+        { year },
       ),
     );
-    reportProgress(onProgress, index + 1, employees.length);
+    reportProgress(onProgress, index + 1, rows.length);
   }
 
   return mergePDFBlobs(blobs);
@@ -259,15 +281,35 @@ export async function buildLeaveRecordSetPreview(
 ) {
   if (employees.length === 0) return null;
 
-  const shown = employees.slice(0, limit);
+  const { employees: eligible, skipped } = leaveRecordSetForYear(
+    employees,
+    recordsById,
+    options.year,
+  );
+  if (eligible.length === 0) {
+    return {
+      blob: null,
+      empty: true,
+      message: `No selected employee has leave records for ${options.year}. Pick another year or All years.`,
+      note: leaveYearNote(skipped, options.year),
+      shown: 0,
+      total: 0,
+    };
+  }
+
+  const shown = eligible.slice(0, limit);
   const blob = await buildLeaveRecordSetPDF(shown, recordsById, options);
+  const notes = [
+    leaveYearNote(skipped, options.year),
+    previewNote(shown.length, eligible.length),
+  ].filter(Boolean);
 
   return blob
     ? {
         blob,
-        note: previewNote(shown.length, employees.length),
+        note: notes.join(" "),
         shown: shown.length,
-        total: employees.length,
+        total: eligible.length,
       }
     : null;
 }
@@ -275,13 +317,16 @@ export async function buildLeaveRecordSetPreview(
 export async function exportLeaveRecordSetPDF(
   employees = [],
   recordsById = {},
-  { save = true } = {},
+  { save = true, year = "all" } = {},
 ) {
-  const blob = await buildLeaveRecordSetPDF(employees, recordsById);
+  const { employees: eligible } = leaveRecordSetForYear(employees, recordsById, year);
+  if (eligible.length === 0) return null;
+
+  const blob = await buildLeaveRecordSetPDF(eligible, recordsById, { year });
   if (!blob) return null;
 
   if (save) {
-    const saved = await savePDFBlob(blob, leaveSetFileName(employees, "pdf"));
+    const saved = await savePDFBlob(blob, leaveSetFileName(eligible, "pdf"));
     if (saved === "canceled") return null;
   }
 
@@ -291,25 +336,27 @@ export async function exportLeaveRecordSetPDF(
 export async function buildLeaveRecordSetXLSX(
   employees = [],
   recordsById = {},
-  { templateBytes = null, onProgress } = {},
+  { templateBytes = null, onProgress, year = "all" } = {},
 ) {
-  if (employees.length === 0) return null;
+  const { employees: rows } = leaveRecordSetForYear(employees, recordsById, year);
+  if (rows.length === 0) return null;
 
   const template =
     templateBytes ?? (await fetchTemplateBuffer(LEAVE_RECORD_XLSX_TEMPLATE));
 
   const documents = [];
-  for (const [index, employee] of employees.entries()) {
+  for (const [index, employee] of rows.entries()) {
     documents.push({
-      name: sheetName(employee, index, employees.length, "Leave Record"),
+      name: sheetName(employee, index, rows.length, "Leave Record"),
       bytes: await buildLeaveRecordXLSX(
         template,
         employee,
         recordsFor(recordsById, employee),
         null,
+        { year },
       ),
     });
-    reportProgress(onProgress, index + 1, employees.length);
+    reportProgress(onProgress, index + 1, rows.length);
   }
 
   return mergeWorkbooks(documents);
@@ -323,15 +370,35 @@ export async function buildLeaveRecordSetXLSXPreview(
 ) {
   if (employees.length === 0) return null;
 
-  const shown = employees.slice(0, limit);
+  const { employees: eligible, skipped } = leaveRecordSetForYear(
+    employees,
+    recordsById,
+    options.year,
+  );
+  if (eligible.length === 0) {
+    return {
+      bytes: null,
+      empty: true,
+      message: `No selected employee has leave records for ${options.year}. Pick another year or All years.`,
+      note: leaveYearNote(skipped, options.year),
+      shown: 0,
+      total: 0,
+    };
+  }
+
+  const shown = eligible.slice(0, limit);
   const bytes = await buildLeaveRecordSetXLSX(shown, recordsById, options);
+  const notes = [
+    leaveYearNote(skipped, options.year),
+    previewNote(shown.length, eligible.length),
+  ].filter(Boolean);
 
   return bytes
     ? {
         bytes,
-        note: previewNote(shown.length, employees.length),
+        note: notes.join(" "),
         shown: shown.length,
-        total: employees.length,
+        total: eligible.length,
       }
     : null;
 }
@@ -339,10 +406,14 @@ export async function buildLeaveRecordSetXLSXPreview(
 export async function exportLeaveRecordSetXLSX(
   employees = [],
   recordsById = {},
+  { year = "all" } = {},
 ) {
-  const bytes = await buildLeaveRecordSetXLSX(employees, recordsById);
+  const { employees: eligible } = leaveRecordSetForYear(employees, recordsById, year);
+  if (eligible.length === 0) return null;
+
+  const bytes = await buildLeaveRecordSetXLSX(eligible, recordsById, { year });
   if (!bytes) return null;
-  const fileName = leaveSetFileName(employees, "xlsx");
+  const fileName = leaveSetFileName(eligible, "xlsx");
   saveBytes(bytes, fileName);
 
   return { bytes, fileName };

@@ -1,5 +1,61 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Report a Bug section in Settings → About
+
+- **Module:** `backend/utils/bugReportEmail.js` (new), `backend/routes/bugReportRoutes.js` (new), `backend/utils/mailer.js`, `backend/app.js`, `backend/tests/bugReportEmail.test.js` (new), `backend/.env.example`, `frontend/src/api/bugReportApi.js` (new), `frontend/src/components/settings/BugReportSection.jsx` (new), `frontend/src/pages/SettingsAbout.jsx`, `frontend/src/styles/pages/Settings.css`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `FRONTEND_GUIDE.md`, `BACKEND_GUIDE.md`.
+- **Summary:** Settings → About now has a **Report a Bug** section with subject, description, and optional attachments. Reports are sent by `EMAIL_USER` to `jerickomilig@gmail.com` and `kennken013@gmail.com` (defaults in `backend/utils/bugReportEmail.js`; a server can override them with the optional `BUG_REPORT_EMAIL` env value, comma-separated). The email includes the reporter's name, email (also Reply-to), role, app version, page, date/time, description, and attached files. `POST /api/bug-reports` requires a signed-in session and limits each user to 10 reports per 15 minutes. Attachments are base64 JSON with a 16 MB route parser: up to 3 files, 5 MB each, 10 MB total, allowed types PNG/JPG/WEBP/GIF/PDF/TXT/LOG/CSV/DOC/DOCX/XLSX. `sendMail` now accepts `attachments` and `replyTo`.
+- **Checks:** `node --check` passed on the touched backend files; `ENV_FILE=.env.test node --test tests/bugReportEmail.test.js` passed (6/6); frontend build passed. **Not verified:** not viewed in the app; no real email with attachments was sent (no SMTP send was run).
+
+## 2026-12-19 - Date picker no longer covers its own input
+
+- **Module:** `frontend/src/components/ui/DatePicker.jsx`, `frontend/src/styles/components/DatePicker.css`.
+- **Cause:** the popup positioned itself above the input when space was short, but CSS `margin-top: 14px` shifted it down over the input box.
+- **Summary:** removed the popup's CSS `margin-top` and put the 8px gap in the open-above/open-below position calculation. The popup opens below when it fits, otherwise above when it fits, otherwise on the side with more space, and stays fixed above other form fields. The input stays visible so the user can type or use the picker.
+- **Checks:** `datePicker*.test.mjs` passed; frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dashboard export can pick organizational overview parts
+
+- **Module:** `frontend/src/utils/dashboardReport.js`, `frontend/tests/dashboardReport.test.mjs`.
+- **Summary:** **Organizational Overview** in the Dashboard export checklist now expands to four choices: **Unit counts and organizational units list**, **Breakdown by Position Level**, **Distribution by Position Level**, and **Plantilla items list**. Each choice adds or removes only its own block in the PDF preview and download. The existing **Position-level breakdown unit** picker still sets all of them to **All Organizational Units** or one unit. A bare `organizational` key still prints every part.
+- **Checks:** `node --test frontend/tests/dashboardReport.test.mjs` passed (53/53). **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Export section Select All / Clear All labels cannot be text-selected
+
+- **Module:** `frontend/src/styles/components/ExportPreviewModal.css`.
+- **Cause:** clicking or dragging on the link-style **Select All** / **Clear All** labels selected the text; the global `::selection` rule paints selected text black, so part of a label looked black instead of blue.
+- **Summary:** `.export-sections-action` now sets `user-select: none`, so the labels keep their normal button color.
+- **Checks:** CSS-only change; not viewed in the app.
+
+## 2026-12-19 - Exports start with no items selected
+
+- **Module:** `frontend/src/pages/Employees.jsx`, `frontend/src/pages/Dashboard.jsx`; docs — `CHANGELOG.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** opening an export dialog (Full Employee Data, Service Records, Leave Records) no longer ticks every employee in scope. The picker starts empty and the user picks employees with **Select All** or one by one. A specific **Leave Year** no longer selects eligible employees on its own; it only removes selected employees who have no rows in that year, and **Select All** still picks only eligible employees. The Dashboard **Export PDF** dialog also starts with no report sections checked; the user picks sections with **Select All** or one by one.
+- **Checks:** `npm run build --prefix frontend` passed; dashboardReport tests passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Multi-employee Leave Year list covers all selected employees and selects only eligible employees
+
+- **Module:** `frontend/src/pages/Employees.jsx`, `frontend/src/components/ui/ExportPreviewModal.jsx`, `frontend/src/styles/components/ExportPreviewModal.css`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `FRONTEND_GUIDE.md`.
+- **Summary:** the Leave export preview now loads every selected employee's ledger, so the **Leave Year** list includes every year found in the selection — not only years from the first 25 previewed employees. Picking a specific year keeps the current picks only if they have leave rows in that year. Employees without rows stay in the picker but are unchecked and disabled, and **Select All** selects only eligible employees. Switching back to **All years** leaves the picks as they are. `ExportPreviewModal` accepts optional `eligibleIds`, `restrictionNote`, and `ineligibleHint` in `employeeSelection`.
+- **Checks:** `npm run build --prefix frontend` passed; `leaveRecordExport` + `recordSetExport` tests passed (28/28). **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Leave Record year export leaves out employees with no rows for that year
+
+- **Module:** `frontend/src/utils/leaveRecordExport.js`, `frontend/src/utils/recordSetExport.js`, `frontend/src/components/ui/ExportPreviewModal.jsx`, `frontend/src/pages/Employees.jsx`, `frontend/src/pages/EmployeeProfile.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `FRONTEND_GUIDE.md`.
+- **Summary:** when a specific Leave Year is picked for an **All Employee Leave Records** (or any multi-employee Leave Record) export, employees with no rows in that year are skipped instead of producing a blank form. The preview note says how many employees were left out. The Leave export preview loads every selected employee's ledger so the year list covers the whole selection and the skipped count and eligible set are accurate. If no selected employee has rows for that year, the preview shows a clear message and **Download** is disabled. Single-employee Leave Record export shows the same empty message for a year with no rows. Downloads filter the same way, and filenames/counts use only the included employees.
+- **Checks:** `npm run build --prefix frontend` passed; `leaveRecordExport` + `recordSetExport` tests passed (28/28). **Not verified:** not viewed in the app; no mixed-year multi-employee export was opened.
+
+## 2026-12-19 - Leave Record export can target one year
+
+- **Module:** `frontend/src/utils/leaveRecordExport.js`, `frontend/src/utils/recordSetExport.js`, `frontend/src/components/ui/ExportPreviewModal.jsx`, `frontend/src/pages/Employees.jsx`, `frontend/src/pages/EmployeeProfile.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `FRONTEND_GUIDE.md`.
+- **Summary:** the Leave Record export dialog (single employee on the Profile and Employees pages, and multi-employee sets) now has a **Leave Year** selector with **All years** (default) or one year found in the loaded ledgers. The PDF and XLSX previews rebuild for the chosen year, and the download uses the same year. Filtering keeps the balance brought in from earlier years, so the chosen year's BALANCE row still reflects the full prior history. `leaveRecordYears()` collects the years, and `leaveRecordTables(records, year)` advances the running balance through every year but returns only the selected table.
+- **Checks:** `npm run build --prefix frontend` passed; `node --test frontend/tests/leaveRecordExport.test.mjs frontend/tests/recordSetExport.test.mjs` passed (28/28). **Not verified:** not viewed in the app; no real single-year PDF/XLSX was opened.
+
+## 2026-12-19 - Update download keeps running in the background
+
+- **Module:** `frontend/src/utils/updateDownloadStore.js` (new), `frontend/src/pages/SettingsAbout.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** update download state (progress, result, checksum, error, cancel, install) moved out of the About page into a module-level store read with `useSyncExternalStore`. Closing the Update information modal now only hides it, and leaving the About page no longer cancels the download (the shell already downloads in the main process). While a download runs, the About page shows a **Downloading… N%** button that opens the modal again with live progress; after it finishes, the button becomes **Install update** and opens the modal with the install confirmation. When the modal is hidden, download errors and notices show on the page.
+- **Checks:** `npm run build --prefix frontend` passed. **Not verified:** not viewed in the app; no real background download was run.
+
 ## 2026-12-19 - Release 1.6.5 built (UI fixes and update hardening)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; includes commit `83629132` (update download hardening, old installer cleanup, free-space check) and `aa8f79da` (account dropdown overlap, organizational toolbar layout, sticky toolbar, clearer search/filter edges).

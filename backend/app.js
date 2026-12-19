@@ -19,6 +19,7 @@ const accountRoutes = require('./routes/accountRoutes');
 const securityPasscodeRoutes = require('./routes/securityPasscodeRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
+const bugReportRoutes = require('./routes/bugReportRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const positionHistoryRoutes = require('./routes/positionHistoryRoutes');
 const backupRoutes = require('./routes/backupRoutes');
@@ -149,6 +150,8 @@ app.use(passport.session());
 // so its requests carry base64 file content and parse their own larger JSON
 // bodies. Mounted before the global parser on purpose.
 app.use('/api', auditHistoryRoutes);
+// Bug reports carry base64 attachments and parse their own larger JSON body.
+app.use('/api', bugReportRoutes);
 
 app.use(express.json());
 
