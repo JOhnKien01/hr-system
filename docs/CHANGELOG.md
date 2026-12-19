@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Release 1.6.6 built (permissions toggles + theme reload)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; includes the User Permissions toggle fix and the theme reload on account switch below.
+- **Summary:** version bumped 1.6.5 → 1.6.6. `npm run installer:build` passed all stages (version check, env template, payload checks, app signing, Inno Setup compile, setup signing, setup verification). Setup: `installer/output/DOTr-HRIS-Setup-1.6.6.exe`, 291,114,616 bytes, SHA-256 `D70811ADED4ACA4E7DE51B444DD33D418DEC48D0F5A6BAC96E5F5FA42E9BAE97`, signed CN=jjcompany.
+- **Checks:** build verification passed. `Get-AuthenticodeSignature` on this PC reports `UnknownError` because the public signing certificate is not trusted here; the binary is signed. **Not verified:** not installed on the test PC.
+
 ## 2026-12-19 - Theme no longer carries over to the next signed-in account
 
 - **Module:** `frontend/src/context/ThemeContext.jsx`, `frontend/src/api/authApi.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
