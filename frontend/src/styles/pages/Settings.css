@@ -502,6 +502,134 @@
     overflow-wrap: anywhere;
 }
 
+/* Space indicator in the update modal (Required space row). */
+
+.settings-detail-row--space {
+    align-items: start;
+}
+
+.update-space-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 10px;
+    background: var(--bg-secondary, #ffffff);
+    box-sizing: border-box;
+}
+
+.update-space-card--low {
+    border-color: var(--danger-color, #dc2626);
+}
+
+.update-space-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.update-space-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.update-space-pill--ok {
+    background: var(--success-bg, #dcfce7);
+    color: var(--success-color, #15803d);
+}
+
+.update-space-pill--low {
+    background: var(--danger-bg, #fbe3e3);
+    color: var(--danger-color, #b91c1c);
+}
+
+.update-space-drive {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.update-space-drive + .update-space-drive {
+    padding-top: 10px;
+    border-top: 1px solid var(--border-light, #edf1f6);
+}
+
+.update-space-drive-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.update-space-drive-title {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
+}
+
+.update-space-drive-title > svg {
+    flex-shrink: 0;
+    color: var(--text-muted, #5d6b7e);
+}
+
+.update-space-drive-sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted, #5d6b7e);
+}
+
+.update-space-figures {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 12.5px;
+    color: var(--text-secondary, #475569);
+}
+
+.update-space-figure em {
+    font-style: normal;
+    color: var(--text-muted, #5d6b7e);
+}
+
+.update-space-figure strong {
+    color: var(--text-primary, #0f172a);
+    font-weight: 700;
+}
+
+.update-space-bar {
+    height: 8px;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--bg-tertiary, #eef1f5);
+    overflow: hidden;
+}
+
+.update-space-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary-color, #2563eb);
+    transition: width 0.2s ease;
+}
+
+.update-space-fill--low {
+    background: var(--danger-color, #dc2626);
+}
+
 /* ==========================================
    TOGGLE SWITCH
 ========================================== */

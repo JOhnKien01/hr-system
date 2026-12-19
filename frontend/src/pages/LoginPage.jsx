@@ -10,6 +10,7 @@ import AccountStatusNotice from "../components/account/AccountStatusNotice";
 import { EMAIL_PATTERN, validateRecoveryEmail } from "../utils/recoveryEmail";
 import { TONE, registrationOutcome, resendOutcome } from "../utils/registrationStatus";
 import { showError } from "../utils/toast";
+import { friendlyGoogleAuthError } from "../utils/googleAuthError";
 
 export default function EmployeeLogin() {
   const location = useLocation();
@@ -335,7 +336,13 @@ export default function EmployeeLogin() {
       }
     } catch (err) {
       setGoogleBusy(false);
-      setGoogleStatus({ tone: TONE.error, title: "Google sign-in failed", message: err.message || "Could not start Google sign-in." });
+      // Never print the raw desktop/IPC error: keep the notice short so it
+      // cannot grow and break the login card.
+      setGoogleStatus({
+        tone: TONE.error,
+        title: "Google sign-in failed",
+        message: friendlyGoogleAuthError(err, "Could not start Google sign-in. Please try again."),
+      });
     }
   };
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AppWindow, Info, RefreshCw } from "lucide-react";
+import { AlertCircle, AppWindow, CheckCircle2, HardDrive, Info, RefreshCw } from "lucide-react";
 import {
   SettingsNotice,
   SettingsPageHeader,
@@ -21,6 +21,83 @@ import "../styles/pages/Settings.css";
 // Version comes from the project configuration; only show it when it is a
 // real value (the default "0.0.0" from npm init is not meaningful).
 const APP_VERSION = (import.meta.env.VITE_APP_VERSION || "").trim() || null;
+
+// Styled free-space indicator for the update modal. Each drive gets its own
+// row with the needed size, the free size and a bar that shows how much of
+// the free space the update needs. The bar turns red when the drive is short.
+function UpdateSpaceMeter({ space }) {
+  const enough = Boolean(space.enough);
+  const drives = [
+    {
+      key: "install",
+      drive: space.installDrive,
+      label: space.sameDrive
+        ? "Installation + downloaded setup file"
+        : "Installation",
+      required: Number(space.installRequiredBytes) || 0,
+      free: space.installFreeBytes,
+    },
+  ];
+  if (!space.sameDrive) {
+    drives.push({
+      key: "download",
+      drive: space.downloadDrive,
+      label: "Downloaded setup file",
+      required: Number(space.downloadRequiredBytes) || 0,
+      free: space.downloadFreeBytes,
+    });
+  }
+  const StatusIcon = enough ? CheckCircle2 : AlertCircle;
+  return (
+    <div className={`update-space-card${enough ? "" : " update-space-card--low"}`}>
+      <div className="update-space-card-head">
+        <span className={`update-space-pill ${enough ? "update-space-pill--ok" : "update-space-pill--low"}`}>
+          <StatusIcon size={13} aria-hidden="true" />
+          {enough ? "Enough free space" : "Not enough free space"}
+        </span>
+      </div>
+      {drives.map((item) => {
+        const freeKnown = item.free != null && Number.isFinite(Number(item.free));
+        const free = freeKnown ? Number(item.free) : 0;
+        const short = freeKnown && free < item.required;
+        // Share of the free space that the update needs (capped at 100%).
+        const pct = free > 0 ? Math.min(100, Math.round((item.required / free) * 100)) : 0;
+        return (
+          <div className="update-space-drive" key={item.key}>
+            <div className="update-space-drive-top">
+              <span className="update-space-drive-title">
+                <HardDrive size={14} aria-hidden="true" />
+                Drive {item.drive}
+                <span className="update-space-drive-sub">{item.label}</span>
+              </span>
+              <span className="update-space-figures">
+                <span className="update-space-figure">
+                  <em>Needs</em> <strong>{formatSpace(item.required)}</strong>
+                </span>
+                <span className="update-space-figure">
+                  <em>Free</em> <strong>{freeKnown ? formatSpace(free) : "Unknown"}</strong>
+                </span>
+              </span>
+            </div>
+            <div
+              className="update-space-bar"
+              role="progressbar"
+              aria-label={`Drive ${item.drive} free space needed`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+            >
+              <span
+                className={`update-space-fill${short || !freeKnown ? " update-space-fill--low" : ""}`}
+                style={{ width: `${pct}%`, minWidth: pct > 0 ? "6px" : 0 }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function formatDate(value) {
   if (!value) return "";
@@ -331,12 +408,10 @@ export default function SettingsAbout() {
                   </div>
                 )}
                 {updateResult.space && (
-                  <div className="settings-detail-row">
+                  <div className="settings-detail-row settings-detail-row--space">
                     <dt>Required space</dt>
                     <dd>
-                      {updateResult.space.sameDrive
-                        ? `About ${formatSpace(updateResult.space.installRequiredBytes)} free on drive ${updateResult.space.installDrive} (installation and downloaded setup file). Free now: ${updateResult.space.installFreeBytes != null ? formatSpace(updateResult.space.installFreeBytes) : "unknown"}.`
-                        : `About ${formatSpace(updateResult.space.installRequiredBytes)} free on drive ${updateResult.space.installDrive} for installation, plus ${formatSpace(updateResult.space.downloadRequiredBytes)} on drive ${updateResult.space.downloadDrive} for the download. Free now: ${updateResult.space.installFreeBytes != null ? formatSpace(updateResult.space.installFreeBytes) : "unknown"} on ${updateResult.space.installDrive}${updateResult.space.downloadFreeBytes != null ? ` and ${formatSpace(updateResult.space.downloadFreeBytes)} on ${updateResult.space.downloadDrive}` : ""}.`}
+                      <UpdateSpaceMeter space={updateResult.space} />
                     </dd>
                   </div>
                 )}

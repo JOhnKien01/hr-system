@@ -811,7 +811,7 @@ export default function BackupRecoveryPage() {
                   <th>Created</th>
                   <th className="backup-col-num">Size</th>
                   <th>Status</th>
-                  <th className="backup-col-actions" aria-label="Actions"></th>
+                  <th className="backup-col-actions" scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -868,7 +868,8 @@ export default function BackupRecoveryPage() {
                           disabled={restoring}
                           onClick={() => handleRestoreLocal(backup)}
                         >
-                          <ArchiveRestore size={15} />
+                          <ArchiveRestore size={15} aria-hidden="true" />
+                          <span>Restore</span>
                         </button>
                         <button
                           type="button"
@@ -877,7 +878,8 @@ export default function BackupRecoveryPage() {
                           aria-label={`Save ${backup.id} as a transfer file`}
                           onClick={() => openExportDialog(backup)}
                         >
-                          <FileDown size={15} />
+                          <FileDown size={15} aria-hidden="true" />
+                          <span>Save file</span>
                         </button>
                         <button
                           type="button"
@@ -887,7 +889,8 @@ export default function BackupRecoveryPage() {
                           disabled={!cloudStatus.connected || uploading}
                           onClick={() => handleUploadBackup(backup.id)}
                         >
-                          <Upload size={15} />
+                          <Upload size={15} aria-hidden="true" />
+                          <span>Upload</span>
                         </button>
                         <button
                           type="button"
@@ -896,7 +899,8 @@ export default function BackupRecoveryPage() {
                           aria-label={`Delete ${backup.id}`}
                           onClick={() => requestDelete(backup)}
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={15} aria-hidden="true" />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </td>
@@ -961,7 +965,7 @@ export default function BackupRecoveryPage() {
                   <th>Created</th>
                   <th className="backup-col-num">Size</th>
                   <th>Status</th>
-                  <th className="backup-col-actions" aria-label="Actions"></th>
+                  <th className="backup-col-actions" scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -1026,7 +1030,7 @@ export default function BackupRecoveryPage() {
                       <div className="backup-actions">
                         <button
                           type="button"
-                          className="backup-action-btn"
+                          className="backup-action-btn restore"
                           title={
                             backup.legacyTransfer
                               ? "Old File-key backup. This format is no longer supported."
@@ -1036,7 +1040,8 @@ export default function BackupRecoveryPage() {
                           disabled={retrieving || backup.legacyTransfer}
                           onClick={() => handleRetrieveCloud(backup)}
                         >
-                          <Download size={15} />
+                          <Download size={15} aria-hidden="true" />
+                          <span>Retrieve</span>
                         </button>
                         <button
                           type="button"
@@ -1045,7 +1050,8 @@ export default function BackupRecoveryPage() {
                           aria-label={`Delete ${backup.id}`}
                           onClick={() => requestDeleteCloud(backup)}
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={15} aria-hidden="true" />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </td>

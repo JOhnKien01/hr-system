@@ -54,7 +54,7 @@
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  background: #fff;
+  background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   box-shadow: var(--card-shadow);
 }
@@ -78,6 +78,7 @@
   font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .account-notice-message {
@@ -85,6 +86,8 @@
   line-height: 1.5;
   color: var(--text-secondary);
   max-width: 46ch;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Sentence-level action: a word link inside the message, so the notice stays
@@ -223,7 +226,7 @@
 }
 
 .account-notice-pending .account-notice-icon {
-  background: color-mix(in srgb, var(--primary-color) 15%, #fff);
+  background: color-mix(in srgb, var(--primary-color) 15%, transparent);
   color: var(--primary-color);
 }
 
@@ -233,18 +236,18 @@
 }
 
 .account-notice-success .account-notice-icon {
-  background: color-mix(in srgb, var(--success-color) 15%, #fff);
+  background: color-mix(in srgb, var(--success-color) 15%, transparent);
   color: var(--success-color);
 }
 
 .account-notice-warning {
-  background: #fef3c7;
-  border-color: color-mix(in srgb, #b45309 30%, transparent);
+  background: var(--warning-bg);
+  border-color: color-mix(in srgb, var(--warning-color) 30%, transparent);
 }
 
 .account-notice-warning .account-notice-icon {
-  background: color-mix(in srgb, #b45309 15%, #fff);
-  color: #b45309;
+  background: color-mix(in srgb, var(--warning-color) 15%, transparent);
+  color: var(--warning-color);
 }
 
 /* A blue link on the amber warning is easier to spot than another warning
@@ -263,7 +266,7 @@
 }
 
 .account-notice-error .account-notice-icon {
-  background: color-mix(in srgb, var(--danger-color) 15%, #fff);
+  background: color-mix(in srgb, var(--danger-color) 15%, transparent);
   color: var(--danger-color);
 }
 

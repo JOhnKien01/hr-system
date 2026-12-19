@@ -16,6 +16,7 @@ import {
 
 import { updateAccount, unlinkGoogleAccount } from "../api/accountApi";
 import { startGoogleAuth, getGoogleAuthStatus } from "../api/authApi";
+import { friendlyGoogleAuthError } from "../utils/googleAuthError";
 import { useAccount, displayNameOf, effectiveAvatarUrl, initialsOf } from "../context/account";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import "../styles/pages/ProfileSetting.css";
@@ -215,7 +216,10 @@ export default function ProfileSetting() {
       }
     } catch (err) {
       setGoogleBusy(false);
-      setGoogleMessage({ type: "error", text: err.message || "Could not start Google linking." });
+      setGoogleMessage({
+        type: "error",
+        text: friendlyGoogleAuthError(err, "Could not start Google linking. Please try again."),
+      });
     }
   };
 
@@ -249,7 +253,7 @@ export default function ProfileSetting() {
 
       <div className="profile-setting-header">
         <div>
-                    <h1>Account Settings</h1>
+                    <h1>Account Settings</h1>
         </div>
         {editing && (
           <span className="profile-editing-badge">
@@ -288,7 +292,7 @@ export default function ProfileSetting() {
 
                     <p className="profile-summary-role">
             {account.role || ""}
-          </p>
+          </p>
 
           <div className="profile-summary-divider" />
 
@@ -312,7 +316,7 @@ export default function ProfileSetting() {
                 <User size={18} />
               </div>
               <div>
-                                <h2>Profile Information</h2>
+                                <h2>Profile Information</h2>
               </div>
             </div>
 
