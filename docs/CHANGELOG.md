@@ -1,5 +1,19 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Theme no longer carries over to the next signed-in account
+
+- **Module:** `frontend/src/context/ThemeContext.jsx`, `frontend/src/api/authApi.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** `ThemeProvider` loads the signed-in user's preferences from `GET /api/account/preferences` only once on app start. Login and logout are client-side route changes, so the provider never remounts; the next account inherited the previous account's theme from memory. Saving a preference then wrote that theme into the new account's record.
+- **Summary:** `authApi.js` now dispatches a `hris:auth-changed` window event after a successful login and after the logout request completes. `ThemeContext` listens and reloads preferences (defaults Light after sign-out; the new account's values after sign-in), with a request id to ignore stale responses.
+- **Checks:** frontend build passed. **Not verified:** not tested with two accounts in the running app.
+
+## 2026-12-19 - User Permissions toggles work for Settings and System Records
+
+- **Module:** `frontend/src/components/UserPermissionsDrawer.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** the drawer disabled every action that is not `view` when `draft[module].view` was false. The Settings and System Records modules have no `view` action, so all their toggles were permanently disabled and the Save button stayed gray. In addition, `setAction` wrote `view: true` into any module when a non-view action was turned on; for those two modules that added an unknown action, which the backend `PUT` rejects with 400.
+- **Summary:** the `view` gate now applies only when the module defines a `view` action. `setAction` only syncs `view` for such modules.
+- **Checks:** frontend build passed. **Not verified:** not clicked through in the app.
+
 ## 2026-12-19 - Export preview modal follows the Dark theme
 
 - **Module:** `frontend/src/components/ui/ExportPreviewModal.jsx`; docs — `CHANGELOG.md`.

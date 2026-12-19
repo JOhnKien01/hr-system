@@ -19,6 +19,16 @@ const RESET_URL = `${API_URL}/auth/reset-password`;
 const VERIFY_PASSWORD_URL = `${API_URL}/auth/verify-password`;
 const GOOGLE_STATUS_URL = `${API_URL}/auth/google/status`;
 
+// Listeners (ThemeContext) reload per-account preferences when the signed-in
+// account changes. Login/logout are client-side, so the app does not remount.
+function notifyAuthChanged() {
+  try {
+    window.dispatchEvent(new Event("hris:auth-changed"));
+  } catch {
+    /* no window (tests/SSR) — nothing to notify */
+  }
+}
+
 function jsonOptions(body, method = "POST") {
   return {
     method,
@@ -65,6 +75,7 @@ export async function login({ email, password, rememberMe = false, takeOver = fa
   // recorded by the server (POST /auth/login), which is the only side that
   // knows the session was created.
   setActor(data.user?.email || email.trim().toLowerCase());
+  notifyAuthChanged();
   // A fresh sign-in must not inherit the previous session's list/search
   // filters, which are cached in sessionStorage for back-navigation.
   try {
@@ -102,6 +113,9 @@ export async function logout() {
   } catch {
     /* backend down — the local actor is already cleared */
   }
+  // Reload preferences only after the server session is gone, so the provider
+  // does not fetch the previous account's values again.
+  notifyAuthChanged();
   // The server session is gone; a cached /me answer must never outlive it.
   meCache = { user: null, at: 0 };
   // Drop the temporarily cached list/search filters too, so the next sign-in
