@@ -162,7 +162,7 @@ export default function PositionCreateModal({ onClose, onCreated }) {
 
   return createPortal(
     <div
-      className="phd-modal-overlay force-light-theme"
+      className="phd-modal-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

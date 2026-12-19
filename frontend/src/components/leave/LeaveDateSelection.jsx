@@ -273,7 +273,7 @@ export default function LeaveDateSelection({
   return createPortal(
     <div
       ref={popupRef}
-      className={`leave-date-selection-popover${hasCalendar ? "" : " leave-date-selection-popover--sidebar-only"} force-light-theme`}
+      className={`leave-date-selection-popover${hasCalendar ? "" : " leave-date-selection-popover--sidebar-only"}`}
       style={{ top: position.top, left: position.left }}
     >
       <div

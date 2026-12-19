@@ -675,7 +675,7 @@ export default function ExportPreviewModal({
 
   return (
     // Fixed Light Mode: the export dialog never follows a dark app theme.
-    <div className="coe-overlay force-light-theme">
+    <div className="coe-overlay">
       <div className="coe-modal export-preview-modal">
         {/* HEADER */}
 

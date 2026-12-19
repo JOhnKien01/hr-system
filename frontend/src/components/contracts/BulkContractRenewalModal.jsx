@@ -317,7 +317,7 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
   return createPortal(
     <>
       <div
-        className="manage-contract-overlay force-light-theme"
+        className="manage-contract-overlay"
         onMouseDown={() => {
           if (!busy && !confirmOpen) onClose?.();
         }}

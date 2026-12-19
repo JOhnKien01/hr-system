@@ -1,8 +1,8 @@
 /* ==========================================
    LOGIN PAGE
-   IMPORTANT:
-   This page is ALWAYS LIGHT MODE.
-   It does not use the global theme variables.
+   Light/Blue themes use a frosted light card; Dark theme uses a dark
+   frosted card (see the DARK THEME block below). Colours come from the
+   shared theme tokens.
 ========================================== */
 
 .login-page {
@@ -637,6 +637,45 @@
 
 .login-page .login-forgot {
     color: var(--text-primary) !important;
+}
+
+
+/* ==========================================
+   DARK THEME
+   Login and Application Lock keep readable contrast on a dark card.
+========================================== */
+
+:root[data-theme="dark"] .login-page,
+:root[data-theme="dark"] .login-page *,
+:root[data-theme="dark"] .login-page input,
+:root[data-theme="dark"] .login-page button,
+:root[data-theme="dark"] .login-page label {
+    color-scheme: dark;
+}
+
+:root[data-theme="dark"] .login-card,
+:root[data-theme="dark"] .login-page .login-card {
+    background-color: rgba(23, 32, 51, 0.92) !important;
+    border-color: rgba(51, 68, 95, 0.9);
+    box-shadow:
+        0 1.125rem 2.8125rem rgba(0, 0, 0, 0.45),
+        0 0.125rem 0.5rem rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .login-page .login-input-group,
+:root[data-theme="dark"] .login-page .login-input,
+:root[data-theme="dark"] .login-page .floating-label {
+    background-color: var(--input-bg) !important;
+}
+
+:root[data-theme="dark"] .login-button:disabled {
+    background-color: #25344d !important;
+    color: #8fa3bd !important;
+    opacity: 1;
+}
+
+:root[data-theme="dark"] .login-button:disabled p {
+    color: #8fa3bd !important;
 }
 
 

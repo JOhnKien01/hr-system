@@ -250,6 +250,11 @@
     color: #be185d;
 }
 
+:root[data-theme="dark"] .employee-badge-female {
+    background: #2e1a3a;
+    color: #c084fc;
+}
+
 .contract-service-status {
     display: inline-flex;
 

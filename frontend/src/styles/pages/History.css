@@ -788,7 +788,7 @@
   border: 0;
   border-radius: 10px;
 
-  background: #eef3fb;
+  background: var(--hp-blue-wash);
 
   color: var(--hp-ink);
 
@@ -802,7 +802,7 @@
 }
 
 .history-group-header:hover {
-  background: #e3ebf8;
+  background: var(--hp-blue-tint);
 }
 
 .history-group-header:focus-visible {
@@ -1626,4 +1626,34 @@
     width: 100%;
     overflow-x: auto;
   }
+}
+
+/* ==========================================
+   DARK THEME
+   History keeps its own palette, remapped to dark tokens.
+========================================== */
+:root[data-theme="dark"] .history-page {
+  --hp-surface: var(--bg-secondary);
+  --hp-border: var(--border-color);
+  --hp-border-soft: var(--border-light);
+  --hp-sep: var(--border-light);
+  --hp-ink: var(--text-primary);
+  --hp-ink-2: var(--text-secondary);
+  --hp-ink-3: var(--text-muted);
+  --hp-slate: var(--text-secondary);
+  --hp-blue: var(--primary-color);
+  --hp-blue-soft: var(--primary-light);
+  --hp-blue-wash: var(--bg-tertiary);
+  --hp-blue-tint: var(--primary-light);
+  --hp-green: var(--success-color);
+  --hp-green-soft: var(--success-bg);
+  --hp-orange: var(--warning-color);
+  --hp-orange-soft: var(--warning-bg);
+  --hp-red: var(--danger-color);
+  --hp-red-soft: var(--danger-bg);
+  --hp-red-border: var(--border-color);
+  --hp-purple: #a855f7;
+  --hp-purple-soft: #2e1a3a;
+  --hp-hover: var(--hover-bg);
+  --hp-input-bg: var(--input-bg);
 }

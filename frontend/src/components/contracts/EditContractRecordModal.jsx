@@ -65,7 +65,7 @@ export default function EditContractRecordModal({ record, employeeId, onClose, o
 
   return createPortal(
     <>
-      <div className="manage-contract-overlay force-light-theme" onMouseDown={() => { if (!busy) onClose?.(); }}>
+      <div className="manage-contract-overlay" onMouseDown={() => { if (!busy) onClose?.(); }}>
         <div className="manage-contract-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
           <div className="manage-contract-header">
             <div className="manage-contract-header-content">

@@ -530,10 +530,10 @@
 
 .backup-context-menu {
     min-width: 170px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
     border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    box-shadow: var(--card-shadow);
     padding: 6px;
     display: flex;
     flex-direction: column;
@@ -550,13 +550,13 @@
     background: transparent;
     border-radius: 6px;
     font-size: 13px;
-    color: #0f172a;
+    color: var(--text-primary);
     cursor: pointer;
     width: 100%;
 }
 
 .backup-context-menu button:hover {
-    background: #f1f5f9;
+    background: var(--hover-bg);
 }
 
 .backup-context-menu button.danger {
@@ -812,7 +812,8 @@
 .backup-tab {
   padding: 8px 14px;
   border: 1px solid var(--border-color, #d1d5db);
-  background: var(--card-bg, #fff);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   border-radius: 6px;
   cursor: pointer;
   font-size: 14px;

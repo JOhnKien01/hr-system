@@ -489,6 +489,36 @@
    MOBILE
 ================================================= */
 
+:root[data-theme="dark"] .sex-toggle-track[data-selected="none"] .sex-toggle-female {
+  background: #2e1a3a;
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .sex-toggle-track[data-selected="none"] .sex-toggle-male {
+  background: #1e3a5f;
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .sex-toggle-track[data-selected="male"] .sex-toggle-male {
+  background: linear-gradient(
+    135deg,
+    #3b82f6 0%,
+    #2563eb 100%
+  );
+}
+
+:root[data-theme="dark"] .sex-toggle-track[data-selected="female"] .sex-toggle-female {
+  background: linear-gradient(
+    135deg,
+    #a855f7 0%,
+    #7c3aed 100%
+  );
+}
+
+:root[data-theme="dark"] .sex-toggle-track[data-selected="female"] .sex-toggle-thumb-icon {
+  color: #a855f7;
+}
+
 @media (max-width: 600px) {
 
   .sex-toggle-field {

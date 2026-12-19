@@ -874,7 +874,7 @@ export default function PreviousServiceForm({
   return (
     // Fixed Light Mode: the Add form never follows a dark app theme.
     <div
-      className="previous-service-overlay force-light-theme"
+      className="previous-service-overlay"
       role="presentation"
     >
       <div

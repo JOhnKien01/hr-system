@@ -29,6 +29,8 @@ test("the refresh bus sits below the preferences provider", () => {
 
 test("saved theme values are preserved and invalid ones fall back", () => {
   assert.deepEqual(normalizeRefreshPreferences({ theme: "blue" }), { theme: "blue", emailNotifications: true });
-  assert.deepEqual(normalizeRefreshPreferences({ theme: "dark" }), { theme: "light", emailNotifications: true });
+  assert.deepEqual(normalizeRefreshPreferences({ theme: "dark" }), { theme: "dark", emailNotifications: true });
+  assert.deepEqual(normalizeRefreshPreferences({ theme: "DARK" }), { theme: "dark", emailNotifications: true });
+  assert.deepEqual(normalizeRefreshPreferences({ theme: "midnight" }), { theme: "light", emailNotifications: true });
   assert.deepEqual(normalizeRefreshPreferences({ theme: "BLUE" }), { theme: "blue", emailNotifications: true });
 });

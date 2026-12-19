@@ -585,7 +585,7 @@ export default function Dashboard() {
   // so the two categories are distinguishable at a glance.
   const cosJoDonutRows = [
     { label: "COS Male", count: cosCounts.Male, color: "#2563eb", pctBase: cosSexTotal },
-    { label: "COS Female", count: cosCounts.Female, color: "#ec4899", pctBase: cosSexTotal },
+    { label: "COS Female", count: cosCounts.Female, color: "#a855f7", pctBase: cosSexTotal },
     { label: "JO Male", count: joCounts.Male, color: "#0891b2", pctBase: joSexTotal },
     { label: "JO Female", count: joCounts.Female, color: "#a855f7", pctBase: joSexTotal },
     ...(cosCounts.Unspecified > 0

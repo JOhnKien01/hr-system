@@ -1532,6 +1532,15 @@
   color: #be185d;
 }
 
+:root[data-theme="dark"] .stat-chip-female {
+  border-color: #5b2163;
+  background: #2e1a3a;
+}
+
+:root[data-theme="dark"] .stat-chip-female .stat-chip-value {
+  color: #c084fc;
+}
+
 /* ==========================================
    STATUS CHIP
 ========================================== */
