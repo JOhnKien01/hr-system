@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Installer output split into server/ and client/ folders; old builds removed
+
+- **Module:** `installer/hris.iss`, `installer/hris-client.iss`, `installer/sign-artifacts.js`, `installer/verify-build.js`; docs — `BUILD_GUIDE.md`, `ENVIRONMENT_GUIDE.md`, `CHANGELOG.md`.
+- **Summary:** the server setup now builds to `installer/output/server/` and the client setup to `installer/output/client/`. Sign and verify scripts use the new folders. Old setup files in `installer/output/` (1.3.19 to 1.6.7) and the stale 1.4.0 release-notes file were deleted locally. The 1.6.8 setups were moved into the new folders.
+- **Checks:** `verify-build.js setup` and `verify-build.js client-setup` passed for 1.6.8.
+
 ## 2026-12-19 - Server and client installers split; client update flow and hotspot support
 
 - **Module:** `installer/hris.iss`, `installer/hris-client.iss`, `installer/check-version.js`, `installer/verify-build.js`, `installer/sign-artifacts.js`, `desktop/main.js`, `package.json`, `package-lock.json`; docs — `BUILD_GUIDE.md`, `ENVIRONMENT_GUIDE.md`, `CHANGELOG.md`.

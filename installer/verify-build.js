@@ -9,12 +9,12 @@
 // Modes (server setup):
 //   node installer/verify-build.js pre      check sources, remove stale release/win-unpacked
 //   node installer/verify-build.js payload  check release/win-unpacked before ISCC
-//   node installer/verify-build.js setup    check installer/output setup file after ISCC
+//   node installer/verify-build.js setup    check installer/output/server setup file after ISCC
 //
 // Modes (client setup):
 //   node installer/verify-build.js client-pre      check sources, remove stale release-client/win-unpacked
 //   node installer/verify-build.js client-payload  check release-client/win-unpacked before ISCC
-//   node installer/verify-build.js client-setup    check installer/output client setup file after ISCC
+//   node installer/verify-build.js client-setup    check installer/output/client setup file after ISCC
 
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +24,8 @@ const releaseDir = path.join(root, 'release', 'win-unpacked');
 const releaseClientDir = path.join(root, 'release-client', 'win-unpacked');
 const resourcesDir = path.join(releaseDir, 'resources');
 const installerDir = path.join(root, 'installer');
-const outputDir = path.join(installerDir, 'output');
+const outputDir = path.join(installerDir, 'output', 'server');
+const outputClientDir = path.join(installerDir, 'output', 'client');
 
 const failures = [];
 function fail(message) { failures.push(message); }
@@ -329,7 +330,7 @@ function checkClientSetup() {
   const outputMatch = iss.match(/OutputBaseFilename\s*=\s*([^\r\n]+)/);
   const baseName = (outputMatch ? outputMatch[1] : 'DOTr-HRIS-Client-Setup-{#AppVersion}').trim();
   const fileName = `${baseName.replace('{#AppVersion}', issVersion || pkg.version)}.exe`;
-  const setupPath = path.join(outputDir, fileName);
+  const setupPath = path.join(outputClientDir, fileName);
   if (!fs.existsSync(setupPath)) {
     fail(`Client setup file was not produced: ${setupPath}`);
     return;
