@@ -14,6 +14,7 @@ const {
   getGoogleConfig,
   getAllowedRedirectUris,
   isAllowedRedirectUri,
+  getGoogleRedirectUri,
   createOAuthState,
   isValidStateRecord,
   buildGoogleAuthUrl,
@@ -1152,6 +1153,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
   if (!isAllowedRedirectUri(redirectUri)) {
     return res.status(400).json({ error: 'Invalid Google redirect URI configuration.' });
   }
+  const googleRedirectUri = getGoogleRedirectUri(redirectUri);
   if (mode !== 'login' && mode !== 'link') {
     return res.status(400).json({ error: 'Invalid Google sign-in mode.' });
   }
@@ -1163,7 +1165,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
 
   const stateRecord = createOAuthState({
     mode,
-    redirectUri,
+    redirectUri: googleRedirectUri,
     userId: mode === 'link' ? req.user.id : null,
     returnTo: returnTo.startsWith('/') ? returnTo : '',
     takeOver: mode === 'login' && takeOver,
@@ -1185,7 +1187,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
 
   try {
     const url = buildGoogleAuthUrl({
-      redirectUri,
+      redirectUri: googleRedirectUri,
       state: stateRecord.state,
       nonce: stateRecord.nonce,
       prompt: mode === 'link' ? 'consent select_account' : 'select_account',

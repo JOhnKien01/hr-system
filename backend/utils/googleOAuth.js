@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const os = require('node:os');
 const { OAuth2Client } = require('google-auth-library');
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -16,7 +17,18 @@ function getGoogleConfig() {
   };
 }
 
-function getDerivedRedirectUris() {
+function getConfiguredHost(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw.includes('://') ? raw : `http://${raw}`);
+    return parsed.hostname.replace(/^\[|\]$/g, '');
+  } catch {
+    return '';
+  }
+}
+
+function getDerivedRedirectUris(interfaces = os.networkInterfaces()) {
   // Packaged/desktop builds and older installs may not list every loopback
   // variant that the frontend actually sends (e.g. 127.0.0.1 vs localhost).
   // Derive the standard loopback redirect URIs from the configured port so a
@@ -33,9 +45,21 @@ function getDerivedRedirectUris() {
   if (backendPort) ports.add(backendPort);
   if (!ports.size) ports.add('5000');
   const hosts = new Set(['localhost', '127.0.0.1']);
-  const appBaseUrl = String(process.env.APP_BASE_URL || '').trim();
-  if (appBaseUrl) {
-    try { hosts.add(new URL(appBaseUrl).hostname); } catch { /* ignore */ }
+  // A client PC opens the server through a LAN/hotspot address, so its window
+  // origin is one of this machine's IPv4 addresses (or a configured LAN host).
+  // Every local address is accepted; the desktop auth window then relays the
+  // callback to the server origin.
+  for (const value of [process.env.APP_BASE_URL, process.env.APP_LAN_ADDRESS]) {
+    const host = getConfiguredHost(value);
+    if (host) hosts.add(host);
+  }
+  for (const entries of Object.values(interfaces || {})) {
+    for (const entry of entries || []) {
+      const family = entry && entry.family;
+      if ((family !== 'IPv4' && family !== 4) || !entry.address || entry.internal) continue;
+      if (/^169\.254\./.test(entry.address)) continue;
+      hosts.add(entry.address);
+    }
   }
   const paths = ['/api/auth/google/callback', '/auth/google/callback', '/api/backups/cloud/callback'];
   const uris = [];
@@ -70,6 +94,24 @@ function isAllowedRedirectUri(uri) {
   const allowed = getAllowedRedirectUris();
   if (!allowed.length) return false;
   return allowed.includes(uri);
+}
+
+// Google's web OAuth client only accepts HTTPS or localhost redirect URIs, not
+// raw LAN IPs. The desktop auth window relays loopback callbacks to the server
+// origin (desktop/main.js auth:google-open), so a LAN address is swapped for
+// the localhost equivalent already registered in Google Cloud Console.
+function getGoogleRedirectUri(redirectUri) {
+  try {
+    const parsed = new URL(redirectUri);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return redirectUri;
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname)) return redirectUri;
+    if (/^127\./.test(parsed.hostname)) return redirectUri;
+    const port = parsed.port ? `:${parsed.port}` : '';
+    const loopback = `http://localhost${port}${parsed.pathname}${parsed.search}`;
+    return isAllowedRedirectUri(loopback) ? loopback : redirectUri;
+  } catch {
+    return redirectUri;
+  }
 }
 
 function createOAuthState(payload = {}) {
@@ -171,8 +213,10 @@ async function verifyGoogleIdToken(idToken, nonce) {
 module.exports = {
   GOOGLE_SCOPES,
   getGoogleConfig,
+  getDerivedRedirectUris,
   getAllowedRedirectUris,
   isAllowedRedirectUri,
+  getGoogleRedirectUri,
   createOAuthState,
   isValidStateRecord,
   buildGoogleAuthUrl,

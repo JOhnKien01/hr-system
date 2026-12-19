@@ -1,5 +1,18 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Both setups rebuilt as 1.6.10
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Summary:** bumped the version to 1.6.10 in package metadata and both Inno Setup scripts, rebuilt and signed both setups, and deleted the stale 1.6.9 setups. The server setup now carries the backend Google redirect fix; the client setup carries the auth-window loopback relay. Packaged `resources/backend/utils/googleOAuth.js` was checked to contain `getGoogleRedirectUri` and the IPv4 derivation.
+- **Output:** `installer/output/client/DOTr-HRIS-Client-Setup-1.6.10.exe` (121,839,640 bytes, `sha256:b591c4c244038d23e6fbfdcaef4d706af98f96c44b7ba796a5746e32834dcec8`) and `installer/output/server/DOTr-HRIS-Setup-Server-1.6.10.exe` (291,384,752 bytes, `sha256:1c233fb62c438c91cb0366ccf9400ccf6fb844946a9b0e6886c70d4af9e5ef7d`).
+- **Checks:** `npm run installer:build:client` and `npm run installer:build` (all verification stages passed, both setups signed `CN=jjcompany`); `node --test backend/tests/googleOAuthRedirect.test.js`; `node docs/check-docs.mjs`. **Not verified:** installing either setup or a real client-PC Google sign-in; GitHub release v1.6.10 not published.
+
+## 2026-12-19 - Google sign-in works from client PCs without client env
+
+- **Module:** `backend/utils/googleOAuth.js`, `backend/middleware/auth.js`, `desktop/main.js`; docs — `backend/.env.example`, `BUILD_GUIDE.md`, `PRODUCTION_PLAN.md`, `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** client windows run on the server's LAN/hotspot origin (e.g. `http://192.168.137.1:5000`), and the backend rejected that redirect URI (`Invalid Google redirect URI configuration`) because only loopback/`APP_BASE_URL` hosts were derived. Google also does not accept raw LAN IP redirect URIs for web clients. The backend now derives redirect URIs for the server's own IPv4 interfaces (plus `APP_BASE_URL`/`APP_LAN_ADDRESS`), and swaps a LAN raw-IP redirect URI for the matching `localhost:<port>` URI that Google accepts. The client auth window relays loopback redirects back to the server origin, where the session cookie and OAuth state live. The client setup still ships no Google env; the server keeps the bundled credentials.
+- **Checks:** `node --check` on the three touched files; `node --test backend/tests/googleOAuthRedirect.test.js backend/tests/appUrl.test.js backend/tests/googleLoginTakeover.test.js` (24 pass). **Not verified:** a real Google sign-in from a client PC. Both setups were rebuilt as 1.6.10 (see the entry above).
+
 ## 2026-12-19 - End-user release notes guide
 
 - **Module:** docs — `RELEASE_NOTES_GUIDE.md`, `BUILD_GUIDE.md`, `AGENTS.md`, `CHANGELOG.md`.

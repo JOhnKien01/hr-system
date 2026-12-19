@@ -184,7 +184,10 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
   `client.json`, `zoom.json` and its single-instance lock instead of sharing
   `hr-system-1` with the server app. `verify-build.js client-payload` enforces
   this. The client needs no `.env`; the server address comes from discovery,
-  `client.json` or `HRIS_SERVER_URL`.
+  `client.json` or `HRIS_SERVER_URL`. Google OAuth also needs no client env: the
+  server handles it with its bundled Google settings, accepts its own LAN/hotspot
+  IPv4 addresses from client windows, and the client auth window relays the
+  localhost callback back to the server origin.
 - Firewall: the server setup adds inbound rules for TCP 5000 and UDP 41234; the
   client setup adds an inbound UDP 41234 rule so discovery broadcasts arrive.
   Uninstall removes these rules. The server backend already listens on `0.0.0.0`.
