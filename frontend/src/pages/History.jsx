@@ -1158,6 +1158,7 @@ export default function History() {
           <LoadStateMessage
             variant="error"
             title="Entries unavailable"
+            pageName="History"
             detail={error}
           />
         ) : (

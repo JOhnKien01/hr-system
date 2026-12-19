@@ -17,6 +17,7 @@ const {
   accessLevelFromPermissions,
 } = require('../utils/permissions');
 const { logSystemEvent } = require('../utils/auditLogger');
+const { publish } = require('../utils/realtime');
 
 const router = express.Router();
 const log = createLogger('admin');
@@ -257,6 +258,7 @@ router.put('/users/:id/permissions', requirePasscodeForDestructiveAction, async 
       description: `Updated permissions for user ${userId}`,
       actor: req.user?.email || 'admin',
     });
+    publish('account.permissions_changed', { userId });
     return res.json({ ok: true, userId, permissions });
   } catch (err) {
     return next(err);
@@ -287,6 +289,7 @@ router.post('/users/:id/permissions/reset', requirePasscodeForDestructiveAction,
       description: `Reset permissions for user ${userId}`,
       actor: req.user?.email || 'admin',
     });
+    publish('account.permissions_changed', { userId });
     return res.json({ ok: true, userId, permissions });
   } catch (err) {
     return next(err);
@@ -331,6 +334,7 @@ router.patch('/users/:id/role', requirePasscodeForDestructiveAction, async (req,
       description: `${existing[0].email}: ${oldRole} -> ${newRole}`,
       actor: req.user?.email || 'admin',
     });
+    publish('account.permissions_changed', { userId });
     return res.json({ ok: true, userId, role: newRole });
   } catch (err) {
     return next(err);

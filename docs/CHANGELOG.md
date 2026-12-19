@@ -1,5 +1,35 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Permission and role changes update signed-in clients live
+
+- **Module:** `backend/utils/realtime.js`, `backend/routes/adminRoutes.js`, `frontend/src/api/realtimeClient.js`, `frontend/src/context/RealtimeProvider.jsx`; tests — `backend/tests/realtime.test.js`, `frontend/tests/realtimeClient.test.mjs`.
+- **Summary:** Saving or resetting a user's permissions and changing their role now publish a targeted `account.permissions_changed` realtime event to that user's open sockets only. The client reloads `/auth/me` via the existing `account` refresh key, so `usePermission`-gated buttons, role checks and other account-derived UI update without a page rerender/reload. A missing target fails closed; disconnected clients catch up on socket reconnect.
+- **Checks:** `node --test tests/realtime.test.js` (backend), targeted frontend realtime/access-denied/update/bug tests; frontend build. **Not verified:** two-browser click-through with an admin saving another user's permission.
+
+## 2026-12-20 - Blocked pages show an Access Disabled notice instead of "Couldn't load"
+
+- **Module:** `frontend/src/components/ui/AccessDenied.jsx` (new), `frontend/src/styles/components/AccessDenied.css` (new), `frontend/src/utils/permissionError.js` (new), `frontend/src/components/ui/LoadStateMessage.jsx`, `frontend/src/pages/History.jsx`, `frontend/src/pages/SettingsRetirement.jsx`, `frontend/src/pages/SettingsAutoFill.jsx`, `frontend/src/pages/SettingsLeaveEntitlements.jsx`; tests — `frontend/tests/accessDenied.test.mjs`.
+- **Summary:** When a page's data request is refused because the account lacks permission (backend 403 "do not have permission" / admin-only messages), `LoadStateMessage` now renders a centered Access Denied card instead of the generic "Couldn't load ..." error. The card names the page, explains that the Administrator turned off access for the account, and tells the user to request access in **Roles & Permissions**. The three permission-gated Settings categories (Retirement & Archiving, Export Auto Fill, Leave Entitlements) show the same notice in place of their form when the initial load is refused. Other 403s with a specific operational message, and ordinary 500/network errors, keep the existing error treatment.
+- **Checks:** `node --test frontend/tests/accessDenied.test.mjs`; `npm run build --prefix frontend`; docs check. **Not verified:** browser click-through with a restricted test account.
+
+## 2026-12-20 - Bug report form moved into a modal
+
+- **Module:** `frontend/src/components/settings/BugReportSection.jsx`, `frontend/src/styles/pages/Settings.css`; tests — `frontend/tests/bugReportModal.test.mjs`.
+- **Summary:** Settings > About now shows a compact **Report a Bug** section with a **Report a bug** button. The full form (subject, description, attachments, validation, limits) opens in a centered modal with close button, **Cancel**, Escape/backdrop close (blocked while sending), and focus on the subject field. Successful submission closes the modal and confirms with the app toast instead of leaving an inline success notice.
+- **Checks:** frontend build; `node --test frontend/tests/bugReportModal.test.mjs`. **Not verified:** browser click-through of the modal.
+
+## 2026-12-20 - Updates page uses one stage button; new-update banner hides on the Updates page
+
+- **Module:** `frontend/src/pages/SettingsAbout.jsx`, `frontend/src/components/UpdateBanner.jsx`, `frontend/src/utils/releaseNotes.js`, `frontend/src/styles/pages/Settings.css`; tests — `frontend/tests/updateFlow.test.mjs`.
+- **Summary:** Settings > About > Updates now has one primary button that advances through the flow: **Check for updates** → **Download update** → **Install update** (with inline release notes, space check, progress and **Cancel download**). Removed the separate page/modal duplicate actions, the update modal, the second install confirmation button, and **Open release page**. The new-update banner now hides itself on Settings > About, dismisses itself when **View update** is clicked, and hides while a download or install is active, so no manual X is needed after following it. Update rows (**Latest version**, **Required space**) use a compact `max-content` label column so values sit close to labels. Release notes now render Markdown (bold section titles, `*` bullets with nested sub-bullets, inline code) instead of showing raw asterisks.
+- **Checks:** `npm run build --prefix frontend`; `node --test frontend/tests/updateFlow.test.mjs` (3 pass). **Not verified:** browser click-through of the full check/download/install flow or replacing `frontend/dist` in the packaged server setup.
+
+## 2026-12-19 - Electron default menu removed (Alt no longer opens File/Edit/View)
+
+- **Module:** `desktop/main.js`.
+- **Summary:** `Menu.setApplicationMenu(null)` on app ready removes Electron's default application menu from all windows, so pressing Alt no longer reveals the File/Edit/View/Window/Help bar. Main-window zoom stays on the existing custom `before-input-event` handler (`Ctrl` + `+`/`-`/`0`).
+- **Checks:** `node --check desktop/main.js`. **Not verified:** rebuilt installers or a real Alt keypress.
+
 ## 2026-12-19 - Both setups rebuilt as 1.6.10
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.

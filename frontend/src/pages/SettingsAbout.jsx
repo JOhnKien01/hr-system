@@ -16,6 +16,7 @@ import {
   startDownload,
   useUpdateDownload,
 } from "../utils/updateDownloadStore";
+import { parseReleaseNotes } from "../utils/releaseNotes";
 import "../styles/pages/Settings.css";
 
 // Version comes from the project configuration; only show it when it is a
@@ -99,6 +100,41 @@ function UpdateSpaceMeter({ space }) {
   );
 }
 
+function renderNoteSpans(spans) {
+  return spans.map((span, index) => {
+    if (span.type === "bold") return <strong key={index}>{span.text}</strong>;
+    if (span.type === "code") return <code key={index}>{span.text}</code>;
+    return span.text;
+  });
+}
+
+function ReleaseNotes({ text }) {
+  return (
+    <div className="update-release-notes">
+      {parseReleaseNotes(text).map((block, blockIndex) => {
+        if (block.type === "list") {
+          return (
+            <ul key={blockIndex}>
+              {block.items.map((item, itemIndex) => (
+                <li
+                  key={itemIndex}
+                  style={{
+                    marginLeft: item.depth ? `${item.depth * 18}px` : 0,
+                    listStyleType: item.depth ? "circle" : "disc",
+                  }}
+                >
+                  {renderNoteSpans(item.spans)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        return <p key={blockIndex}>{renderNoteSpans(block.spans)}</p>;
+      })}
+    </div>
+  );
+}
+
 function formatDate(value) {
   if (!value) return "";
   try {
@@ -130,28 +166,9 @@ export default function SettingsAbout() {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
-  const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [confirmInstall, setConfirmInstall] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const autoOpenedRef = useRef(false);
-
-  // Closing the modal only hides it. A running download keeps going in the
-  // shell, and the update button on this page shows its progress.
-  const closeUpdateModal = () => {
-    if (installing) return;
-    setConfirmInstall(false);
-    setUpdateModalOpen(false);
-  };
-
-  useEffect(() => {
-    if (!updateModalOpen) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") closeUpdateModal();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [updateModalOpen, installing]);
 
   useEffect(() => {
     const api = window.desktopAPI;
@@ -168,18 +185,13 @@ export default function SettingsAbout() {
       setCheckError("Update check is only available in the desktop app.");
       return;
     }
-    if (downloading || installing) {
-      setUpdateModalOpen(true);
-      return;
-    }
+    if (downloading || installing) return;
     setChecking(true);
     setCheckError("");
-    setConfirmInstall(false);
     try {
       const res = await api.checkForUpdates();
       applyUpdateCheckResult(res);
       setCheckedAt(new Date().toLocaleString());
-      if (res) setUpdateModalOpen(true);
     } catch (e) {
       setCheckError(e?.message || "Failed to check for updates.");
     } finally {
@@ -191,38 +203,49 @@ export default function SettingsAbout() {
   useEffect(() => {
     if (!location.state || !location.state.openUpdate || autoOpenedRef.current) return;
     autoOpenedRef.current = true;
-    if (updateResult) setUpdateModalOpen(true);
-    else handleCheckUpdates();
+    if (!updateResult) handleCheckUpdates();
     navigate("/settings/about", { replace: true, state: {} });
   }, [location.state]);
-
-  const handleDownload = async () => {
-    const api = window.desktopAPI;
-    setCheckError("");
-    if (!api || typeof api.downloadUpdate !== "function" || !updateResult?.downloadUrl) {
-      const url = updateResult?.url;
-      if (!url) return;
-      try {
-        if (api && typeof api.openExternal === "function") await api.openExternal(url);
-        else window.open(url, "_blank", "noopener");
-      } catch {
-        window.open(url, "_blank", "noopener");
-      }
-      return;
-    }
-    await startDownload(updateResult);
-  };
 
   const handleCancelDownload = async () => {
     await cancelActiveDownload();
   };
 
-  const handleInstallUpdate = async () => {
-    await installDownloadedUpdate();
-    setConfirmInstall(false);
+  const spaceOk = !updateResult?.space || updateResult.space.enough;
+  const hasUpdate = Boolean(updateResult?.updateAvailable);
+
+  const handleUpdateAction = async () => {
+    if (checking || downloading || installing || canceling) return;
+    if (!hasUpdate) {
+      await handleCheckUpdates();
+      return;
+    }
+    if (!spaceOk) return;
+    if (downloadedPath) {
+      await installDownloadedUpdate();
+      return;
+    }
+    await startDownload(updateResult);
   };
 
-  const spaceOk = !updateResult?.space || updateResult.space.enough;
+  const primaryLabel = downloading
+    ? `Downloading… ${downloadProgress}%`
+    : installing
+      ? "Installing…"
+      : downloadedPath
+        ? "Install update"
+        : hasUpdate
+          ? "Download update"
+          : checking
+            ? "Checking…"
+            : "Check for updates";
+  const primaryDisabled =
+    !isDesktop || checking || downloading || installing || canceling || (hasUpdate && !spaceOk);
+  const primaryTitle = !isDesktop
+    ? "Only available in the desktop app"
+    : hasUpdate && !spaceOk
+      ? "Not enough free space for this update"
+      : undefined;
 
   return (
     <div className="settings-content-card">
@@ -257,55 +280,28 @@ export default function SettingsAbout() {
       <SettingsSection
         icon={<RefreshCw size={16} />}
         title="Updates"
-        description="Check GitHub for a newer release. Download it here; the download keeps running if you close this window. After it finishes, install it from this window."
+        description="Check GitHub for the latest release, download it here, then install it. A download keeps running if you leave this page."
       >
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
             className="settings-save-btn"
-            onClick={handleCheckUpdates}
-            disabled={checking || !isDesktop || downloading || installing || canceling}
-            title={!isDesktop ? "Only available in the desktop app" : undefined}
+            onClick={handleUpdateAction}
+            disabled={primaryDisabled}
+            title={primaryTitle}
           >
-            {checking ? "Checking…" : "Check for updates"}
+            {primaryLabel}
           </button>
-          {updateResult && updateResult.updateAvailable && (
-            downloading ? (
-              <button
-                type="button"
-                className="settings-save-btn"
-                onClick={() => setUpdateModalOpen(true)}
-              >
-                {`Downloading… ${downloadProgress}%`}
-              </button>
-            ) : installing ? (
-              <button type="button" className="settings-save-btn" disabled>
-                Installing…
-              </button>
-            ) : downloadedPath ? (
-              <button
-                type="button"
-                className="settings-save-btn"
-                onClick={() => {
-                  setUpdateModalOpen(true);
-                  setConfirmInstall(true);
-                }}
-                disabled={!spaceOk}
-                title={!spaceOk ? "Not enough free space for this update" : undefined}
-              >
-                Install update
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="settings-save-btn"
-                onClick={handleDownload}
-                disabled={!spaceOk}
-                title={!spaceOk ? "Not enough free space for this update" : undefined}
-              >
-                Download update
-              </button>
-            )
+          {downloading && (
+            <button
+              type="button"
+              className="settings-save-btn"
+              onClick={handleCancelDownload}
+              disabled={canceling}
+              style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}
+            >
+              {canceling ? "Canceling…" : "Cancel download"}
+            </button>
           )}
           {checkedAt && (
             <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
@@ -321,209 +317,91 @@ export default function SettingsAbout() {
         )}
 
         {checkError && <SettingsNotice tone="error">{checkError}</SettingsNotice>}
-        {downloadError && !updateModalOpen && (
-          <SettingsNotice tone="error">{downloadError}</SettingsNotice>
-        )}
-        {downloadNotice && !updateModalOpen && !downloading && (
+        {downloadError && <SettingsNotice tone="error">{downloadError}</SettingsNotice>}
+        {downloadNotice && !downloading && (
           <SettingsNotice tone="info">{downloadNotice}</SettingsNotice>
         )}
 
-        {updateModalOpen && updateResult && (
+        {updateResult && (
           <div
-            role="dialog"
-            aria-modal="true"
-            onClick={closeUpdateModal}
             style={{
-              position: "fixed",
-              inset: 0,
-              background: "rgba(15, 23, 42, 0.45)",
+              marginTop: "14px",
+              padding: "14px",
+              borderRadius: "10px",
+              border: "1px solid var(--border-color, #e2e8f0)",
+              background: "var(--bg-tertiary, #f7f9fc)",
               display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              zIndex: 1000,
-              padding: "20px",
+              flexDirection: "column",
+              gap: "10px",
             }}
           >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: "100%",
-                maxWidth: "640px",
-                maxHeight: "90vh",
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                background: "var(--bg-secondary, #ffffff)",
-                border: "1px solid var(--border-color, #e2e8f0)",
-                borderRadius: "14px",
-                boxShadow: "0 16px 40px rgba(0,0,0,0.2)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  justifyContent: "space-between",
-                  gap: "12px",
-                  padding: "18px 20px",
-                  borderBottom: "1px solid var(--border-color, #e2e8f0)",
-                }}
-              >
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "1.15rem" }}>Update information</h3>
-                  <p style={{ margin: "4px 0 0", color: "var(--text-muted, #5d6b7e)", fontSize: "0.85rem" }}>
-                    {updateResult.updateAvailable
-                      ? `A new version (${updateResult.latest}) is available. You are on ${updateResult.current}.`
-                      : `You are up to date (version ${updateResult.current}).`}
-                  </p>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary, #475569)" }}>
+              {updateResult.updateAvailable
+                ? `A new version (${updateResult.latest}) is available. You are on ${updateResult.current}.`
+                : `You are up to date (version ${updateResult.current}).`}
+            </p>
+            {updateResult.latest && (
+              <div className="settings-detail-row settings-detail-row--update">
+                <dt>Latest version</dt>
+                <dd>
+                  {updateResult.latest}
+                  {updateResult.name ? ` — ${updateResult.name}` : ""}
+                  {updateResult.publishedAt ? ` (${formatDate(updateResult.publishedAt)})` : ""}
+                </dd>
+              </div>
+            )}
+            {updateResult.space && (
+              <div className="settings-detail-row settings-detail-row--update settings-detail-row--space">
+                <dt>Required space</dt>
+                <dd>
+                  <UpdateSpaceMeter space={updateResult.space} />
+                </dd>
+              </div>
+            )}
+            {updateResult.space && !updateResult.space.enough && (
+              <SettingsNotice tone="error">{describeSpaceProblem(updateResult.space)}</SettingsNotice>
+            )}
+            {updateResult.notes && (
+              <div className="update-release-notes-wrap">
+                <ReleaseNotes text={updateResult.notes} />
+              </div>
+            )}
+            {downloading && (
+              <div style={{ width: "100%" }}>
+                <div style={{ height: "6px", background: "var(--border-color, #e2e8f0)", borderRadius: "999px", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${downloadProgress}%`, background: "var(--primary-color, #2563eb)", transition: "width 0.2s ease" }} />
                 </div>
-                <button
-                  type="button"
-                  onClick={closeUpdateModal}
-                  disabled={installing}
-                  aria-label="Close"
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    color: "var(--text-secondary, #475569)",
-                    cursor: "pointer",
-                    padding: "4px",
-                    borderRadius: "6px",
-                    fontSize: "18px",
-                    lineHeight: 1,
-                  }}
-                >
-                  ×
-                </button>
+                <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
+                  {canceling ? "Canceling…" : `Downloading… ${downloadProgress}%`}
+                </span>
               </div>
-              <div style={{ padding: "16px 20px", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: "8px" }}>
-                {updateResult.latest && (
-                  <div className="settings-detail-row">
-                    <dt>Latest version</dt>
-                    <dd>
-                      {updateResult.latest}
-                      {updateResult.name ? ` — ${updateResult.name}` : ""}
-                      {updateResult.publishedAt ? ` (${formatDate(updateResult.publishedAt)})` : ""}
-                    </dd>
-                  </div>
-                )}
-                {updateResult.space && (
-                  <div className="settings-detail-row settings-detail-row--space">
-                    <dt>Required space</dt>
-                    <dd>
-                      <UpdateSpaceMeter space={updateResult.space} />
-                    </dd>
-                  </div>
-                )}
-                {updateResult.space && !updateResult.space.enough && (
-                  <SettingsNotice tone="error">{describeSpaceProblem(updateResult.space)}</SettingsNotice>
-                )}
-                {updateResult.notes && (
-                  <div
-                    style={{
-                      marginTop: "8px",
-                      padding: "12px",
-                      borderRadius: "8px",
-                      background: "var(--bg-tertiary, #eef1f5)",
-                      border: "1px solid var(--border-color, #e2e8f0)",
-                      maxHeight: "320px",
-                      overflow: "auto",
-                      fontSize: "13px",
-                      lineHeight: 1.5,
-                      whiteSpace: "pre-wrap",
-                    }}
-                  >
-                    {updateResult.notes}
-                  </div>
-                )}
-                <p style={{ marginTop: "8px", fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
-                  Next: click Download update. You can close this window while it downloads; the download keeps running and you can open this window again to see progress. You can cancel the download while it runs. After it finishes, click Install now. Setup installs the update over the existing installation (your database is kept), then offers to launch DOTr HRIS again. Database migrations run automatically when the backend restarts, so no manual migration step is needed.
-                </p>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
-                  padding: "14px 20px",
-                  borderTop: "1px solid var(--border-color, #e2e8f0)",
-                  background: "var(--bg-tertiary, #eef1f5)",
-                }}
-              >
-                {downloading && (
-                  <div style={{ width: "100%" }}>
-                    <div style={{ height: "6px", background: "var(--border-color, #e2e8f0)", borderRadius: "999px", overflow: "hidden" }}>
-                      <div style={{ height: "100%", width: `${downloadProgress}%`, background: "var(--primary-color, #2563eb)", transition: "width 0.2s ease" }} />
-                    </div>
-                    <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
-                      {canceling ? "Canceling…" : `Downloading… ${downloadProgress}%`}
-                    </span>
-                  </div>
-                )}
-                {downloadNotice && !downloading && (
-                  <p style={{ fontSize: "13px", color: "var(--text-muted, #5d6b7e)", margin: 0 }}>{downloadNotice}</p>
-                )}
-                {installing && (
-                  <p style={{ fontSize: "13px", color: "var(--text-secondary, #475569)", margin: 0 }}>
-                    Setup is starting. DOTr HRIS closes when setup begins copying files. Use the setup window to finish, then launch DOTr HRIS to use the new version.
-                  </p>
-                )}
-                {downloadError && (
-                  <p style={{ fontSize: "13px", color: "#b91c1c", margin: 0 }}>{downloadError}</p>
-                )}
-                {downloadedPath && (
-                  <p style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)", margin: 0 }}>Downloaded to {downloadedPath}</p>
-                )}
-                {downloadedPath && downloadVerified === true && (
-                  <p style={{ fontSize: "12px", color: "#15803d", margin: 0 }}>SHA-256 checksum verified.</p>
-                )}
-                {downloadedPath && downloadVerified === false && (
-                  <p style={{ fontSize: "12px", color: "#b45309", margin: 0 }}>
-                    This release published no checksum; install only if you trust the source.
-                  </p>
-                )}
-                {confirmInstall && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "8px", border: "1px solid var(--border-color, #e2e8f0)", background: "var(--bg-secondary, #ffffff)" }}>
-                    <span style={{ fontSize: "13px", color: "var(--text-primary, #0f172a)" }}>
-                      Install version {updateResult.latest} now? Windows will ask for permission. Setup will close DOTr HRIS when it starts copying files, then you can launch DOTr HRIS again from the setup window.
-                    </span>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
-                      <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(false)} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
-                        Cancel
-                      </button>
-                      <button type="button" className="settings-save-btn" onClick={handleInstallUpdate} disabled={!spaceOk} title={!spaceOk ? "Not enough free space for this update" : undefined}>
-                        Install now
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
-                  {downloading && (
-                    <button type="button" className="settings-save-btn" onClick={handleCancelDownload} disabled={canceling} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
-                      {canceling ? "Canceling…" : "Cancel download"}
-                    </button>
-                  )}
-                  {updateResult.updateAvailable && !downloadedPath && !downloading && !installing && (
-                    <button type="button" className="settings-save-btn" onClick={handleDownload} disabled={!spaceOk} title={!spaceOk ? "Not enough free space for this update" : undefined}>
-                      Download update
-                    </button>
-                  )}
-                  {downloadedPath && !downloading && !confirmInstall && !installing && (
-                    <button type="button" className="settings-save-btn" onClick={() => setConfirmInstall(true)} disabled={!spaceOk} title={!spaceOk ? "Not enough free space for this update" : undefined}>
-                      Install now
-                    </button>
-                  )}
-                  {updateResult.url && !downloading && !installing && (
-                    <button type="button" className="settings-save-btn" onClick={async () => { const api = window.desktopAPI; if (api?.openExternal) await api.openExternal(updateResult.url); else window.open(updateResult.url, "_blank", "noopener"); }} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
-                      Open release page
-                    </button>
-                  )}
-                  <button type="button" className="settings-save-btn" onClick={closeUpdateModal} disabled={installing} style={{ background: "transparent", color: "var(--text-primary, #0f172a)" }}>
-                    Later
-                  </button>
-                </div>
-              </div>
-            </div>
+            )}
+            {hasUpdate && !downloadedPath && (
+              <p style={{ margin: 0, fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
+                Download the update here, then install it from this page. The download keeps running if you leave this page, and you can come back to see progress or cancel it.
+              </p>
+            )}
+            {installing && (
+              <p style={{ fontSize: "13px", color: "var(--text-secondary, #475569)", margin: 0 }}>
+                Setup is starting. DOTr HRIS closes when setup begins copying files. Use the setup window to finish, then launch DOTr HRIS to use the new version.
+              </p>
+            )}
+            {downloadedPath && (
+              <p style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)", margin: 0 }}>Downloaded to {downloadedPath}</p>
+            )}
+            {downloadedPath && downloadVerified === true && (
+              <p style={{ fontSize: "12px", color: "#15803d", margin: 0 }}>SHA-256 checksum verified.</p>
+            )}
+            {downloadedPath && downloadVerified === false && (
+              <p style={{ fontSize: "12px", color: "#b45309", margin: 0 }}>
+                This release published no checksum; install only if you trust the source.
+              </p>
+            )}
+            {downloadedPath && !downloading && !installing && (
+              <p style={{ margin: 0, fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
+                Click Install update to finish. Windows will ask for permission. Setup will close DOTr HRIS when it starts copying files, then you can launch DOTr HRIS again from the setup window.
+              </p>
+            )}
           </div>
         )}
       </SettingsSection>

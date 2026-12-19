@@ -28,7 +28,10 @@ const EVENT_CHANNELS = {
   'client.updated': 'clients',
   'client.deleted': 'clients',
   'notification.created': 'notifications',
+  'account.permissions_changed': 'account',
 };
+// Only the target user's open sockets need to reload their account profile.
+const TARGETED_EVENTS = new Set(['account.permissions_changed']);
 const ALL_CHANNELS = Object.freeze([...new Set(Object.values(EVENT_CHANNELS))]);
 const SAFE_PAYLOAD_KEYS = ['id', 'userId', 'notificationId', 'recordId'];
 
@@ -203,9 +206,12 @@ function closeRealtime() {
 function publish(type, payload) {
   if (!wss || !EVENT_CHANNELS[type]) return 0;
   const event = buildEvent(type, payload);
+  const targetUserId = TARGETED_EVENTS.has(type) ? Number(payload?.userId) : null;
+  if (TARGETED_EVENTS.has(type) && (!Number.isSafeInteger(targetUserId) || targetUserId <= 0)) return 0;
   let sent = 0;
   for (const ws of wss.clients) {
     if (ws.readyState !== WebSocket.OPEN) continue;
+    if (targetUserId && ws.identity.userId !== targetUserId) continue;
     if (!canReceiveEvent(ws.identity, event)) continue;
     if (!ws.subscriptions.has(EVENT_CHANNELS[type])) continue;
     try {

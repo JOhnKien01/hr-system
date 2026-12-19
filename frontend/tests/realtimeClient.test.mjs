@@ -46,7 +46,8 @@ test("only well-formed, known events are accepted", () => {
   assert.equal(isValidEvent({ ...event("c"), eventId: undefined }), false);
   assert.equal(isValidEvent({ ...event("d"), timestamp: "not-a-date" }), false);
   assert.equal(isValidEvent({ ...event("e"), payload: null }), false);
-  assert.equal(EVENT_TYPES.length, 10);
+  assert.equal(EVENT_TYPES.length, 11);
+  assert.ok(EVENT_TYPES.includes("account.permissions_changed"));
 });
 
 test("a received event is dispatched once; duplicates and malformed frames are ignored", () => {
@@ -140,6 +141,7 @@ test("the app uses one provider, targeted refreshes and the existing notificatio
   assert.match(provider, /refreshRef\.current\(keys\)/);
   assert.match(provider, /refreshRef\.current\(\);/, "reconnect re-fetches all mounted loaders");
   assert.match(provider, /new Event\("notifications-changed"\)/);
+  assert.match(provider, /case "account\.permissions_changed":\s*return \["account"\];/);
   assert.match(provider, /useRefresh\(\)/);
   assert.equal((layout.match(/<RealtimeProvider>/g) || []).length, 1);
   assert.match(vite, /'\/ws':[\s\S]*ws: true/);

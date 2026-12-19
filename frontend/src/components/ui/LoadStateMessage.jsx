@@ -1,5 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 
+import AccessDenied from "./AccessDenied";
+import { isPermissionError } from "../../utils/permissionError";
 import "../../styles/components/LoadStateMessage.css";
 
 // =========================================================
@@ -9,9 +11,9 @@ import "../../styles/components/LoadStateMessage.css";
 // the centered empty-state treatment used on the History page.
 // Shows a short readable headline, with the original error text
 // kept available under "Technical details" for debugging.
+// A permission error becomes the friendly AccessDenied notice
+// instead of a generic "Couldn't load" failure.
 // =========================================================
-
-// ── HELPERS ──
 
 function toDetailText(detail) {
   if (!detail) return "";
@@ -21,20 +23,25 @@ function toDetailText(detail) {
   return String(detail);
 }
 
-// =========================================================
-// COMPONENT
-// =========================================================
+function pageNameFromTitle(title) {
+  const raw = String(title || "")
+    .replace(/^Couldn['’]t load\s+/i, "")
+    .replace(/^Could not load\s+/i, "")
+    .trim();
+  if (!raw) return "this page";
+  if (/^the\b/i.test(raw)) return raw.charAt(0).toLowerCase() + raw.slice(1);
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
 
 export default function LoadStateMessage({
   variant = "error",
   title = "Something went wrong",
   detail,
+  pageName,
   className = "",
 }) {
   const detailText = toDetailText(detail);
   const isError = variant === "error";
-
-  // ── LOADING ──
 
   if (!isError) {
     return (
@@ -50,17 +57,21 @@ export default function LoadStateMessage({
     );
   }
 
-  // ── ERROR ──
+  if (isPermissionError(detail) || isPermissionError(detailText)) {
+    return (
+      <AccessDenied
+        pageName={pageName || pageNameFromTitle(title)}
+        className={className}
+      />
+    );
+  }
 
   return (
     <div
       className={`load-state load-state-error ${className}`.trim()}
       role="alert"
     >
-      <span
-        className="load-state-icon"
-        aria-hidden="true"
-      >
+      <span className="load-state-icon" aria-hidden="true">
         <AlertTriangle size={22} strokeWidth={1.4} />
       </span>
 
