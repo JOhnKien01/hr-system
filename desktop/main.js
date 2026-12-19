@@ -1422,15 +1422,30 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
       }
     } catch {}
   });
-  authWin.webContents.on('did-fail-load', (_e, code, desc, validatedURL) => {
+  authWin.webContents.on('did-fail-load', (_e, code, _desc, _failedUrl, isMainFrame) => {
     if (authWin.isDestroyed()) return;
-    const safeDesc = String(desc || 'Failed to load');
-    const safeUrl = String(validatedURL || url || '');
-    const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be opened</h3><p>${safeDesc} (${code})</p><p style="word-break:break-all">${safeUrl}</p></body></html>`;
+    // Ignore aborted navigations (redirects, our own error page load) and
+    // sub-frames; only a real failure of the main page is an error.
+    if (isMainFrame === false || code === -3) return;
+    // Show one short sentence only. Never print the raw Chromium error or the
+    // full OAuth URL: they are long enough to look broken in the small window.
+    const shortMessage = (() => {
+      if (code === -106 || code === -105 || code === -109) return 'No internet connection. Check your connection and try again.';
+      if (code === -102 || code === -7) return 'Cannot reach Google. Check your connection and try again.';
+      if (code === -118 || code === -324) return 'Google did not respond in time. Please try again.';
+      return 'Google sign-in could not be opened. Please try again.';
+    })();
+    const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;color:#0f172a;"><h3 style="margin:0 0 8px;">Google sign-in could not be opened</h3><p style="margin:0;font-size:15px;line-height:1.5;">${shortMessage}</p></body></html>`;
     authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
   });
 
-  await authWin.loadURL(url);
+  // The window may already show the short error page from did-fail-load; a
+  // failed or aborted load must not reject with the raw Chromium error text.
+  try {
+    await authWin.loadURL(url);
+  } catch {
+    // Handled by did-fail-load; keep the result short for the caller.
+  }
   return { ok: true };
 });
 

@@ -43,10 +43,12 @@
    anchored because the panel is more portrait than the artwork. */
 .sb-panel[data-collapsed="false"],
 .sb-panel:not([data-collapsed="true"]) {
-  background-image: var(--sidebar-design);
-  background-size: cover;
-  background-position: center bottom;
-  background-repeat: no-repeat;
+  /* The overlay layer comes from the theme: transparent in Light, the same
+     darkening gradient as the wallpaper in Dark so the artwork blends. */
+  background-image: var(--sidebar-design-overlay, linear-gradient(transparent, transparent)), var(--sidebar-design);
+  background-size: cover, cover;
+  background-position: center bottom, center bottom;
+  background-repeat: no-repeat, no-repeat;
 }
 
 /* Keep navigation items from covering the decorative bottom wave. */
@@ -171,7 +173,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: calc(36px + var(--pic) / 2); /* top padding + profile gap + half the picture */
-  background: var(--primary-color);
+  background: var(--sidebar-head-bg, var(--primary-color));
   transition: opacity 240ms var(--ease-out) 60ms;
 }
 

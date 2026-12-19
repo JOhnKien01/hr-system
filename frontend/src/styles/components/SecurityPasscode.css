@@ -269,7 +269,7 @@
 
 .security-passcode-field-error {
     margin: 0;
-    color: var(--danger, #dc2626);
+    color: var(--danger-color, #dc2626);
     font-size: 12px;
     line-height: 1.4;
 }
@@ -285,16 +285,19 @@
     box-sizing: border-box;
 }
 
+/* Token colours follow the theme like .login-error, so the alert stays
+   readable on the dark card (dark red surface, light red text) and keeps
+   the light red look in Light/Blue. */
 .security-passcode-alert {
     display: flex;
     align-items: center;
     gap: 8px;
     margin: 0;
     padding: 8px 12px;
-    border: 1px solid #fecaca;
+    border: 1px solid color-mix(in srgb, var(--danger-color, #dc2626) 30%, transparent);
     border-radius: 8px;
-    background: #fef2f2;
-    color: #b91c1c;
+    background: var(--danger-bg, #fef2f2);
+    color: var(--danger-color, #b91c1c);
     font-size: 13px;
     line-height: 1.4;
 }
@@ -305,9 +308,9 @@
 
 /* Request-volume cap: informational, not a failed-passcode lockout. */
 .security-passcode-alert-rate {
-    border-color: #fde68a;
-    background: #fffbeb;
-    color: #92400e;
+    border-color: color-mix(in srgb, var(--warning-color, #a3480a) 35%, transparent);
+    background: var(--warning-bg, #fffbeb);
+    color: var(--warning-color, #92400e);
 }
 
 /* How many wrong attempts remain before the next lockout. Shown only after a

@@ -1,5 +1,53 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Short Google sign-in errors; no raw desktop error text
+
+- **Module:** `desktop/main.js`, `frontend/src/utils/googleAuthError.js` (new), `frontend/src/pages/LoginPage.jsx`, `frontend/src/pages/ProfileSetting.jsx`, `frontend/src/styles/components/AccountStatusNotice.css`; docs — `CHANGELOG.md`.
+- **Summary:** when Google sign-in could not load in the desktop app (for example `ERR_INTERNET_DISCONNECTED`), the auth window printed the raw Chromium error and the full OAuth URL, and `auth:google-open` rejected with that raw text, which the login page showed in its notice box and broke the card layout. The desktop auth window now shows one short sentence (no error code, no URL), ignores aborted/sub-frame loads, and no longer passes the raw load error to the caller. The login and profile pages map Google start errors through `friendlyGoogleAuthError()` to short messages (for example "No internet connection. Check your connection and try again."). Notice title and message text now wrap long words so the card cannot overflow.
+- **Checks:** `node --check desktop/main.js`, frontend build, and a node check of the error helper passed. **Not verified:** desktop Google sign-in flow was not re-run.
+
+## 2026-12-19 - Login page status notices follow Dark mode
+
+- **Module:** `frontend/src/styles/components/AccountStatusNotice.css`; docs — `CHANGELOG.md`.
+- **Summary:** the login field validation boxes (`.login-error`) already used theme tokens. The account status notice banner (`AccountStatusNotice`) still used fixed light colors: the warning tone was light amber `#fef3c7`, the icon circles mixed with `#fff`, and the logo badge was white. The warning tone now uses `--warning-bg` / `--warning-color`, icon circles use a transparent tint, and the badge uses `--bg-secondary`. All four tones now match the dark card.
+- **Checks:** frontend build passed. Previewed the login error and notice markup against the built CSS with `data-theme="dark"` in headless Chrome. **Not verified:** full login flow in the running app.
+
+## 2026-12-19 - Application Lock validation alert follows Dark mode
+
+- **Module:** `frontend/src/styles/components/SecurityPasscode.css`; docs — `CHANGELOG.md`.
+- **Summary:** `.security-passcode-alert` used fixed light colours (`#fef2f2` / `#fecaca` / `#b91c1c`), so the error box showed a white card with red text on the dark lock screen. It now uses the same tokens as the login page `.login-error` (`--danger-bg`, `--danger-color`, tinted border). The request-rate alert uses `--warning-bg` / `--warning-color`. The field error now reads `--danger-color` (it used a non-existent `--danger` token).
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark sidebar profile band uses a muted blue
+
+- **Module:** `frontend/src/styles/global.css`, `frontend/src/styles/components/Sidebar.css`; docs — `CHANGELOG.md`.
+- **Summary:** the band behind the sidebar avatar (`.sb-head::before`) used `--primary-color`, which in Dark is the bright #3b82f6 blue and stood out against the darkened panel. Added `--sidebar-head-bg` (Light/Blue: `var(--primary-color)`; Dark: `#1e3a5f`) and the band now reads it.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark sidebar blends with the darkened wallpaper
+
+- **Module:** `frontend/src/styles/global.css`, `frontend/src/styles/components/Sidebar.css`; docs — `CHANGELOG.md`.
+- **Summary:** the Dark theme darkens the page wallpaper with an `--app-wallpaper-overlay` gradient, but the expanded sidebar artwork had no overlay, so it looked brighter than the page. Added `--sidebar-design-overlay` (transparent in Light; the same dark gradient in Dark) and layered it over `--sidebar-design` in `.sb-panel`. Light and Blue are unchanged.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark theme uses its own navbar banner
+
+- **Module:** `frontend/src/styles/global.css`, `frontend/src/styles/components/Navbar.css`, `frontend/public/assets/themes/dark/Banner.png`; docs — `CHANGELOG.md`.
+- **Summary:** added the `--app-banner` theme variable (Light: `/Banner.png`; Dark: `/assets/themes/dark/Banner.png`) and the navbar now reads it. The added dark banner had transparent padding above and below the artwork; it was cropped to the visible 2172x94 band so it fills the 70px navbar bar without a squashed or thin strip.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Update modal shows a styled free-space indicator
+
+- **Module:** `frontend/src/pages/SettingsAbout.jsx`, `frontend/src/styles/pages/Settings.css`; docs — `CHANGELOG.md`.
+- **Summary:** the **Required space** row in the Update information modal now shows a card instead of one plain sentence. It has a green/red status pill (**Enough free space** / **Not enough free space**), one row per drive with **Needs** and **Free** values, and a progress bar showing the share of free space the update needs (red when the drive is short or free space is unknown).
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Backup row actions show text labels
+
+- **Module:** `frontend/src/pages/BackupRecoveryPage.jsx`, `frontend/src/styles/pages/BackupRecovery.css`; docs — `CHANGELOG.md`.
+- **Summary:** row actions on the local and cloud backup tables now show an icon with a visible label (`Restore`, `Save file`, `Upload`, `Delete`; cloud: `Retrieve`, `Delete`) instead of icon-only buttons that needed a hover tooltip. The buttons sit in a two-column grid (2x2 for local backups), so each row stays compact and every button has the same column width. The action column is wider (about 228px), so the other columns shrink and the cell padding is trimmed to 12px instead of leaving big gaps between columns. The action column has a visible **Actions** header. Restore keeps a blue outline and Delete a red outline so the two main actions stand out.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
 ## 2026-12-19 - Release 1.6.6 built (permissions toggles + theme reload)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; includes the User Permissions toggle fix and the theme reload on account switch below.

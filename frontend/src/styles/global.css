@@ -734,6 +734,19 @@
 
     --sidebar-design: url("/assets/themes/light/sidebar-design.png");
 
+    /* Overlay painted over the expanded sidebar artwork. Light keeps it fully
+       transparent; Dark reuses the wallpaper's darkening gradient so the
+       sidebar blends with the darkened page background. */
+    --sidebar-design-overlay: linear-gradient(transparent, transparent);
+
+    /* Profile band behind the avatar at the top of the sidebar. Light/Blue use
+       the bright primary colour; Dark uses a muted dark blue so it blends. */
+    --sidebar-head-bg: var(--primary-color);
+
+    /* Top navbar banner artwork. Light uses the shared DOTr banner; a theme
+       can point to its own 2172x94 banner in assets/themes/<theme>/Banner.png. */
+    --app-banner: url("/Banner.png");
+
     --app-wallpaper-overlay:
         linear-gradient(
             180deg,
@@ -757,6 +770,8 @@
 
     --sidebar-design: url("/assets/themes/dark/sidebar-design.png");
 
+    --app-banner: url("/assets/themes/dark/Banner.png");
+
     --app-wallpaper-overlay:
         linear-gradient(
             180deg,
@@ -764,6 +779,16 @@
             rgba(8, 14, 25, 0.86) 55%,
             rgba(6, 12, 22, 0.9) 100%
         );
+
+    --sidebar-design-overlay:
+        linear-gradient(
+            180deg,
+            rgba(6, 10, 18, 0.82) 0%,
+            rgba(8, 14, 25, 0.86) 55%,
+            rgba(6, 12, 22, 0.9) 100%
+        );
+
+    --sidebar-head-bg: #1e3a5f;
 }
 
 

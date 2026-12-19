@@ -184,7 +184,8 @@
    rather than cropped, so the flag and ribbons keep their positions
    relative to the bar's left and right edges at every width. Fixed
    colours in every app theme — the navbar is the DOTr identity, not a
-   themed surface. */
+   themed surface. Only the banner artwork follows the theme
+   (--app-banner in global.css). */
 .navbar {
     /* Single source of truth for the four logos: the DOTr seal, LTO,
        LTFRB and the Bagong Pilipinas emblem all render at this height,
@@ -195,7 +196,10 @@
     width: 100%;
 
     background-color: #0a2c73;
-    background-image: url("/Banner.png");
+    /* Theme banner (global.css --app-banner): Light uses /Banner.png, Dark
+       uses /assets/themes/dark/Banner.png. Both are 2172x94 and stretched
+       edge to edge. */
+    background-image: var(--app-banner, url("/Banner.png"));
     background-repeat: no-repeat;
     background-position: center;
     background-size: 100% 100%;
