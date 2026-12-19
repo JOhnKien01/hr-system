@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+// Fired by api/authApi.js when a user signs in or out. Login and logout are
+// client-side route changes, so this provider is never remounted; without
+// this event the next account would inherit the previous account's theme.
+export const AUTH_CHANGED_EVENT = "hris:auth-changed";
+
 import { ThemeContext } from "./theme-context";
 import { getPreferences, updatePreferences } from "../api/accountApi";
 import {
@@ -40,38 +45,52 @@ export function ThemeProvider({ children }) {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  // Guards against an older response (from the previous account) landing after
+  // a newer one (from the account that just signed in).
+  const loadRequestRef = useRef(0);
 
-    (async () => {
-      try {
-        const saved = await getPreferences();
-        if (cancelled || !saved) return;
+  const loadPreferences = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
+    try {
+      const saved = await getPreferences();
+      if (requestId !== loadRequestRef.current) return;
 
-        const next = normalizeRefreshPreferences(saved);
-        setPreferences(next);
+      const next = normalizeRefreshPreferences(saved);
+      // Loaded values are not user edits: never write them back.
+      skipNextPersistRef.current = true;
+      setPreferences(next);
 
-        // Normalize values saved by older builds in place so the raw JSON
-        // stops carrying removed themes or unsupported intervals.
-        if (JSON.stringify(next) !== JSON.stringify(saved)) {
-          updatePreferences(next).catch(() => {
-            /* best-effort; the session already runs on normalized values */
-          });
-        }
-      } catch {
-        /* use the safe defaults until the profile is loaded */
-      } finally {
-        if (!cancelled) {
-          skipNextPersistRef.current = true;
-          setPrefsLoaded(true);
-        }
+      // Normalize values saved by older builds in place so the raw JSON
+      // stops carrying removed themes or unsupported intervals.
+      if (saved && JSON.stringify(next) !== JSON.stringify(saved)) {
+        updatePreferences(next).catch(() => {
+          /* best-effort; the session already runs on normalized values */
+        });
       }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
+    } catch {
+      /* use the safe defaults until the profile is loaded */
+    } finally {
+      if (requestId === loadRequestRef.current) {
+        skipNextPersistRef.current = true;
+        setPrefsLoaded(true);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    loadPreferences();
+
+    const onAuthChanged = () => {
+      // Signing out returns defaults (Light); signing in loads the new account's
+      // own preferences. The sign-out request has already cleared the cookie.
+      loadPreferences();
+    };
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    return () => {
+      loadRequestRef.current += 1;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    };
+  }, [loadPreferences]);
 
   useEffect(() => {
     if (!prefsLoaded) return;

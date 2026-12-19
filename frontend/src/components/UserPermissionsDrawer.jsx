@@ -157,13 +157,14 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
       const next = clone(prev);
       if (!next[module]) next[module] = {};
       const actions = moduleActions(module);
+      const hasViewGate = actions.includes("view");
       next[module][action] = Boolean(value);
-      if (action === "view" && !value) {
+      if (hasViewGate && action === "view" && !value) {
         for (const a of actions) {
           if (a !== "view") next[module][a] = false;
         }
       }
-      if (action !== "view" && value) {
+      if (hasViewGate && action !== "view" && value) {
         next[module].view = true;
       }
       return next;
@@ -419,6 +420,9 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                   const moduleDef = modules[moduleKey];
                   const actions = moduleActions(moduleKey);
                   const values = draft?.[moduleKey] || {};
+                  // Only modules that define a `view` action use it as a gate.
+                  // Modules like Settings and System Records have no `view` action.
+                  const hasViewGate = actions.includes("view");
                   const isOpen = expanded[moduleKey] !== false;
                   const customized = isModuleCustomized(moduleKey);
                   return (
@@ -498,7 +502,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                                 </div>
                                 <div className="admin-permission-rows">
                                   {page.actions.map((action) => {
-                                    const disabled = action !== "view" && !values.view;
+                                    const disabled = hasViewGate && action !== "view" && !values.view;
                                     return (
                                       <label key={action} className="admin-permission-row">
                                         <span className="admin-permission-label">
@@ -525,7 +529,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                           ) : (
                             <div className="admin-permission-rows">
                               {actions.map((action) => {
-                                const disabled = action !== "view" && !values.view;
+                                const disabled = hasViewGate && action !== "view" && !values.view;
                                 return (
                                   <label key={action} className="admin-permission-row">
                                     <span className="admin-permission-label">
