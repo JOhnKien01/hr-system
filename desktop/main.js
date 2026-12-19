@@ -1537,7 +1537,37 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
     } catch {}
   };
 
-  authWin.webContents.on('will-redirect', (_e, targetUrl) => maybeFinish(targetUrl));
+  // Google only accepts localhost redirect URIs for a plain-HTTP web client.
+  // The client's server is on a LAN address, so the browser redirect lands on
+  // localhost; relay it to the same server origin, where the session cookie
+  // and OAuth state live.
+  const relayLoopbackToServer = (event, targetUrl) => {
+    if (!mainOrigin) return false;
+    try {
+      const parsed = new URL(targetUrl);
+      if (!/^https?:$/.test(parsed.protocol)) return false;
+      if (parsed.origin === mainOrigin) return false;
+      const host = parsed.hostname;
+      if (host !== 'localhost' && host !== '127.0.0.1' && host !== '::1' && host !== '[::1]') return false;
+      const server = new URL(mainOrigin);
+      const rewritten = `${server.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      event.preventDefault();
+      setImmediate(() => {
+        if (authWin.isDestroyed()) return;
+        authWin.loadURL(rewritten).catch(() => {});
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  authWin.webContents.on('will-navigate', (event, targetUrl) => {
+    relayLoopbackToServer(event, targetUrl);
+  });
+  authWin.webContents.on('will-redirect', (event, targetUrl) => {
+    if (relayLoopbackToServer(event, targetUrl)) return;
+    maybeFinish(targetUrl);
+  });
   authWin.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
   authWin.webContents.on('did-finish-load', async () => {
     if (authWin.isDestroyed()) return;

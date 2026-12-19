@@ -173,7 +173,9 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
 - Release assets: upload both `DOTr-HRIS-Setup-Server-<version>.exe` and
   `DOTr-HRIS-Client-Setup-<version>.exe` to the same GitHub release. The server
   updater picks only the `DOTr-HRIS-Setup-Server-*` asset; the client updater
-  picks only `DOTr-HRIS-Client-Setup-*`. Never rename one to the other.
+  picks only `DOTr-HRIS-Client-Setup-*`. Never rename one to the other. Write the
+  release message for end users following
+  [RELEASE_NOTES_GUIDE.md](RELEASE_NOTES_GUIDE.md).
 - Update mode: the client setup understands `/update=1` like the server setup
   (skips questions, closes `DOTr HRIS Client.exe`, keeps `client.json` with the
   saved server address). Logs go to `C:\ProgramData\HRIS Client\Logs`.
@@ -182,7 +184,10 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
   `client.json`, `zoom.json` and its single-instance lock instead of sharing
   `hr-system-1` with the server app. `verify-build.js client-payload` enforces
   this. The client needs no `.env`; the server address comes from discovery,
-  `client.json` or `HRIS_SERVER_URL`.
+  `client.json` or `HRIS_SERVER_URL`. Google OAuth also needs no client env: the
+  server handles it with its bundled Google settings, accepts its own LAN/hotspot
+  IPv4 addresses from client windows, and the client auth window relays the
+  localhost callback back to the server origin.
 - Firewall: the server setup adds inbound rules for TCP 5000 and UDP 41234; the
   client setup adds an inbound UDP 41234 rule so discovery broadcasts arrive.
   Uninstall removes these rules. The server backend already listens on `0.0.0.0`.

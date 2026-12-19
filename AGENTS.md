@@ -10,6 +10,7 @@ At the start of every task, read this file plus the specific guide for the area 
 | [docs/AI_GUIDEBOOK.md](docs/AI_GUIDEBOOK.md) | Central operating manual — coding conventions, priorities, task workflow, definition of done |
 | [docs/ENVIRONMENT_GUIDE.md](docs/ENVIRONMENT_GUIDE.md) | Runtimes, verified commands, env/DB targets, Electron/service boundaries — **read before running anything** |
 | [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) | Rebuilding the desktop app and installer, payload checks, post-install verification — **read before packaging** |
+| [docs/RELEASE_NOTES_GUIDE.md](docs/RELEASE_NOTES_GUIDE.md) | Writing GitHub release messages in plain language for end users — **read before publishing a release** |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, modules, data flow |
 | [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md) | Schema, tables, migrations, soft-delete lifecycle — **read before any DB-related change** |
 | [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md) | API structure, routes, validation, error handling |

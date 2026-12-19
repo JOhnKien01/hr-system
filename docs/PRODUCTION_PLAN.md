@@ -131,8 +131,11 @@ hotspot/LAN instead of spawning its own:
 - The admin's backend must serve the built frontend (`frontend/dist`) so the
   client's API calls are same-origin-ish; alternatively the client uses its
   bundled dist and points at the remote backend.
-- Google OAuth will not work reliably because the admin IP can vary per hotspot
-  session; use email/password login in client mode.
+- Google OAuth from client PCs: the backend accepts the server's own LAN/hotspot
+  IPv4 addresses as redirect origins and uses the registered localhost callback
+  for Google; the client's auth window relays that loopback callback to the server
+  origin (e.g. `192.168.137.1:5000`). The client setup carries no Google env — the
+  server's bundled `.env` owns the OAuth credentials.
 
 ## Status
 Electron shell and the `npm run dev` flow exist (`desktop/main.js`), but no packaged build, service install or installer script is committed — packaging phases are not started. Backups ARE implemented (encrypted local files + one Drive folder, admin-only); restore is not. See `TASK_TRACKER.md` B-014 (restore) before packaging.
