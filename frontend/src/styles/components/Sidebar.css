@@ -43,7 +43,7 @@
    anchored because the panel is more portrait than the artwork. */
 .sb-panel[data-collapsed="false"],
 .sb-panel:not([data-collapsed="true"]) {
-  background-image: url("/sidebar-design.png");
+  background-image: var(--sidebar-design);
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;

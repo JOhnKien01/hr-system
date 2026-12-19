@@ -18,3 +18,4 @@ ADRs numbered below were written retrospectively from verified code and code com
 | [002-philippine-timezone-pinning.md](002-philippine-timezone-pinning.md) | Pin every DB session and DATE handling to Asia/Manila (+08:00) | Accepted |
 | [003-append-only-history-and-soft-delete.md](003-append-only-history-and-soft-delete.md) | Append-only service history + archive→trash→purge soft-delete lifecycle | Accepted |
 | [004-single-role-session-authorization.md](004-single-role-session-authorization.md) | Session-presence authorization without role enforcement | Accepted |
+| [005-preferences-architecture.md](005-preferences-architecture.md) | Central preference schema and generic preferences provider | Proposed |
