@@ -8,8 +8,13 @@ const desktopServerUrl =
   typeof window !== "undefined" && window.desktopAPI?.serverUrl
     ? String(window.desktopAPI.serverUrl).trim().replace(/\/+$/, "")
     : "";
+// The desktop client receives the server origin it loads the UI from; the API
+// is mounted under /api on that same origin (see backend/app.js).
+const desktopApiBase = desktopServerUrl
+  ? (/\/api$/i.test(desktopServerUrl) ? desktopServerUrl : `${desktopServerUrl}/api`)
+  : "";
 const API_URL =
-  desktopServerUrl ||
+  desktopApiBase ||
   (import.meta.env?.VITE_API_URL || "").trim().replace(/\/+$/, "") ||
   "/api";
 

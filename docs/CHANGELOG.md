@@ -1,5 +1,23 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Client app gets its own profile and single-instance lock
+
+- **Module:** `electron-builder.client.json`, `installer/verify-build.js`; docs — `BUILD_GUIDE.md`, `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** the packaged `app.asar` kept the root `package.json` name `hr-system-1` with no `productName`, so Electron gave the client the same `%APPDATA%\hr-system-1` userData folder and single-instance lock as the server app. On a PC with both apps installed the client refused to start while the server app was open, and `client.json`/`zoom.json` were shared. `electron-builder.client.json` now sets `extraMetadata.productName` to `DOTr HRIS Client` (profile `%APPDATA%\DOTr HRIS Client`), and `verify-build.js client-payload` fails if the packaged `app.asar` does not carry that productName.
+- **Checks:** `npm run package:client` then `node installer/verify-build.js client-payload` — packed `app.asar` reports productName `DOTr HRIS Client` and payload checks pass. **Not verified:** installed setup or a client PC.
+
+## 2026-12-19 - Client mode calls `/api` on the server and accepts `IP:port`
+
+- **Module:** `frontend/src/api/apiBase.js`, `desktop/main.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `PRODUCTION_PLAN.md`.
+- **Summary:** the client loaded the UI from the server origin and then used that bare origin as `API_URL`, so login and every request went to `/auth/login` instead of `/api/auth/login` and fell through to the SPA fallback / 404. `apiBase.js` now appends `/api` to the desktop server URL (without doubling an existing `/api`); `REALTIME_URL` still resolves to `ws://<server>/ws`. `desktop/main.js` normalizes server addresses (env `HRIS_SERVER_URL`, saved `client.json`, and the connect dialog) so `192.168.137.1:5000` becomes `http://192.168.137.1:5000` instead of being rejected.
+- **Checks:** `node --check desktop/main.js`; `node --test frontend/tests/apiBaseClient.test.mjs frontend/tests/realtimeClient.test.mjs` (10 pass); `npm run build --prefix frontend`. Frontend full suite: 832 pass, 14 pre-existing failures in unrelated leave/settings/suspension tests. **Not verified:** rebuilt client setup or an actual client PC against the server.
+
+## 2026-12-19 - Client no longer quits when the server page is slow
+
+- **Module:** `desktop/main.js`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** a client setup could sit on "Loading user interface…" for about a minute and then close the whole app. Two causes. (1) Startup retries destroyed the main window, and the window `closed` handler treated that as a user close and quit the app, so no retry and no error screen were ever shown. `destroyMainWindow()` now flags the intentional destroy and the handler ignores it. (2) The wait ended on `did-finish-load`, which waits for every sub-resource; the ready step now starts on `dom-ready` (or `did-finish-load`, whichever comes first) and still waits for `app:ready` with a 6 s fallback. Client load timeout is 25 s instead of 60 s, `did-fail-load` ignores aborted (-3) and sub-frame failures, and a crashed renderer fails fast with a short message. Local/private addresses bypass any system proxy, so the health check and the page load use the same path. Startup failures are written to `%ProgramData%\HRIS Client\Logs\startup.log` (`Logs\startup.log` on the server).
+- **Checks:** `node --check desktop/main.js`. Reproduced the old bug first against a stub server that answers `/api/health` and never sends the page: the app quit after 60 s. After the fix the same server gives three 25 s attempts, then the error screen, and the app stays open; against a working backend the client loads and stays open. **Not verified:** not installed from a setup, and not tried on the client PC.
+
 ## 2026-12-19 - Client setup carries the theme images for the splash window
 
 - **Module:** `electron-builder.client.json`, `desktop/main.js`, `installer/verify-build.js`; docs — `BUILD_GUIDE.md`, `CHANGELOG.md`.

@@ -177,6 +177,12 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
 - Update mode: the client setup understands `/update=1` like the server setup
   (skips questions, closes `DOTr HRIS Client.exe`, keeps `client.json` with the
   saved server address). Logs go to `C:\ProgramData\HRIS Client\Logs`.
+- Profile: `electron-builder.client.json` sets `extraMetadata.productName` to
+  `DOTr HRIS Client` so the packaged app uses `%APPDATA%\DOTr HRIS Client` for
+  `client.json`, `zoom.json` and its single-instance lock instead of sharing
+  `hr-system-1` with the server app. `verify-build.js client-payload` enforces
+  this. The client needs no `.env`; the server address comes from discovery,
+  `client.json` or `HRIS_SERVER_URL`.
 - Firewall: the server setup adds inbound rules for TCP 5000 and UDP 41234; the
   client setup adds an inbound UDP 41234 rule so discovery broadcasts arrive.
   Uninstall removes these rules. The server backend already listens on `0.0.0.0`.

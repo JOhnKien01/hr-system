@@ -1,6 +1,9 @@
 {
   "appId": "com.dotr.hris.client",
   "productName": "DOTr HRIS Client",
+  "extraMetadata": {
+    "productName": "DOTr HRIS Client"
+  },
   "directories": {
     "output": "release-client"
   },

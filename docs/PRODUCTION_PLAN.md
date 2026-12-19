@@ -122,11 +122,12 @@ hotspot/LAN instead of spawning its own:
   UDP (port 41234) on the local network every 2s. The client app listens for
   up to 8s on startup and connects automatically — no IP or env var needed.
   This handles the case where the admin's hotspot IP varies.
-- **Manual override:** set `HRIS_SERVER_URL=http://<admin-ip>:5000` (env var)
-  before launching the client Electron app to skip discovery and use that URL.
-- In client mode the Electron app skips backend spawn and the frontend uses
-  the resolved URL as its API base (see `frontend/src/api/apiBase.js` and
-  `desktop/preload.js`).
+- **Manual override:** set `HRIS_SERVER_URL=http://<admin-ip>:5000` (or the
+  bare `IP:port`, normalized to `http://`) before launching the client Electron
+  app to skip discovery and use that URL.
+- In client mode the Electron app skips backend spawn, loads the UI from the
+  resolved server origin, and uses `<origin>/api` as its API base (see
+  `frontend/src/api/apiBase.js` and `desktop/preload.js`).
 - The admin's backend must serve the built frontend (`frontend/dist`) so the
   client's API calls are same-origin-ish; alternatively the client uses its
   bundled dist and points at the remote backend.

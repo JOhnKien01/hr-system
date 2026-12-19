@@ -75,6 +75,13 @@ function readAsarVersion(asarPath) {
   return match ? match[1] : '';
 }
 
+function readAsarProductName(asarPath) {
+  const buffer = fs.readFileSync(asarPath);
+  const text = buffer.toString('latin1');
+  const match = text.match(/"productName"\s*:\s*"([^"]+)"/);
+  return match ? match[1] : '';
+}
+
 function checkInstallerSources() {
   const requiredSources = [
     ['backend/server.js', 'backend server'],
@@ -326,6 +333,14 @@ function checkClientPayload() {
         'The payload is stale or incomplete; run the full "npm run installer:build:client".');
     } else {
       ok(`Client app.asar version matches package.json (${version})`);
+    }
+    const asarProductName = readAsarProductName(asarPath);
+    if (asarProductName !== 'DOTr HRIS Client') {
+      fail(`Client app.asar productName is "${asarProductName || 'unknown'}". ` +
+        'Set extraMetadata.productName in electron-builder.client.json so the client gets its own ' +
+        'userData/single-instance profile instead of sharing hr-system-1 with the server app.');
+    } else {
+      ok(`Client app.asar productName is "${asarProductName}"`);
     }
   }
 }
