@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Server and client installers split; client update flow and hotspot support
+
+- **Module:** `installer/hris.iss`, `installer/hris-client.iss`, `installer/check-version.js`, `installer/verify-build.js`, `installer/sign-artifacts.js`, `desktop/main.js`, `package.json`, `package-lock.json`; docs — `BUILD_GUIDE.md`, `ENVIRONMENT_GUIDE.md`, `CHANGELOG.md`.
+- **Summary:** server setup is now `DOTr-HRIS-Setup-Server-<version>.exe` (keeps the old `DOTr-HRIS-Setup-` prefix so 1.6.7 installs still find it); client setup is `DOTr-HRIS-Client-Setup-<version>.exe`. Added `installer:build:client` / `installer:build:all`; version check covers both ISS files; verify and sign scripts support client payload/setup; old `release-client` payload is removed before building. The desktop updater picks only its own asset prefix (no generic `.exe` fallback), uses its own install path, update log folder (`ProgramData\HRIS Client\Logs`) and download folder. The client setup handles `/update=1` (skips questions, closes the running client, keeps `client.json`). Hotspot/LAN discovery: the server broadcasts on every IPv4 interface to its subnet broadcast address; the server setup adds firewall rules for TCP 5000 and UDP 41234, and the client setup adds an inbound UDP 41234 rule (both removed on uninstall). The client checks the saved server with `/api/health`; if unreachable it discovers again or asks for a new address. Version bumped to 1.6.8.
+- **Checks:** `check:version`, client build chain and server build chain passed; signed with `CN=jjcompany`. **Not verified:** not installed; hotspot discovery and in-app updates of both apps were not run on real machines.
+
 ## 2026-12-19 - Build 1.6.7 (UI polish, dark theme, short Google errors)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; output `installer/output/DOTr-HRIS-Setup-1.6.7.exe` (not committed).

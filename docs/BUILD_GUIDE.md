@@ -64,7 +64,7 @@ That is how 1.3.21 lost `backend/node_modules`.
 | 4 | `package:dir` | `vite build` → `frontend/dist`; `electron-builder --dir` → fresh `release/win-unpacked` |
 | 5 | `verify-build.js payload` | checks payload is complete, fresh and clean (see §5) |
 | 6 | `sign-artifacts.js app` | signs `release/win-unpacked/DOTr HRIS.exe` |
-| 7 | `ISCC.exe installer/hris.iss` | compiles the setup → `installer/output/DOTr-HRIS-Setup-<version>.exe` |
+| 7 | `ISCC.exe installer/hris.iss` | compiles the setup → `installer/output/DOTr-HRIS-Setup-Server-<version>.exe` |
 | 8 | `sign-artifacts.js setup` | signs the setup exe |
 | 9 | `verify-build.js setup` | checks the setup file exists, has the right version and is not too small |
 
@@ -104,12 +104,12 @@ The setup also ships (checked by `verify-build.js pre` and ISCC compile guards):
 ## 6. Check the built setup
 
 1. Confirm the file exists:
-   `installer/output/DOTr-HRIS-Setup-<version>.exe` (about 270–300 MB).
+   `installer/output/DOTr-HRIS-Setup-Server-<version>.exe` (about 270–300 MB).
 2. Confirm it is signed (in PowerShell):
-   `Get-AuthenticodeSignature "installer\output\DOTr-HRIS-Setup-<version>.exe" | Format-List Status, SignerCertificate`
+   `Get-AuthenticodeSignature "installer\output\DOTr-HRIS-Setup-Server-<version>.exe" | Format-List Status, SignerCertificate`
    Status should be `Valid` with `CN=jjcompany`.
 3. Record size and SHA-256:
-   `Get-FileHash "installer\output\DOTr-HRIS-Setup-<version>.exe" -Algorithm SHA256`
+   `Get-FileHash "installer\output\DOTr-HRIS-Setup-Server-<version>.exe" -Algorithm SHA256`
 4. Optional: list setup contents with `innoextract` (check `app\resources\backend\node_modules\express\package.json` is listed).
 
 ## 7. After installing (verification)
@@ -152,3 +152,37 @@ Setup log) in `C:\ProgramData\HRIS\Logs`.
 - Copy only some files from a temp build folder.
 - Commit `release/`, `installer/output/`, `.env.bundle`, `installer/certs/`
   (private key) or `temp logs/`.
+
+## 10. Client setup (DOTr HRIS Client)
+
+The client setup is built separately and is a thin Electron shell: no backend,
+no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcast
+(port 41234), or asks for the server address at first run.
+
+- Build: `npm run installer:build:client` (checks both ISS versions, cleans
+  `release-client`, packages with `electron-builder.client.json`, verifies the
+  payload, signs the client exe and setup, compiles `installer/hris-client.iss`,
+  verifies the setup). `npm run installer:client` is an alias.
+- Build both: `npm run installer:build:all`.
+- Output: `installer/output/DOTr-HRIS-Client-Setup-<version>.exe` (about 110 MB).
+- Release assets: upload both `DOTr-HRIS-Setup-Server-<version>.exe` and
+  `DOTr-HRIS-Client-Setup-<version>.exe` to the same GitHub release. The server
+  updater picks only the `DOTr-HRIS-Setup-Server-*` asset; the client updater
+  picks only `DOTr-HRIS-Client-Setup-*`. Never rename one to the other.
+- Update mode: the client setup understands `/update=1` like the server setup
+  (skips questions, closes `DOTr HRIS Client.exe`, keeps `client.json` with the
+  saved server address). Logs go to `C:\ProgramData\HRIS Client\Logs`.
+- Firewall: the server setup adds inbound rules for TCP 5000 and UDP 41234; the
+  client setup adds an inbound UDP 41234 rule so discovery broadcasts arrive.
+  Uninstall removes these rules. The server backend already listens on `0.0.0.0`.
+- Hotspot: Windows Mobile Hotspot usually uses `192.168.137.1` on the server.
+  The server broadcasts its URL on every non-internal IPv4 interface to that
+  interface's subnet broadcast address, so hotspot and office LAN clients both
+  discover it. If discovery is blocked, the client falls back to the typed
+  address prompt (`http://<server-ip>:5000`). A stale saved address is checked
+  against `/api/health` at startup; when unreachable the client discovers again
+  or asks for a new address.
+- The client installer is signed with the same `CN=jjcompany` certificate. The
+  client setup does not install the certificate into the machine stores; if
+  Windows shows an unknown publisher on a new PC, install the server setup once
+  or import `installer/certs-public/dotr-hris-codesign.cer`.

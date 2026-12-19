@@ -6,16 +6,22 @@
 // installed app did not start. This script fails the build before ISCC can
 // package a broken payload, and after ISCC checks the setup file exists.
 //
-// Modes:
+// Modes (server setup):
 //   node installer/verify-build.js pre      check sources, remove stale release/win-unpacked
 //   node installer/verify-build.js payload  check release/win-unpacked before ISCC
 //   node installer/verify-build.js setup    check installer/output setup file after ISCC
+//
+// Modes (client setup):
+//   node installer/verify-build.js client-pre      check sources, remove stale release-client/win-unpacked
+//   node installer/verify-build.js client-payload  check release-client/win-unpacked before ISCC
+//   node installer/verify-build.js client-setup    check installer/output client setup file after ISCC
 
 const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const releaseDir = path.join(root, 'release', 'win-unpacked');
+const releaseClientDir = path.join(root, 'release-client', 'win-unpacked');
 const resourcesDir = path.join(releaseDir, 'resources');
 const installerDir = path.join(root, 'installer');
 const outputDir = path.join(installerDir, 'output');
@@ -223,6 +229,119 @@ function checkPayload() {
   }
 }
 
+function checkClientSources() {
+  const requiredSources = [
+    ['desktop/main.js', 'desktop main process'],
+    ['desktop/preload.js', 'desktop preload'],
+    ['desktop/connect.html', 'server connect prompt'],
+    ['desktop/connect-preload.js', 'server connect preload'],
+    ['electron-builder.client.json', 'client builder config'],
+    ['installer/hris-client.iss', 'client setup script'],
+    ['installer/certs-public/dotr-hris-codesign.cer', 'installer public certificate'],
+  ];
+  for (const [rel, label] of requiredSources) requireFile(rel, label);
+
+  const issPath = path.join(installerDir, 'hris-client.iss');
+  if (fs.existsSync(issPath)) {
+    const iss = fs.readFileSync(issPath, 'utf8');
+    if (!/IsUpdateMode/.test(iss) || !/FreshInstallOnly/.test(iss)) {
+      fail('installer/hris-client.iss does not handle update mode (IsUpdateMode/FreshInstallOnly). In-app client updates would not work.');
+    } else {
+      ok('hris-client.iss handles update mode');
+    }
+    if (!/EnsureClientFirewallRule/.test(iss)) {
+      fail('installer/hris-client.iss does not add the discovery firewall rule.');
+    }
+    if (!/release-client\\win-unpacked/.test(iss)) {
+      fail('installer/hris-client.iss does not reference release-client\\win-unpacked.');
+    }
+  }
+}
+
+function removeStaleClientPayload() {
+  if (!fs.existsSync(releaseClientDir)) {
+    info('No old release-client/win-unpacked to remove.');
+    return;
+  }
+  try {
+    fs.rmSync(releaseClientDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 1000 });
+    ok('Removed old release-client/win-unpacked so no stale files can be packaged.');
+  } catch (err) {
+    fail(
+      `Could not remove old release-client/win-unpacked (${err.code || err.message}). ` +
+      'Close DOTr HRIS Client, VS Code and any file explorer window on release-client\\win-unpacked, then run the build again.'
+    );
+  }
+}
+
+function checkClientPayload() {
+  const pkg = readJson(path.join(root, 'package.json'));
+  const version = pkg.version;
+
+  if (!fs.existsSync(releaseClientDir)) {
+    fail(`release-client/win-unpacked is missing. Run "npm run package:client" first.`);
+    return;
+  }
+
+  const requiredPayload = [
+    ['DOTr HRIS Client.exe', 'client executable'],
+    ['resources/app.asar', 'app.asar'],
+  ];
+  for (const [rel, label] of requiredPayload) {
+    const full = path.join(releaseClientDir, rel);
+    if (!fs.existsSync(full)) fail(`${label} is missing from the payload: ${full}`);
+    else ok(`${label}`);
+  }
+
+  // The client must stay a thin shell: no backend, no database files, no
+  // local frontend copy. Those belong to the server setup only.
+  const clientResources = path.join(releaseClientDir, 'resources');
+  for (const forbidden of ['backend', 'frontend', 'shared']) {
+    if (fs.existsSync(path.join(clientResources, forbidden))) {
+      fail(`Client payload must not contain resources/${forbidden}. Rebuild with electron-builder.client.json.`);
+    } else {
+      ok(`no resources/${forbidden} in client payload`);
+    }
+  }
+
+  const asarPath = path.join(clientResources, 'app.asar');
+  if (fs.existsSync(asarPath)) {
+    const asarVersion = readAsarVersion(asarPath);
+    if (asarVersion !== version) {
+      fail(`Client app.asar version is "${asarVersion || 'unknown'}", but package.json is "${version}". ` +
+        'The payload is stale or incomplete; run the full "npm run installer:build:client".');
+    } else {
+      ok(`Client app.asar version matches package.json (${version})`);
+    }
+  }
+}
+
+function checkClientSetup() {
+  const pkg = readJson(path.join(root, 'package.json'));
+  const iss = fs.readFileSync(path.join(installerDir, 'hris-client.iss'), 'utf8');
+  const match = iss.match(/#define\s+AppVersion\s+"([^"]+)"/);
+  const issVersion = match ? match[1] : '';
+  if (issVersion !== pkg.version) {
+    fail(`installer/hris-client.iss AppVersion is "${issVersion}", but package.json is "${pkg.version}".`);
+  } else {
+    ok(`hris-client.iss AppVersion matches package.json (${pkg.version})`);
+  }
+  const outputMatch = iss.match(/OutputBaseFilename\s*=\s*([^\r\n]+)/);
+  const baseName = (outputMatch ? outputMatch[1] : 'DOTr-HRIS-Client-Setup-{#AppVersion}').trim();
+  const fileName = `${baseName.replace('{#AppVersion}', issVersion || pkg.version)}.exe`;
+  const setupPath = path.join(outputDir, fileName);
+  if (!fs.existsSync(setupPath)) {
+    fail(`Client setup file was not produced: ${setupPath}`);
+    return;
+  }
+  const size = fs.statSync(setupPath).size;
+  if (size < 40 * 1024 * 1024) {
+    fail(`Client setup file looks too small (${size} bytes): ${setupPath}. The payload was probably incomplete.`);
+  } else {
+    ok(`Client setup file exists (${fileName}, ${size} bytes)`);
+  }
+}
+
 function checkSetup() {
   const pkg = readJson(path.join(root, 'package.json'));
   const iss = fs.readFileSync(path.join(installerDir, 'hris.iss'), 'utf8');
@@ -259,8 +378,15 @@ try {
     checkPayload();
   } else if (mode === 'setup') {
     checkSetup();
+  } else if (mode === 'client-pre') {
+    checkClientSources();
+    if (failures.length === 0) removeStaleClientPayload();
+  } else if (mode === 'client-payload') {
+    checkClientPayload();
+  } else if (mode === 'client-setup') {
+    checkClientSetup();
   } else {
-    fail('Unknown mode. Use: pre | payload | setup');
+    fail('Unknown mode. Use: pre | payload | setup | client-pre | client-payload | client-setup');
   }
 } catch (err) {
   fail(`Unexpected error: ${err.message}`);

@@ -1,6 +1,6 @@
 {
   "name": "hr-system-1",
-  "version": "1.6.7",
+  "version": "1.6.8",
   "private": true,
   "description": "DOTr Human Resource Information System Desktop Application",
   "main": "desktop/main.js",
@@ -10,10 +10,12 @@
     "build:frontend": "npm run build --prefix frontend",
     "package:dir": "npm run build:frontend && electron-builder --dir",
     "package:client": "electron-builder --config electron-builder.client.json --dir",
-    "installer:client": "npm run package:client && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris-client.iss",
     "check:version": "node installer/check-version.js",
     "verify:build": "node installer/verify-build.js",
-    "installer:build": "node installer/check-version.js && node installer/build-env-template.js && node installer/verify-build.js pre && npm run package:dir && node installer/verify-build.js payload && node installer/sign-artifacts.js app && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris.iss && node installer/sign-artifacts.js setup && node installer/verify-build.js setup"
+    "installer:build": "node installer/check-version.js && node installer/build-env-template.js && node installer/verify-build.js pre && npm run package:dir && node installer/verify-build.js payload && node installer/sign-artifacts.js app && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris.iss && node installer/sign-artifacts.js setup && node installer/verify-build.js setup",
+    "installer:build:client": "node installer/check-version.js && node installer/verify-build.js client-pre && npm run package:client && node installer/verify-build.js client-payload && node installer/sign-artifacts.js client-app && \"C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe\" installer\\hris-client.iss && node installer/sign-artifacts.js client-setup && node installer/verify-build.js client-setup",
+    "installer:client": "npm run installer:build:client",
+    "installer:build:all": "npm run installer:build && npm run installer:build:client"
   },
   "build": {
     "appId": "com.dotr.hris",

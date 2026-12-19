@@ -43,6 +43,8 @@ Only these scripts exist. Do not invent flags or assume a script is harmless fro
 | `npm run check:version` | verifies `package.json` version matches `installer/hris.iss` |
 | `npm run verify:build` | `node installer/verify-build.js pre|payload|setup` — payload/build checks (see [BUILD_GUIDE.md](BUILD_GUIDE.md)) |
 | `npm run installer:build` | `check:version` + `verify:build pre` + `package:dir` + `verify:build payload` + sign + Inno Setup compile → `installer/output` + `verify:build setup` |
+| `npm run installer:build:client` | client setup: `check:version` + `verify:build client-pre` + `package:client` + `verify:build client-payload` + sign + `hris-client.iss` → `installer/output` + `verify:build client-setup` |
+| `npm run installer:build:all` | server build, then client build |
 
 ### Backend (`backend/package.json`, run from `backend/`)
 
