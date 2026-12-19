@@ -8,7 +8,18 @@
     "desktop/**/*",
     "package.json"
   ],
-  "extraResources": [],
+  "extraResources": [
+    {
+      "from": "frontend/public",
+      "to": "client-assets",
+      "filter": [
+        "*.png",
+        "*.webp",
+        "assets/**/*.png",
+        "assets/**/*.webp"
+      ]
+    }
+  ],
   "win": {
     "target": "dir",
     "icon": "desktop/assets/app-icon.ico"

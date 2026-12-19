@@ -308,6 +308,16 @@ function getSplashAssetUrls() {
   const appPath = app.getAppPath();
   const resPath = process.resourcesPath || '';
   const wallpaper = resolveAssetPath(
+    path.join(resPath, 'client-assets', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(resPath, 'client-assets', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'public', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'public', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'dist', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'dist', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'public', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'public', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'dist', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'dist', 'assets', 'themes', 'light', 'wallpaper.png'),
     path.join(appPath, 'frontend', 'public', 'wallpaper.png'),
     path.join(appPath, 'frontend', 'dist', 'wallpaper.png'),
     path.join(resPath, 'frontend', 'public', 'wallpaper.png'),
@@ -316,6 +326,7 @@ function getSplashAssetUrls() {
     path.join(__dirname, '..', 'frontend', 'dist', 'wallpaper.png'),
   );
   const logo = resolveAssetPath(
+    path.join(resPath, 'client-assets', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'public', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'dist', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'src', 'assets', 'Dotr_logo.png'),

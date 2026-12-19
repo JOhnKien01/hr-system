@@ -305,6 +305,19 @@ function checkClientPayload() {
     }
   }
 
+  // The splash window and theme artwork must ship with the client; the UI itself
+  // is loaded from the server, so these are the only local images it needs.
+  const requiredAssets = [
+    ['resources/client-assets/Dotr_logo.png', 'client splash logo'],
+    ['resources/client-assets/assets/themes/dark/wallpaper.png', 'client splash wallpaper (dark)'],
+    ['resources/client-assets/assets/themes/light/wallpaper.png', 'client splash wallpaper (light)'],
+  ];
+  for (const [rel, label] of requiredAssets) {
+    const full = path.join(releaseClientDir, rel);
+    if (!fs.existsSync(full)) fail(`${label} is missing from the payload: ${full}`);
+    else ok(`${label}`);
+  }
+
   const asarPath = path.join(clientResources, 'app.asar');
   if (fs.existsSync(asarPath)) {
     const asarVersion = readAsarVersion(asarPath);

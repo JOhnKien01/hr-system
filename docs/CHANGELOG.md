@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Client setup carries the theme images for the splash window
+
+- **Module:** `electron-builder.client.json`, `desktop/main.js`, `installer/verify-build.js`; docs — `BUILD_GUIDE.md`, `CHANGELOG.md`.
+- **Summary:** the thin client payload had only `app.asar`, so its splash window had no logo and no wallpaper. `electron-builder.client.json` now copies the frontend images to `resources/client-assets` (logo, banner, agency seals and `assets/themes/**`). `getSplashAssetUrls()` looks in `client-assets` first, then in the server's `frontend/dist` paths, and now finds the theme wallpapers under `assets/themes/<theme>/wallpaper.png`. `verify-build.js client-payload` fails when the logo or a theme wallpaper is missing. Server and client setups 1.6.8 were rebuilt and signed.
+- **Checks:** `installer:build:client` and `installer:build` passed, both setups and both verify modes passed. **Not verified:** the splash image was not viewed on screen, and the install was not run.
+
 ## 2026-12-19 - Installer output split into server/ and client/ folders; old builds removed
 
 - **Module:** `installer/hris.iss`, `installer/hris-client.iss`, `installer/sign-artifacts.js`, `installer/verify-build.js`; docs — `BUILD_GUIDE.md`, `ENVIRONMENT_GUIDE.md`, `CHANGELOG.md`.
