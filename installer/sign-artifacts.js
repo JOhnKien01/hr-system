@@ -17,11 +17,11 @@ let file;
 if (target === 'app') {
   file = path.join(root, 'release', 'win-unpacked', 'DOTr HRIS.exe');
 } else if (target === 'setup') {
-  file = path.join(root, 'installer', 'output', `DOTr-HRIS-Setup-Server-${pkg.version}.exe`);
+  file = path.join(root, 'installer', 'output', 'server', `DOTr-HRIS-Setup-Server-${pkg.version}.exe`);
 } else if (target === 'client-app') {
   file = path.join(root, 'release-client', 'win-unpacked', 'DOTr HRIS Client.exe');
 } else if (target === 'client-setup') {
-  file = path.join(root, 'installer', 'output', `DOTr-HRIS-Client-Setup-${pkg.version}.exe`);
+  file = path.join(root, 'installer', 'output', 'client', `DOTr-HRIS-Client-Setup-${pkg.version}.exe`);
 } else {
   console.error('Usage: node installer/sign-artifacts.js <app|setup|client-app|client-setup>');
   process.exit(1);
