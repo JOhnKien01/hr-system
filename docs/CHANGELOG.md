@@ -1,5 +1,23 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Dark theme asset folder added
+
+- **Module:** `frontend/public/assets/themes/dark/wallpaper.png`, `frontend/public/assets/themes/dark/sidebar-design.png`, `frontend/src/styles/global.css`; docs — `CHANGELOG.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** added `frontend/public/assets/themes/dark/` with initial copies of the Light wallpaper and sidebar artwork, and a `:root[data-theme="dark"]` rule pointing `--app-wallpaper` and `--sidebar-design` at those files. Replacing the two PNGs updates the dark artwork. No Dark theme palette or selector was added yet.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Theme visual assets grouped per theme
+
+- **Module:** `frontend/public/assets/themes/light/wallpaper.png` (moved from `frontend/public/wallpaper.png`), `frontend/public/assets/themes/light/sidebar-design.png` (moved from `frontend/public/sidebar-design.png`), `frontend/src/styles/global.css`, `frontend/src/styles/components/Sidebar.css`; docs — `CHANGELOG.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `decisions/005-preferences-architecture.md`.
+- **Summary:** theme-specific visuals now live in one folder per theme under `frontend/public/assets/themes/<theme>/`. `global.css` sets `--app-wallpaper` and `--sidebar-design` to the `light` files, and `Sidebar.css` paints `var(--sidebar-design)` instead of a hardcoded path. Blue inherits the Light artwork for now; adding `assets/themes/blue/wallpaper.png` (and optionally `sidebar-design.png`) plus a `:root[data-theme="blue"]` override switches it. This follows the asset convention added to ADR-005.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Preferences architecture blueprint (proposed)
+
+- **Module:** `docs/decisions/005-preferences-architecture.md` (new), `docs/decisions/README.md`; docs — `CHANGELOG.md`.
+- **Summary:** recorded the proposed preferences architecture as ADR-005: keep the `users.preferences` JSON column, add one frontend preference schema (`default`/`normalize`/`scope`), one generic provider with `usePreferences`/`usePreference`/`setPreference` (keeping `useTheme` compatible), save key patches through a merge endpoint, apply global preferences through root attributes, and preserve unknown keys. It includes a checklist for adding a new preference and a rollout plan. No application code changed.
+- **Checks:** `node docs/check-docs.mjs` passed.
+
 ## 2026-12-19 - Report a Bug section in Settings → About
 
 - **Module:** `backend/utils/bugReportEmail.js` (new), `backend/routes/bugReportRoutes.js` (new), `backend/utils/mailer.js`, `backend/app.js`, `backend/tests/bugReportEmail.test.js` (new), `backend/.env.example`, `frontend/src/api/bugReportApi.js` (new), `frontend/src/components/settings/BugReportSection.jsx` (new), `frontend/src/pages/SettingsAbout.jsx`, `frontend/src/styles/pages/Settings.css`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`, `FRONTEND_GUIDE.md`, `BACKEND_GUIDE.md`.

@@ -526,19 +526,28 @@
 /* ==========================================
    APPLICATION WALLPAPER
 
-   One transportation wallpaper for the whole HRIS: the login screen,
-   the Security Passcode screen and every authenticated page. It is
-   painted once on <body> and stays fixed while content scrolls, so
-   navigating between pages never reloads or repositions the image.
+   Theme visual assets live in one folder per theme:
+       frontend/public/assets/themes/<theme>/
+           wallpaper.png
+           sidebar-design.png
 
-   The overlay keeps the wallpaper a quiet backdrop: page headings sit
-   directly on it and must stay readable, while cards and tables keep
-   their own solid surfaces.
+   Each theme sets --app-wallpaper (and optionally --app-wallpaper-overlay
+   and --sidebar-design) for its own files. A theme without an override
+   inherits the Light artwork. To add a new theme background, put the PNG
+   in its folder and add the override under :root[data-theme="<theme>"].
+
+   The wallpaper is painted once on <body> and stays fixed while content
+   scrolls, so navigating between pages never reloads or repositions it.
+   The overlay keeps it a quiet backdrop: page headings sit directly on it
+   and must stay readable, while cards and tables keep their own solid
+   surfaces.
 ========================================== */
 
 :root {
 
-    --app-wallpaper: url("/wallpaper.png");
+    --app-wallpaper: url("/assets/themes/light/wallpaper.png");
+
+    --sidebar-design: url("/assets/themes/light/sidebar-design.png");
 
     --app-wallpaper-overlay:
         linear-gradient(
@@ -547,6 +556,21 @@
             rgba(243, 249, 255, 0.62) 55%,
             rgba(224, 238, 252, 0.7) 100%
         );
+}
+
+/* Blue theme: inherits the Light wallpaper until
+   assets/themes/blue/wallpaper.png exists. Then add here:
+       --app-wallpaper: url("/assets/themes/blue/wallpaper.png");
+       --sidebar-design: url("/assets/themes/blue/sidebar-design.png"); */
+
+/* Dark theme: folder and placeholder assets are ready. Replace
+   assets/themes/dark/wallpaper.png (and sidebar-design.png) with the
+   final dark artwork; the paths below switch automatically. */
+:root[data-theme="dark"] {
+
+    --app-wallpaper: url("/assets/themes/dark/wallpaper.png");
+
+    --sidebar-design: url("/assets/themes/dark/sidebar-design.png");
 }
 
 
