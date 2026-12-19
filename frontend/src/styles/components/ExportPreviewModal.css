@@ -162,6 +162,11 @@
 
     cursor: pointer;
 
+    /* Clicking or dragging must not select the label text: the global
+       ::selection rule turns selected text black on a blue highlight. */
+    user-select: none;
+    -webkit-user-select: none;
+
     transition: color 0.15s ease;
 }
 
@@ -900,6 +905,15 @@
 
 .export-employee-row.selected {
     background: var(--primary-light, #e6f1fb);
+}
+
+.export-employee-row.disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.export-employee-row.disabled:hover {
+    background: transparent;
 }
 
 .export-employee-row-text {

@@ -333,6 +333,10 @@ export default function ExportPreviewModal({
   sections = null,
   birthdayMonth = null,
   onBirthdayMonthChange = null,
+  // Optional: the Leave Record year selector ("all" or "YYYY").
+  leaveYear = "all",
+  onLeaveYearChange = null,
+  leaveYearOptions = [],
   // The single Organizational Overview unit selector: ALL or a unit code.
   orgLevelUnit = "ALL",
   onOrgLevelUnitChange = null,
@@ -347,6 +351,7 @@ export default function ExportPreviewModal({
   const [csvData, setCsvData] = useState(null);
   const [xlsxData, setXlsxData] = useState(null);
   const [previewError, setPreviewError] = useState("");
+  const [previewEmpty, setPreviewEmpty] = useState(false);
   // How much of a multi-employee document has been built so far:
   // { done, total, stage } while it builds, null otherwise.
   const [previewProgress, setPreviewProgress] = useState(null);
@@ -405,9 +410,27 @@ export default function ExportPreviewModal({
     [filteredEmployees],
   );
 
-  const selectedInFilter = filteredIds.filter((id) => selectedIds.includes(id));
+  // Some exports (Leave Record for a specific year) can only include some of
+  // the roster. The restricted ids stay in the list but cannot be ticked, and
+  // Select All only picks the allowed ones.
+  const eligibleIds = employeeSelection?.eligibleIds;
+  const eligibleIdSet = useMemo(
+    () => (Array.isArray(eligibleIds) ? new Set(eligibleIds) : null),
+    [eligibleIds],
+  );
+  const isEligible = (employeeId) => !eligibleIdSet || eligibleIdSet.has(employeeId);
+
+  const filteredEligibleIds = useMemo(
+    () => filteredIds.filter((id) => !eligibleIdSet || eligibleIdSet.has(id)),
+    [filteredIds, eligibleIdSet],
+  );
+
+  const selectedInFilter = filteredEligibleIds.filter((id) =>
+    selectedIds.includes(id),
+  );
   const allFilteredSelected =
-    filteredIds.length > 0 && selectedInFilter.length === filteredIds.length;
+    filteredEligibleIds.length > 0 &&
+    selectedInFilter.length === filteredEligibleIds.length;
   const someFilteredSelected =
     selectedInFilter.length > 0 && !allFilteredSelected;
 
@@ -436,6 +459,7 @@ export default function ExportPreviewModal({
   }, [someFilteredSelected]);
 
   const handleToggleEmployee = (employeeId) => {
+    if (!isEligible(employeeId)) return;
     employeeSelection?.onSelectedIdsChange?.(
       toggleEmployee(selectedIds, employeeId),
     );
@@ -443,7 +467,7 @@ export default function ExportPreviewModal({
 
   const handleToggleAll = () => {
     employeeSelection?.onSelectedIdsChange?.(
-      toggleAllFiltered(selectedIds, filteredIds, !allFilteredSelected),
+      toggleAllFiltered(selectedIds, filteredEligibleIds, !allFilteredSelected),
     );
   };
 
@@ -505,6 +529,7 @@ export default function ExportPreviewModal({
 
     /* eslint-disable react-hooks/set-state-in-effect -- clear the previous format's state when the user switches format */
     setPreviewError("");
+    setPreviewEmpty(false);
     setPreviewNote("");
     setPreviewProgress(null);
     setPreviewShown(0);
@@ -539,6 +564,22 @@ export default function ExportPreviewModal({
             { previewAll },
           );
 
+          if (result?.empty) {
+            if (cancelled) return;
+            if (urlRef.current) {
+              URL.revokeObjectURL(urlRef.current);
+              urlRef.current = null;
+            }
+            setPdfUrl("");
+            setPreviewNote(result.note || "");
+            setPreviewShown(0);
+            setPreviewTotal(0);
+            setPreviewProgress(null);
+            setPreviewEmpty(true);
+            setPreviewError(result.message || "No data to preview.");
+            return;
+          }
+
           const blob = result instanceof Blob ? result : result?.blob;
           const note = result instanceof Blob ? "" : result?.note || "";
           const shown = result instanceof Blob ? 0 : result?.shown || 0;
@@ -566,10 +607,22 @@ export default function ExportPreviewModal({
         } else if (format === "csv") {
           const data = await buildCsvRef.current();
           if (cancelled) return;
+          if (data?.empty) {
+            setCsvData(null);
+            setPreviewEmpty(true);
+            setPreviewError(data.message || "No data to preview.");
+            return;
+          }
           setCsvData(data);
         } else {
           const data = await buildXlsxRef.current();
           if (cancelled) return;
+          if (data?.empty) {
+            setXlsxData(null);
+            setPreviewEmpty(true);
+            setPreviewError(data.message || "No data to preview.");
+            return;
+          }
           setXlsxData(data);
         }
       } catch (error) {
@@ -677,6 +730,37 @@ export default function ExportPreviewModal({
             <p className="export-preview-note">
               Preview uses the same data and template as the downloaded file.
             </p>
+
+            {/* LEAVE YEAR PICKER — all years, or one specific year. The
+                preview follows the choice and the download uses the same
+                year. */}
+
+            {onLeaveYearChange && (
+              <div className="export-sections-panel export-year-panel">
+                <span className="coe-form-section-title">Leave Year</span>
+                <SelectDropdown
+                  label="Leave year to export"
+                  value={leaveYear ?? "all"}
+                  options={[
+                    { value: "all", label: "All years" },
+                    ...leaveYearOptions.map((year) => ({
+                      value: String(year),
+                      label: String(year),
+                    })),
+                  ]}
+                  onChange={(optionValue) => {
+                    onLeaveYearChange(optionValue === "all" ? "all" : String(optionValue));
+                  }}
+                  id="leave-export-year"
+                  fixedPanel
+                  triggerClassName="export-birthday-month__trigger"
+                  panelClassName="export-menu-panel coe-select-panel export-menu-panel--birthday"
+                />
+                <p className="export-preview-note">
+                  Pick All years for the full history, or one year to export only that year's rows. Earlier years still count toward the opening balance.
+                </p>
+              </div>
+            )}
 
             {/* SECTION PICKER — which of the document's sections the file
                 carries. It sits directly under the export option and its
@@ -955,6 +1039,7 @@ export default function ExportPreviewModal({
                         type="checkbox"
                         className="employee-checkbox"
                         checked={allFilteredSelected}
+                        disabled={filteredEligibleIds.length === 0}
                         onChange={handleToggleAll}
                       />
                       {someFilteredSelected ? (
@@ -977,22 +1062,36 @@ export default function ExportPreviewModal({
                   </button>
                 </div>
 
+                {employeeSelection.restrictionNote && (
+                  <p className="export-employee-note">
+                    {employeeSelection.restrictionNote}
+                  </p>
+                )}
+
                 <div className="export-employee-list">
                   {filteredEmployees.map((employee) => {
                     const isSelected = selectedIds.includes(employee.employee_id);
+                    const eligible = isEligible(employee.employee_id);
 
                     return (
                       <label
                         key={employee.employee_id}
                         className={`export-employee-row${
                           isSelected ? " selected" : ""
-                        }`}
+                        }${eligible ? "" : " disabled"}`}
+                        title={
+                          eligible
+                            ? undefined
+                            : employeeSelection.ineligibleHint ||
+                              "Not available for this export"
+                        }
                       >
                         <span className="employee-checkbox-wrap">
                           <input
                             type="checkbox"
                             className="employee-checkbox"
                             checked={isSelected}
+                            disabled={!eligible}
                             onChange={() => handleToggleEmployee(employee.employee_id)}
                           />
                           {isSelected && <CheckboxCheckIcon />}
@@ -1119,6 +1218,7 @@ export default function ExportPreviewModal({
             onClick={handleDownload}
             disabled={
               isDownloading ||
+              previewEmpty ||
               (employeeSelection && summary.selected === 0) ||
               (sections && selectedSections.length === 0)
             }

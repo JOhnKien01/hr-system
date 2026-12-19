@@ -46,7 +46,32 @@ export const OVERVIEW_SECTIONS = [
       { key: "summary.jo", label: "Job Order employee list" },
     ],
   },
-  { key: "organizational", label: "Organizational Overview" },
+  {
+    key: "organizational",
+    label: "Organizational Overview",
+    children: [
+      {
+        key: "organizational.summary",
+        label: "Unit counts and organizational units list",
+        default: true,
+      },
+      {
+        key: "organizational.breakdown",
+        label: "Breakdown by Position Level",
+        default: true,
+      },
+      {
+        key: "organizational.distribution",
+        label: "Distribution by Position Level",
+        default: true,
+      },
+      {
+        key: "organizational.plantilla",
+        label: "Plantilla items list",
+        default: true,
+      },
+    ],
+  },
   {
     key: "status",
     label: "Employee Status",
@@ -606,11 +631,12 @@ export function buildOverviewReport(
     },
 
     // A2. Organizational Overview — every block follows the dialog's single
-    // unit picker. The numbers are the module's own stored summaries.
+    // unit picker. The numbers are the module's own stored summaries. Each
+    // part is its own checklist choice under Organizational Overview.
     ...(unit
       ? [
           {
-            when: ["organizational"],
+            when: ["organizational.summary"],
             kind: "fields",
             title: "Organizational Overview",
             fields: [
@@ -619,7 +645,7 @@ export function buildOverviewReport(
             ],
           },
           {
-            when: ["organizational"],
+            when: ["organizational.summary"],
             kind: "stats",
             title: "Plantilla Item Counts",
             items: [
@@ -641,7 +667,7 @@ export function buildOverviewReport(
             ],
           },
           {
-            when: ["organizational"],
+            when: ["organizational.summary"],
             kind: "table",
             band: true,
             bordered: true,
@@ -663,7 +689,7 @@ export function buildOverviewReport(
             emptyText: "No organizational units.",
           },
           {
-            when: ["organizational"],
+            when: ["organizational.breakdown"],
             kind: "table",
             band: true,
             bordered: true,
@@ -690,7 +716,7 @@ export function buildOverviewReport(
             emptyText: "No position levels recorded.",
           },
           {
-            when: ["organizational"],
+            when: ["organizational.distribution"],
             kind: "doughnut",
             title: "Distribution by Position Level",
             totalLabel: "Total",
@@ -706,7 +732,7 @@ export function buildOverviewReport(
             })),
           },
           {
-            when: ["organizational"],
+            when: ["organizational.plantilla"],
             kind: "table",
             band: true,
             bordered: true,
@@ -736,7 +762,12 @@ export function buildOverviewReport(
         ]
       : [
           {
-            when: ["organizational"],
+            when: [
+              "organizational.summary",
+              "organizational.breakdown",
+              "organizational.distribution",
+              "organizational.plantilla",
+            ],
             kind: "fields",
             title: "Organizational Overview",
             fields: [

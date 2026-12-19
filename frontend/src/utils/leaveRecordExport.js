@@ -130,12 +130,28 @@ export function sortLeaveRecords(records = []) {
   });
 }
 
-const yearOf = (record) => {
+export const leaveRecordYear = (record) => {
   const fromPeriod = /^(\d{4})/.exec(safe(periodOf(record)));
   if (fromPeriod) return fromPeriod[1];
   const fromDate = /^(\d{4})-/.exec(recordDateOf(record));
   return fromDate ? fromDate[1] : "";
 };
+
+const yearOf = leaveRecordYear;
+
+// Every year that has at least one leave row, newest first. Used by the Leave
+// Record export's year selector.
+export function leaveRecordYears(records = []) {
+  return [...new Set((records || []).map(yearOf).filter(Boolean))]
+    .sort((left, right) => right.localeCompare(left));
+}
+
+// The rows that belong to one year, or every row for "all".
+export function leaveRecordsForYear(records = [], year = "all") {
+  if (!year || year === "all") return records || [];
+  const selectedYear = String(year);
+  return (records || []).filter((record) => yearOf(record) === selectedYear);
+}
 
 const round3 = (value) => Number(Number(value || 0).toFixed(3));
 
@@ -149,31 +165,39 @@ const balanceDelta = (record, prefix) =>
 
 // One table per year, oldest year first. Each table opens with the balance it
 // carries in from the earlier years, prints its rows with the running balance
-// in the order they appear, and closes with the year's total.
-export function leaveRecordTables(records = []) {
+// in the order they appear, and closes with the year's total. With `year`
+// given, only that year's table is returned, but the opening balance still
+// counts every earlier year.
+export function leaveRecordTables(records = [], year = "all") {
   const groups = new Map();
   for (const record of sortLeaveRecords(records)) {
-    const year = yearOf(record);
-    if (!groups.has(year)) groups.set(year, []);
-    groups.get(year).push(record);
+    const recordYear = yearOf(record);
+    if (!groups.has(recordYear)) groups.set(recordYear, []);
+    groups.get(recordYear).push(record);
   }
 
+  const selectedYear = year && year !== "all" ? String(year) : null;
   let running = { vl: 0, sl: 0 };
+  const tables = [];
 
-  return [...groups.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([year, rows]) => {
-      const opening = { ...running };
-      const entries = rows.map((record) => {
-        running = {
-          vl: round3(running.vl + balanceDelta(record, "vl")),
-          sl: round3(running.sl + balanceDelta(record, "sl")),
-        };
-        return { record, vlBalance: running.vl, slBalance: running.sl };
-      });
-
-      return { year, records: rows, entries, opening, closing: { ...running } };
+  for (const [recordYear, rows] of [...groups.entries()].sort(([left], [right]) =>
+    left.localeCompare(right)
+  )) {
+    const opening = { ...running };
+    const entries = rows.map((record) => {
+      running = {
+        vl: round3(running.vl + balanceDelta(record, "vl")),
+        sl: round3(running.sl + balanceDelta(record, "sl")),
+      };
+      return { record, vlBalance: running.vl, slBalance: running.sl };
     });
+
+    if (!selectedYear || recordYear === selectedYear) {
+      tables.push({ year: recordYear, records: rows, entries, opening, closing: { ...running } });
+    }
+  }
+
+  return tables;
 }
 
 const isIsoDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text);
@@ -943,14 +967,15 @@ export async function buildLeaveRecordPDF(
   templateBuffer,
   employee,
   records = [],
-  details = null
+  details = null,
+  { year = "all" } = {}
 ) {
   const pdfDoc = await PDFDocument.load(templateBuffer);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const values = { ...createLeaveRecordDetails(employee, records), ...(details || {}) };
-  const pageRows = layoutLeavePages(leaveRecordTables(records), font);
+  const pageRows = layoutLeavePages(leaveRecordTables(records, year), font);
 
   // The certification follows the last table, with one gap between them. It
   // only gets a page of its own when the table already reaches the printable
@@ -1230,9 +1255,9 @@ function addSignatureStyle(stylesXml, fontSourceIndex, ruledSourceIndex) {
   };
 }
 
-export function leaveRecordRowCount(records = []) {
+export function leaveRecordRowCount(records = [], year = "all") {
   // Year row, BALANCE line, the entries, then the year's total.
-  return leaveRecordTables(records).reduce(
+  return leaveRecordTables(records, year).reduce(
     (total, table) => total + 3 + table.entries.length,
     0
   );
@@ -1242,7 +1267,8 @@ export async function buildLeaveRecordXLSX(
   templateBuffer,
   employee,
   records = [],
-  details = null
+  details = null,
+  { year = "all" } = {}
 ) {
   const zip = await JSZip.loadAsync(templateBuffer);
   let xml = await zip.file(XLSX_SHEET_PATH).async("string");
@@ -1287,7 +1313,7 @@ export async function buildLeaveRecordXLSX(
   const rows = [];
   const merges = [];
 
-  for (const table of leaveRecordTables(records)) {
+  for (const table of leaveRecordTables(records, year)) {
     const first = rowNumber === XLSX_FIRST_ROW;
     rows.push(yearRowXml(rowNumber, table.year, yearStyles, { thickTop: first }));
     rowNumber += 1;
@@ -1389,7 +1415,7 @@ export function leaveRecordFileName(employee, ext) {
 export async function exportEmployeeLeaveRecordsPDF(
   employee,
   records = [],
-  { save = true, templateBytes = null, details = null } = {}
+  { save = true, templateBytes = null, details = null, year = "all" } = {}
 ) {
   if (!employee) {
     showError("No employee data available for export.", { key: "export" });
@@ -1398,7 +1424,7 @@ export async function exportEmployeeLeaveRecordsPDF(
 
   try {
     const buffer = templateBytes ?? (await fetchTemplateBuffer(LEAVE_RECORD_PDF_TEMPLATE));
-    const blob = await buildLeaveRecordPDF(buffer, employee, records, details);
+    const blob = await buildLeaveRecordPDF(buffer, employee, records, details, { year });
 
     if (save) {
       const saved = await savePDFBlob(blob, leaveRecordFileName(employee, "pdf"));
@@ -1416,7 +1442,7 @@ export async function exportEmployeeLeaveRecordsPDF(
 export async function exportEmployeeLeaveRecordsXLSX(
   employee,
   records = [],
-  { templateBytes = null, details = null } = {}
+  { templateBytes = null, details = null, year = "all" } = {}
 ) {
   if (!employee) {
     showError("No employee data available for export.", { key: "export" });
@@ -1425,7 +1451,7 @@ export async function exportEmployeeLeaveRecordsXLSX(
 
   try {
     const buffer = templateBytes ?? (await fetchTemplateBuffer(LEAVE_RECORD_XLSX_TEMPLATE));
-    const built = await buildLeaveRecordXLSX(buffer, employee, records, details);
+    const built = await buildLeaveRecordXLSX(buffer, employee, records, details, { year });
     const fileName = leaveRecordFileName(employee, "xlsx");
     saveBytes(built, fileName);
     return { bytes: built, fileName };
@@ -1439,10 +1465,10 @@ export async function exportEmployeeLeaveRecordsXLSX(
 export async function buildLeaveRecordXLSXPreview(
   employee,
   records = [],
-  { templateBytes = null, details = null } = {}
+  { templateBytes = null, details = null, year = "all" } = {}
 ) {
   const buffer = templateBytes ?? (await fetchTemplateBuffer(LEAVE_RECORD_XLSX_TEMPLATE));
-  const built = await buildLeaveRecordXLSX(buffer, employee, records, details);
+  const built = await buildLeaveRecordXLSX(buffer, employee, records, details, { year });
   const workbook = XLSX.read(built, { type: "array" });
   const name = workbook.SheetNames[0];
   const sheet = workbook.Sheets[name];
@@ -1452,7 +1478,7 @@ export async function buildLeaveRecordXLSXPreview(
     defval: "",
   });
   // The certification block closes the sheet, under the last table.
-  const end = 13 + leaveRecordRowCount(records) + 5;
+  const end = 13 + leaveRecordRowCount(records, year) + 5;
 
   return {
     sheets: [

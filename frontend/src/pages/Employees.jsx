@@ -70,6 +70,9 @@ import {
   exportEmployeeLeaveRecordsXLSX,
   buildLeaveRecordXLSXPreview,
   createLeaveRecordDetails,
+  leaveRecordYears,
+  leaveRecordYear,
+  leaveRecordsForYear,
   LEAVE_RECORD_DETAIL_FIELDS,
 } from "../utils/leaveRecordExport";
 import {
@@ -87,6 +90,7 @@ import {
   buildLeaveRecordSetXLSXPreview,
   exportLeaveRecordSetPDF,
   exportLeaveRecordSetXLSX,
+  leaveRecordSetForYear,
 } from "../utils/recordSetExport";
 import { fetchTemplateBuffer } from "../utils/templateXLSX";
 import { xlsxWorkbookPreview } from "../utils/xlsxPreview";
@@ -1073,6 +1077,9 @@ export default function EmployeesPage() {
   // like the service records and suspensions.
   const leaveRecordsCache = useRef(new Map());
   const leaveBalanceCache = useRef(new Map());
+  // The loaded ledgers, so the Leave Record year picker can tell which
+  // employees have rows for the chosen year.
+  const [leaveRecordsById, setLeaveRecordsById] = useState({});
 
   const loadLeaveRecords = useCallback(async (list, onProgress) => {
     let done = 0;
@@ -1124,7 +1131,18 @@ export default function EmployeesPage() {
       }),
     );
 
-    return Object.fromEntries(entries);
+    const loaded = Object.fromEntries(entries);
+    setLeaveRecordsById((previous) => {
+      let changed = false;
+      for (const [employeeId, records] of Object.entries(loaded)) {
+        if (previous[employeeId] !== records) {
+          changed = true;
+          break;
+        }
+      }
+      return changed ? { ...previous, ...loaded } : previous;
+    });
+    return loaded;
   }, []);
 
   // `list` is the employees the export covers — the picked ones for the
@@ -1267,6 +1285,62 @@ export default function EmployeesPage() {
   // the blank form.
   const [leaveRecordRecords, setLeaveRecordRecords] = useState([]);
   const [leaveRecordEdits, setLeaveRecordEdits] = useState(null);
+  // The Leave Record export year: "all" or a specific year found in the
+  // loaded ledgers. The options grow as the preview loads employees' rows.
+  const [leaveExportYear, setLeaveExportYear] = useState("all");
+  const [leaveExportYears, setLeaveExportYears] = useState([]);
+  const rememberLeaveYears = useCallback((recordsList) => {
+    const found = leaveRecordYears(recordsList);
+    if (!found.length) return;
+    setLeaveExportYears((previous) => {
+      const merged = [...new Set([...previous, ...found])].sort((left, right) =>
+        right.localeCompare(left),
+      );
+      return merged.join("|") === previous.join("|") ? previous : merged;
+    });
+  }, []);
+
+  // Picking a year never changes the picks on its own. If the new year is
+  // chosen, employees without rows in that year drop out of the selection;
+  // the user picks the rest with the Select All button.
+  const handleLeaveYearChange = useCallback(
+    (year) => {
+      const nextYear = year === "all" ? "all" : String(year);
+      setLeaveExportYear(nextYear);
+      if (nextYear === "all") return;
+      setExportEmployeeIds((current) =>
+        current.filter((employeeId) =>
+          (leaveRecordsById[employeeId] || []).some(
+            (record) => leaveRecordYear(record) === nextYear,
+          ),
+        ),
+      );
+    },
+    [leaveRecordsById],
+  );
+
+  const leaveExportEligibleIds = useMemo(() => {
+    if (
+      exportPreview?.categoryId !== "leave" ||
+      !leaveExportYear ||
+      leaveExportYear === "all"
+    ) {
+      return null;
+    }
+    const selectedYear = String(leaveExportYear);
+    return exportRoster
+      .filter((employee) =>
+        (leaveRecordsById[employee.employee_id] || []).some(
+          (record) => leaveRecordYear(record) === selectedYear,
+        ),
+      )
+      .map((employee) => employee.employee_id);
+  }, [
+    exportPreview?.categoryId,
+    exportRoster,
+    leaveRecordsById,
+    leaveExportYear,
+  ]);
 
   const leaveRecordPreviewKey = useMemo(
     () => previewSignature("leave", leaveRecordRecords),
@@ -1275,7 +1349,7 @@ export default function EmployeesPage() {
 
   const previewKey =
     exportPreview?.categoryId === "leave"
-      ? `${previewSignature("leave", previewEmployees)}|${leaveRecordPreviewKey}`
+      ? `${previewSignature("leave", previewEmployees)}|${leaveRecordPreviewKey}|${leaveExportYear}`
       : previewSignature(exportPreview?.categoryId, previewEmployees);
 
   // The Service Record details the HR officer may edit before the form is
@@ -1340,9 +1414,10 @@ export default function EmployeesPage() {
         return;
       }
 
-      // A new export starts with everyone in scope selected.
+      // A new export starts with no employee selected; the user picks people
+      // with the Select All button or one by one.
       setExportRoster(roster);
-      setExportEmployeeIds(roster.map((employee) => employee.employee_id));
+      setExportEmployeeIds([]);
 
       // The Full Plantilla and Summary exports also list the vacant plantilla items.
       if (categoryId === "full" || categoryId === "core") {
@@ -1361,13 +1436,21 @@ export default function EmployeesPage() {
         setServiceRecordDetails(createServiceRecordDetails(singleRecordEmployee));
       }
 
+      if (categoryId === "leave") {
+        setLeaveExportYear("all");
+        setLeaveExportYears([]);
+      }
+
       if (categoryId === "leave" && singleRecordEmployee) {
         // Start from the employee alone, then let the ledger supply the first
         // day of service once it loads (the preview key rebuilds the document).
         setLeaveRecordEdits(null);
         setLeaveRecordRecords([]);
         leaveRecordOf()
-          .then(({ records }) => setLeaveRecordRecords(records))
+          .then(({ records }) => {
+            setLeaveRecordRecords(records);
+            rememberLeaveYears(records);
+          })
           .catch(() => setLeaveRecordRecords([]));
       }
 
@@ -1434,22 +1517,37 @@ export default function EmployeesPage() {
       if (exportPreview?.categoryId === "leave") {
         if (singleRecordEmployee) {
           const { employee, records } = await leaveRecordOf();
+          rememberLeaveYears(records);
+          if (
+            leaveExportYear !== "all" &&
+            leaveRecordsForYear(records, leaveExportYear).length === 0
+          ) {
+            return {
+              empty: true,
+              message: `This employee has no leave records for ${leaveExportYear}. Pick another year or All years.`,
+            };
+          }
           return exportEmployeeLeaveRecordsPDF(employee, records, {
             save: false,
             details: leaveRecordDetails,
+            year: leaveExportYear,
           });
         }
 
         const limit = previewAll
           ? selectedExportEmployees.length
           : PREVIEW_FORM_LIMIT;
-        const shown = selectedExportEmployees.slice(0, limit);
-        const records = await loadLeaveRecords(shown, (done, total) =>
-          onProgress?.(done, total, "loading"),
+        // Load every selected ledger so the year list covers every selected
+        // employee, not only the first forms the preview draws.
+        const records = await loadLeaveRecords(
+          selectedExportEmployees,
+          (done, total) => onProgress?.(done, total, "loading"),
         );
+        rememberLeaveYears(Object.values(records).flat());
         return buildLeaveRecordSetPreview(selectedExportEmployees, records, {
           limit,
           onProgress,
+          year: leaveExportYear,
         });
       }
 
@@ -1519,6 +1617,8 @@ export default function EmployeesPage() {
       serviceRecordDetails,
       leaveRecordOf,
       leaveRecordDetails,
+      leaveExportYear,
+      rememberLeaveYears,
       loadServiceRecords,
       loadSuspensionHistory,
       loadLeaveRecords,
@@ -1550,18 +1650,32 @@ export default function EmployeesPage() {
     if (exportPreview?.categoryId === "leave") {
       if (singleRecordEmployee) {
         const { employee, records } = await leaveRecordOf();
+        rememberLeaveYears(records);
+        if (
+          leaveExportYear !== "all" &&
+          leaveRecordsForYear(records, leaveExportYear).length === 0
+        ) {
+          return {
+            empty: true,
+            message: `This employee has no leave records for ${leaveExportYear}. Pick another year or All years.`,
+          };
+        }
         return buildLeaveRecordXLSXPreview(employee, records, {
           details: leaveRecordDetails,
+          year: leaveExportYear,
         });
       }
 
-      const records = await loadLeaveRecords(
-        selectedExportEmployees.slice(0, PREVIEW_FORM_LIMIT),
-      );
+      const records = await loadLeaveRecords(selectedExportEmployees);
+      rememberLeaveYears(Object.values(records).flat());
       const result = await buildLeaveRecordSetXLSXPreview(
         selectedExportEmployees,
         records,
+        { year: leaveExportYear },
       );
+      if (result?.empty) {
+        return { empty: true, message: result.message };
+      }
       return result
         ? { ...workbookSheetsPreview(result.bytes), note: result.note }
         : null;
@@ -1603,6 +1717,8 @@ export default function EmployeesPage() {
     serviceRecordDetails,
     leaveRecordOf,
     leaveRecordDetails,
+    leaveExportYear,
+    rememberLeaveYears,
     loadServiceRecords,
     loadSuspensionHistory,
     loadLeaveRecords,
@@ -1648,27 +1764,56 @@ export default function EmployeesPage() {
     if (exportPreview?.categoryId === "leave") {
       if (singleRecordEmployee) {
         const { employee, records } = await leaveRecordOf();
+        rememberLeaveYears(records);
+        if (
+          leaveExportYear !== "all" &&
+          leaveRecordsForYear(records, leaveExportYear).length === 0
+        ) {
+          showError(
+            `This employee has no leave records for ${leaveExportYear}.`,
+            { key: "export" },
+          );
+          return null;
+        }
 
         if (format === "pdf") {
           return await exportEmployeeLeaveRecordsPDF(employee, records, {
             details: leaveRecordDetails,
+            year: leaveExportYear,
           });
         }
         if (format === "xlsx") {
           return await exportEmployeeLeaveRecordsXLSX(employee, records, {
             details: leaveRecordDetails,
+            year: leaveExportYear,
           });
         }
         return null;
       }
 
       const records = await loadLeaveRecords(selectedExportEmployees);
+      rememberLeaveYears(Object.values(records).flat());
+      if (
+        leaveExportYear !== "all" &&
+        leaveRecordSetForYear(selectedExportEmployees, records, leaveExportYear)
+          .employees.length === 0
+      ) {
+        showError(
+          `No selected employee has leave records for ${leaveExportYear}.`,
+          { key: "export" },
+        );
+        return null;
+      }
 
       if (format === "pdf") {
-        return await exportLeaveRecordSetPDF(selectedExportEmployees, records);
+        return await exportLeaveRecordSetPDF(selectedExportEmployees, records, {
+          year: leaveExportYear,
+        });
       }
       if (format === "xlsx") {
-        return await exportLeaveRecordSetXLSX(selectedExportEmployees, records);
+        return await exportLeaveRecordSetXLSX(selectedExportEmployees, records, {
+          year: leaveExportYear,
+        });
       }
       return null;
     }
@@ -2112,6 +2257,13 @@ export default function EmployeesPage() {
                 previewKey={previewKey}
                 buildPdf={buildExportPreviewPdf}
                 buildXlsxPreview={buildExportPreviewXlsx}
+                leaveYear={exportPreview.categoryId === "leave" ? leaveExportYear : "all"}
+                onLeaveYearChange={
+                  exportPreview.categoryId === "leave" ? handleLeaveYearChange : null
+                }
+                leaveYearOptions={
+                  exportPreview.categoryId === "leave" ? leaveExportYears : []
+                }
                 onDownload={{
                   pdf: () => downloadExportPreview("pdf"),
                   xlsx: () => downloadExportPreview("xlsx"),
@@ -2130,6 +2282,20 @@ export default function EmployeesPage() {
                         employees: exportRoster,
                         selectedIds: exportEmployeeIds,
                         onSelectedIdsChange: setExportEmployeeIds,
+                        eligibleIds:
+                          exportPreview.categoryId === "leave"
+                            ? leaveExportEligibleIds
+                            : null,
+                        restrictionNote:
+                          exportPreview.categoryId === "leave" &&
+                          leaveExportYear !== "all"
+                            ? `Only employees with leave records in ${leaveExportYear} can be selected.`
+                            : undefined,
+                        ineligibleHint:
+                          exportPreview.categoryId === "leave" &&
+                          leaveExportYear !== "all"
+                            ? `No leave records in ${leaveExportYear}`
+                            : undefined,
                       }
                     : null
                 }

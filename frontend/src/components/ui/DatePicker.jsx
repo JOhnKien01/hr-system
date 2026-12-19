@@ -731,18 +731,35 @@ useEffect(() => {
             const anchorRect = anchor.getBoundingClientRect();
             const popupRect = popup.getBoundingClientRect();
             const viewportPadding = 12;
-            const gap = 0;
-            const spaceBelow = window.innerHeight - anchorRect.bottom - gap;
-            const spaceAbove = anchorRect.top - gap;
-            const fitsBelow = spaceBelow >= popupRect.height;
-            const canOpenAbove = forceBelow
-                ? false
-                : (spaceAbove >= popupRect.height || spaceAbove > spaceBelow);
-            const top = canOpenAbove
+            // Gap kept by the position itself (not CSS margin, which would
+            // shift an above-opening popup down over its own input).
+            const gap = 8;
+            const spaceBelow =
+                window.innerHeight - anchorRect.bottom - gap - viewportPadding;
+            const spaceAbove = anchorRect.top - gap - viewportPadding;
+
+            // Open below when it fits, then above when it fits, otherwise on
+            // the side with more space. The popup never covers its input on
+            // the chosen side.
+            let openAbove;
+            if (forceBelow) {
+                openAbove = false;
+            } else if (spaceBelow >= popupRect.height) {
+                openAbove = false;
+            } else if (spaceAbove >= popupRect.height) {
+                openAbove = true;
+            } else {
+                openAbove = spaceAbove > spaceBelow;
+            }
+
+            const top = openAbove
                 ? Math.max(viewportPadding, anchorRect.top - popupRect.height - gap)
                 : Math.min(
                     anchorRect.bottom + gap,
-                    Math.max(viewportPadding, window.innerHeight - popupRect.height - viewportPadding),
+                    Math.max(
+                        viewportPadding,
+                        window.innerHeight - popupRect.height - viewportPadding,
+                    ),
                 );
             const left = Math.min(
                 Math.max(viewportPadding, anchorRect.left),

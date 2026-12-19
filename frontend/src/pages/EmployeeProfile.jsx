@@ -72,6 +72,8 @@ import {
   exportEmployeeLeaveRecordsXLSX,
   buildLeaveRecordXLSXPreview,
   createLeaveRecordDetails,
+  leaveRecordYears,
+  leaveRecordsForYear,
   LEAVE_RECORD_DETAIL_FIELDS,
 } from "../utils/leaveRecordExport";
 import {
@@ -265,6 +267,12 @@ const [promoting, setPromoting] = useState(false);
   // Leave records are fetched on demand when the Leave Records export opens,
   // because the profile's leave tab owns its own ledger request.
   const [leaveRecords, setLeaveRecords] = useState(null);
+  // The Leave Record export year: "all" or a specific year from the ledger.
+  const [leaveExportYear, setLeaveExportYear] = useState("all");
+  const leaveExportYearOptions = useMemo(
+    () => leaveRecordYears(leaveRecords || []),
+    [leaveRecords],
+  );
   // The ledger endpoint answers for a single year (the newest when no year is
   // asked for), but it returns every year in recordsByYear - so the export can
   // print one table per year, old years included, from one request.
@@ -289,7 +297,9 @@ const [promoting, setPromoting] = useState(false);
     [leaveRecords],
   );
   const exportPreviewKey =
-    exportTarget === "leave" ? leaveRecordPreviewKey : serviceRecordPreviewKey;
+    exportTarget === "leave"
+      ? `${leaveRecordPreviewKey}|${leaveExportYear}`
+      : serviceRecordPreviewKey;
   const [openAddServiceRecord, setOpenAddServiceRecord] = useState(false);
 
   useEffect(() => {
@@ -1330,9 +1340,20 @@ const [promoting, setPromoting] = useState(false);
     }
 
     if (exportTarget === "leave") {
-      return exportEmployeeLeaveRecordsPDF(employeeData, leaveRecords || [], {
+      const records = leaveRecords || [];
+      if (
+        leaveExportYear !== "all" &&
+        leaveRecordsForYear(records, leaveExportYear).length === 0
+      ) {
+        return {
+          empty: true,
+          message: `This employee has no leave records for ${leaveExportYear}. Pick another year or All years.`,
+        };
+      }
+      return exportEmployeeLeaveRecordsPDF(employeeData, records, {
         save: false,
         details: leaveRecordDetails,
+        year: leaveExportYear,
       });
     }
 
@@ -1349,6 +1370,7 @@ const [promoting, setPromoting] = useState(false);
     serviceRecords,
     leaveRecords,
     leaveRecordDetails,
+    leaveExportYear,
     suspensionHistory,
     serviceRecordDetails,
   ]);
@@ -1374,8 +1396,19 @@ const [promoting, setPromoting] = useState(false);
     }
 
     if (exportTarget === "leave") {
-      return buildLeaveRecordXLSXPreview(employeeData, leaveRecords || [], {
+      const records = leaveRecords || [];
+      if (
+        leaveExportYear !== "all" &&
+        leaveRecordsForYear(records, leaveExportYear).length === 0
+      ) {
+        return {
+          empty: true,
+          message: `This employee has no leave records for ${leaveExportYear}. Pick another year or All years.`,
+        };
+      }
+      return buildLeaveRecordXLSXPreview(employeeData, records, {
         details: leaveRecordDetails,
+        year: leaveExportYear,
       });
     }
 
@@ -1391,6 +1424,7 @@ const [promoting, setPromoting] = useState(false);
     serviceRecords,
     leaveRecords,
     leaveRecordDetails,
+    leaveExportYear,
     suspensionHistory,
     serviceRecordDetails,
   ]);
@@ -1782,8 +1816,18 @@ const [promoting, setPromoting] = useState(false);
 
   const handleExportLeavePDF = async () => {
     const records = leaveRecords ?? (await fetchLeaveRecords());
+    if (
+      leaveExportYear !== "all" &&
+      leaveRecordsForYear(records, leaveExportYear).length === 0
+    ) {
+      showError(`This employee has no leave records for ${leaveExportYear}.`, {
+        key: "export",
+      });
+      return null;
+    }
     const blob = await exportEmployeeLeaveRecordsPDF(employeeData, records, {
       details: leaveRecordDetails,
+      year: leaveExportYear,
     });
     if (!blob) return null;
 
@@ -1792,8 +1836,18 @@ const [promoting, setPromoting] = useState(false);
 
   const handleExportLeaveXLSX = async () => {
     const records = leaveRecords ?? (await fetchLeaveRecords());
+    if (
+      leaveExportYear !== "all" &&
+      leaveRecordsForYear(records, leaveExportYear).length === 0
+    ) {
+      showError(`This employee has no leave records for ${leaveExportYear}.`, {
+        key: "export",
+      });
+      return null;
+    }
     const result = await exportEmployeeLeaveRecordsXLSX(employeeData, records, {
       details: leaveRecordDetails,
+      year: leaveExportYear,
     });
     if (!result) return null;
 
@@ -1922,7 +1976,10 @@ const [promoting, setPromoting] = useState(false);
           }}
           onDelete={handleDelete}
           onArchive={handleArchive}
-          onOpenExport={setExportTarget}
+          onOpenExport={(target) => {
+            if (target === "leave") setLeaveExportYear("all");
+            setExportTarget(target);
+          }}
           actionsDisabled={Boolean(editingBox)}
           promoteDisabled={serviceRecords !== null && serviceRecords.length === 0}
           onAddServiceRecord={handleAddServiceRecord}
@@ -2491,6 +2548,9 @@ const [promoting, setPromoting] = useState(false);
           buildXlsxPreview={buildExportPreviewXlsx}
           previewKey={exportPreviewKey}
           onDownload={exportHandlers[exportTarget]}
+          leaveYear={exportTarget === "leave" ? leaveExportYear : "all"}
+          onLeaveYearChange={exportTarget === "leave" ? setLeaveExportYear : null}
+          leaveYearOptions={exportTarget === "leave" ? leaveExportYearOptions : []}
           details={
             // The Service Record details are part of both documents: the
             // Service Record export, and the All Data export (its Service

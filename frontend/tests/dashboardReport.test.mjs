@@ -2028,7 +2028,10 @@ test("the PDF prints the Vacant legend indicator with its total and percentage",
 });
 
 test("the main Organizational Overview checkbox toggles the whole section", () => {
-  assert.equal(sectionFor("organizational").children, undefined);
+  assert.ok(
+    sectionFor("organizational").children?.length > 0,
+    "the section offers its parts as checklist choices",
+  );
 
   const state = {
     ...STATE,
@@ -2056,6 +2059,24 @@ test("the main Organizational Overview checkbox toggles the whole section", () =
   assert.deepEqual(off.blocks.map((item) => item.kind), ["title"]);
 });
 
+test("choosing only Breakdown by Position Level prints just that block", () => {
+  const report = buildOverviewReport(
+    {
+      ...STATE,
+      organizational: ORG_VIEW,
+      levelUnitCode: "LTO",
+    },
+    { now: NOW, sections: ["organizational.breakdown"] },
+  );
+
+  assert.ok(block(report, "table", "Breakdown by Position Level"));
+  assert.equal(block(report, "doughnut", "Distribution by Position Level"), undefined);
+  assert.equal(block(report, "fields", "Organizational Overview"), undefined);
+  assert.equal(block(report, "stats", "Plantilla Item Counts"), undefined);
+  assert.equal(block(report, "table", "Organizational Units List"), undefined);
+  assert.equal(block(report, "table", "Plantilla Items (LTO)"), undefined);
+});
+
 test("an unavailable organizational unit prints a message instead of blank figures", () => {
   const report = buildOverviewReport(STATE, { now: NOW });
   assert.deepEqual(block(report, "fields", "Organizational Overview").fields, [
@@ -2081,8 +2102,9 @@ test("the export dialog wires the breakdown unit picker", () => {
   assert.match(dashboard, /setExportOrgLevelCode\("ALL"\)/);
   assert.match(dashboard, /All Organizational Units/);
   assert.ok(
-    !OVERVIEW_SECTION_KEYS.some((key) => key.startsWith("organizational.")),
-    "the old sub-checkbox keys are gone",
+    OVERVIEW_SECTION_KEYS.includes("organizational.breakdown") &&
+      OVERVIEW_SECTION_KEYS.includes("organizational.distribution"),
+    "the position-level breakdown and distribution are checklist choices",
   );
 });
 

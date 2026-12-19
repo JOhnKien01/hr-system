@@ -46,7 +46,6 @@ import { getContractEmployees } from "../api/contractApi";
 import { buildRetirementRows } from "../utils/retirement";
 import { formatPercent } from "../utils/organizationalUnits";
 import {
-  DEFAULT_OVERVIEW_SECTIONS,
   OVERVIEW_SECTIONS,
   exportOverviewPDF,
   getGenderColor,
@@ -243,12 +242,12 @@ export default function Dashboard() {
   // that dialog, which is also where the file is built.
   const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
 
-  // Which dashboard sections the exported report carries. Every option —
-  // categories and their nested details — starts checked, so a new export is
-  // the complete report; the dialog edits the list and both the preview and
-  // the download follow it. Manual changes last until the dialog is reopened
-  // for another export.
-  const [exportSections, setExportSections] = useState(DEFAULT_OVERVIEW_SECTIONS);
+  // Which dashboard sections the exported report carries. A new export starts
+  // with nothing checked; the user picks sections with Select All or one by
+  // one. The dialog edits the list and both the preview and the download
+  // follow it. Manual changes last until the dialog is reopened for another
+  // export.
+  const [exportSections, setExportSections] = useState([]);
   // The single Organizational Overview selector: ALL or a unit code.
   const [exportOrgLevelCode, setExportOrgLevelCode] = useState("ALL");
 
@@ -328,7 +327,7 @@ export default function Dashboard() {
   // Every export re-reads the roster, so the report cannot go stale after an
   // employee is added or after the directory loaded only its first page.
   const openExportPreview = () => {
-    setExportSections(DEFAULT_OVERVIEW_SECTIONS);
+    setExportSections([]);
     setExportOrgLevelCode("ALL");
     setBirthdayExportMonth(new Date().getMonth());
     setExportPreviewOpen(true);

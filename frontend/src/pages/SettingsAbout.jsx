@@ -6,6 +6,16 @@ import {
   SettingsPageHeader,
   SettingsSection,
 } from "../components/settings/SettingsBlocks";
+import BugReportSection from "../components/settings/BugReportSection";
+import {
+  applyUpdateCheckResult,
+  cancelActiveDownload,
+  describeSpaceProblem,
+  formatSpace,
+  installDownloadedUpdate,
+  startDownload,
+  useUpdateDownload,
+} from "../utils/updateDownloadStore";
 import "../styles/pages/Settings.css";
 
 // Version comes from the project configuration; only show it when it is a
@@ -21,62 +31,38 @@ function formatDate(value) {
   }
 }
 
-function formatSpace(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  return `${Math.ceil(bytes / (1024 ** 2))} MB`;
-}
-
-function describeSpaceProblem(space) {
-  if (!space || space.enough) return "";
-  const parts = [];
-  if (space.installFreeBytes != null && space.installFreeBytes < space.installRequiredBytes) {
-    parts.push(`drive ${space.installDrive} needs about ${formatSpace(space.installRequiredBytes)} free for the installation, but only ${formatSpace(space.installFreeBytes)} is free`);
-  }
-  if (!space.sameDrive && space.downloadFreeBytes != null && space.downloadFreeBytes < space.downloadRequiredBytes) {
-    parts.push(`drive ${space.downloadDrive} needs about ${formatSpace(space.downloadRequiredBytes)} free for the downloaded setup file, but only ${formatSpace(space.downloadFreeBytes)} is free`);
-  }
-  if (!parts.length) return "Not enough free space for this update. Free up some space and try again.";
-  return `Not enough free space: ${parts.join("; ")}. Free up space on that drive, then try again.`;
-}
-
 export default function SettingsAbout() {
   const isDesktop =
     typeof window !== "undefined" &&
     window.desktopAPI &&
     typeof window.desktopAPI.checkForUpdates === "function";
 
+  const {
+    updateResult,
+    downloading,
+    progress: downloadProgress,
+    downloadedPath,
+    downloadVerified,
+    downloadError,
+    downloadNotice,
+    canceling,
+    installing,
+  } = useUpdateDownload();
+
   const [currentVersion, setCurrentVersion] = useState(APP_VERSION);
   const [checking, setChecking] = useState(false);
-  const [updateResult, setUpdateResult] = useState(null);
   const [checkError, setCheckError] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState(0);
-  const [downloadedPath, setDownloadedPath] = useState(null);
-  const [downloadVerified, setDownloadVerified] = useState(null);
-  const [downloadError, setDownloadError] = useState("");
-  const [downloadNotice, setDownloadNotice] = useState("");
-  const [canceling, setCanceling] = useState(false);
   const [confirmInstall, setConfirmInstall] = useState(false);
-  const [installing, setInstalling] = useState(false);
-  const downloadTokenRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const autoOpenedRef = useRef(false);
 
-  const cancelActiveDownload = () => {
-    const token = downloadTokenRef.current;
-    const api = window.desktopAPI;
-    if (token && api && typeof api.cancelDownload === "function") {
-      try { api.cancelDownload(token).catch(() => {}); } catch {}
-    }
-  };
-
+  // Closing the modal only hides it. A running download keeps going in the
+  // shell, and the update button on this page shows its progress.
   const closeUpdateModal = () => {
     if (installing) return;
-    cancelActiveDownload();
     setConfirmInstall(false);
     setUpdateModalOpen(false);
   };
@@ -89,15 +75,6 @@ export default function SettingsAbout() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [updateModalOpen, installing]);
-
-  // Leaving this page while a download is running cancels it in the shell.
-  useEffect(() => () => {
-    const token = downloadTokenRef.current;
-    const api = window.desktopAPI;
-    if (token && api && typeof api.cancelDownload === "function") {
-      try { api.cancelDownload(token).catch(() => {}); } catch {}
-    }
-  }, []);
 
   useEffect(() => {
     const api = window.desktopAPI;
@@ -114,19 +91,16 @@ export default function SettingsAbout() {
       setCheckError("Update check is only available in the desktop app.");
       return;
     }
+    if (downloading || installing) {
+      setUpdateModalOpen(true);
+      return;
+    }
     setChecking(true);
     setCheckError("");
-    setUpdateResult(null);
-    setDownloadedPath(null);
-    setDownloadVerified(null);
-    setDownloadError("");
-    setDownloadNotice("");
     setConfirmInstall(false);
-    setInstalling(false);
-    setDownloadProgress(0);
     try {
       const res = await api.checkForUpdates();
-      setUpdateResult(res || null);
+      applyUpdateCheckResult(res);
       setCheckedAt(new Date().toLocaleString());
       if (res) setUpdateModalOpen(true);
     } catch (e) {
@@ -140,17 +114,14 @@ export default function SettingsAbout() {
   useEffect(() => {
     if (!location.state || !location.state.openUpdate || autoOpenedRef.current) return;
     autoOpenedRef.current = true;
-    handleCheckUpdates();
+    if (updateResult) setUpdateModalOpen(true);
+    else handleCheckUpdates();
     navigate("/settings/about", { replace: true, state: {} });
   }, [location.state]);
 
   const handleDownload = async () => {
     const api = window.desktopAPI;
-    setDownloadError("");
-    setDownloadNotice("");
-    setConfirmInstall(false);
-    setDownloadedPath(null);
-    setDownloadVerified(null);
+    setCheckError("");
     if (!api || typeof api.downloadUpdate !== "function" || !updateResult?.downloadUrl) {
       const url = updateResult?.url;
       if (!url) return;
@@ -162,95 +133,16 @@ export default function SettingsAbout() {
       }
       return;
     }
-    // Check free space again right before downloading in case the disk filled up
-    // after the update check.
-    if (typeof api.getUpdateSpace === "function") {
-      try {
-        const space = await api.getUpdateSpace(updateResult.assetSize);
-        if (space) {
-          setUpdateResult((prev) => (prev ? { ...prev, space } : prev));
-          if (!space.enough) {
-            setDownloadError(describeSpaceProblem(space));
-            return;
-          }
-        }
-      } catch {}
-    }
-    const token = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
-      ? crypto.randomUUID()
-      : `dl-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    downloadTokenRef.current = token;
-    setDownloading(true);
-    setCanceling(false);
-    setDownloadProgress(0);
-    const unsub = typeof api.onUpdateProgress === "function"
-      ? api.onUpdateProgress((p) => {
-          if (!p || p.token !== token) return;
-          if (p.total) setDownloadProgress(Math.round((p.received / p.total) * 100));
-        })
-      : null;
-    try {
-      const res = await api.downloadUpdate(updateResult.downloadUrl, updateResult.assetName, updateResult.assetDigest, token);
-      if (res && res.ok) {
-        setDownloadedPath(res.path);
-        setDownloadVerified(Boolean(res.verified));
-      } else if (res && res.canceled) {
-        setDownloadProgress(0);
-        setDownloadNotice("Download canceled.");
-      } else setDownloadError((res && res.error) || "Download failed.");
-    } catch (e) {
-      setDownloadError(e?.message || "Download failed.");
-    } finally {
-      setDownloading(false);
-      setCanceling(false);
-      if (downloadTokenRef.current === token) downloadTokenRef.current = null;
-      if (typeof unsub === "function") unsub();
-    }
+    await startDownload(updateResult);
   };
 
   const handleCancelDownload = async () => {
-    const api = window.desktopAPI;
-    const token = downloadTokenRef.current;
-    if (!token || !api || typeof api.cancelDownload !== "function") return;
-    setCanceling(true);
-    try {
-      await api.cancelDownload(token);
-    } catch (e) {
-      setCanceling(false);
-      setDownloadError(e?.message || "Could not cancel the download.");
-    }
+    await cancelActiveDownload();
   };
 
   const handleInstallUpdate = async () => {
-    const api = window.desktopAPI;
-    if (!downloadedPath || !api || typeof api.installUpdate !== "function") return;
-    setDownloadError("");
-    // Check free space again before setup starts.
-    if (typeof api.getUpdateSpace === "function") {
-      try {
-        const space = await api.getUpdateSpace(updateResult?.assetSize);
-        if (space) {
-          setUpdateResult((prev) => (prev ? { ...prev, space } : prev));
-          if (!space.enough) {
-            setConfirmInstall(false);
-            setDownloadError(describeSpaceProblem(space));
-            return;
-          }
-        }
-      } catch {}
-    }
+    await installDownloadedUpdate();
     setConfirmInstall(false);
-    setInstalling(true);
-    try {
-      const res = await api.installUpdate(downloadedPath);
-      if (!res || !res.ok) {
-        setInstalling(false);
-        setDownloadError((res && res.error) || "Install failed.");
-      }
-    } catch (e) {
-      setInstalling(false);
-      setDownloadError(e?.message || "Install failed.");
-    }
   };
 
   const spaceOk = !updateResult?.space || updateResult.space.enough;
@@ -288,18 +180,56 @@ export default function SettingsAbout() {
       <SettingsSection
         icon={<RefreshCw size={16} />}
         title="Updates"
-        description="Check GitHub for a newer release. Download it here (you can cancel anytime), then install it from this window."
+        description="Check GitHub for a newer release. Download it here; the download keeps running if you close this window. After it finishes, install it from this window."
       >
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
             className="settings-save-btn"
             onClick={handleCheckUpdates}
-            disabled={checking || !isDesktop}
+            disabled={checking || !isDesktop || downloading || installing || canceling}
             title={!isDesktop ? "Only available in the desktop app" : undefined}
           >
             {checking ? "Checking…" : "Check for updates"}
           </button>
+          {updateResult && updateResult.updateAvailable && (
+            downloading ? (
+              <button
+                type="button"
+                className="settings-save-btn"
+                onClick={() => setUpdateModalOpen(true)}
+              >
+                {`Downloading… ${downloadProgress}%`}
+              </button>
+            ) : installing ? (
+              <button type="button" className="settings-save-btn" disabled>
+                Installing…
+              </button>
+            ) : downloadedPath ? (
+              <button
+                type="button"
+                className="settings-save-btn"
+                onClick={() => {
+                  setUpdateModalOpen(true);
+                  setConfirmInstall(true);
+                }}
+                disabled={!spaceOk}
+                title={!spaceOk ? "Not enough free space for this update" : undefined}
+              >
+                Install update
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="settings-save-btn"
+                onClick={handleDownload}
+                disabled={!spaceOk}
+                title={!spaceOk ? "Not enough free space for this update" : undefined}
+              >
+                Download update
+              </button>
+            )
+          )}
           {checkedAt && (
             <span style={{ fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
               Last checked: {checkedAt}
@@ -314,6 +244,12 @@ export default function SettingsAbout() {
         )}
 
         {checkError && <SettingsNotice tone="error">{checkError}</SettingsNotice>}
+        {downloadError && !updateModalOpen && (
+          <SettingsNotice tone="error">{downloadError}</SettingsNotice>
+        )}
+        {downloadNotice && !updateModalOpen && !downloading && (
+          <SettingsNotice tone="info">{downloadNotice}</SettingsNotice>
+        )}
 
         {updateModalOpen && updateResult && (
           <div
@@ -426,7 +362,7 @@ export default function SettingsAbout() {
                   </div>
                 )}
                 <p style={{ marginTop: "8px", fontSize: "12px", color: "var(--text-muted, #5d6b7e)" }}>
-                  Next: click Download update. You can cancel the download while it runs. After it finishes, click Install now. Setup installs the update over the existing installation (your database is kept), then offers to launch DOTr HRIS again. Database migrations run automatically when the backend restarts, so no manual migration step is needed.
+                  Next: click Download update. You can close this window while it downloads; the download keeps running and you can open this window again to see progress. You can cancel the download while it runs. After it finishes, click Install now. Setup installs the update over the existing installation (your database is kept), then offers to launch DOTr HRIS again. Database migrations run automatically when the backend restarts, so no manual migration step is needed.
                 </p>
               </div>
               <div
@@ -516,6 +452,8 @@ export default function SettingsAbout() {
           </div>
         )}
       </SettingsSection>
+
+      <BugReportSection />
     </div>
   );
 }
