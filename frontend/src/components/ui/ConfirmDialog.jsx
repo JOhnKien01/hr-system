@@ -101,7 +101,7 @@ export default function ConfirmDialog({
   return createPortal(
     // Confirmation dialogs belong to the form they confirm and are fixed
     // Light Mode like the form itself.
-    <div className="confirm-overlay force-light-theme" onMouseDown={onCancel}>
+    <div className="confirm-overlay" onMouseDown={onCancel}>
       <div
         ref={modalRef}
         className="confirm-modal"

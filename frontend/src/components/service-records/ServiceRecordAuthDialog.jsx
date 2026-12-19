@@ -105,7 +105,7 @@ export default function ServiceRecordAuthDialog({ open, action, onVerified, onCa
 
   return createPortal(
     <div
-      className="confirm-overlay force-light-theme"
+      className="confirm-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !submitting) onCancel?.();
       }}

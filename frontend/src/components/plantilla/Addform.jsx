@@ -379,7 +379,7 @@ const today = formatToday();
   if (!dropdowns) {
     return createPortal(
       // Fixed Light Mode: the Add form never follows a dark app theme.
-      <div className="overlay force-light-theme" onClick={onClose}>
+      <div className="overlay" onClick={onClose}>
         <div className="modal" onClick={(event) => event.stopPropagation()}>
           <div className="modal-header">
             <div className="form-header">
@@ -421,7 +421,7 @@ const today = formatToday();
 
   return createPortal(
     // Fixed Light Mode: the Add form never follows a dark app theme.
-    <div className="overlay force-light-theme" onClick={onClose}>
+    <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div className="form-header">

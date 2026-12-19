@@ -619,6 +619,45 @@
     }
 }
 
+/* ==========================================
+   DARK THEME
+   Lock screen fields, disabled button and success state on the dark card.
+========================================== */
+
+:root[data-theme="dark"] .security-passcode-input {
+    border-color: var(--border-color);
+    background: var(--input-bg);
+}
+
+:root[data-theme="dark"] .security-passcode-input:focus {
+    background: var(--input-bg);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+:root[data-theme="dark"] .pin-box:hover:not(:disabled) {
+    background: var(--input-bg);
+}
+
+:root[data-theme="dark"] .security-passcode-toggle:hover:not(:disabled) {
+    background: var(--hover-bg);
+}
+
+:root[data-theme="dark"] .security-passcode-primary:disabled {
+    background: #25344d;
+    color: #8fa3bd;
+    opacity: 1;
+    filter: none;
+}
+
+:root[data-theme="dark"] .security-passcode-success .security-passcode-icon {
+    background: #123524;
+    color: #4ade80;
+}
+
+:root[data-theme="dark"] .security-passcode-success .security-passcode-header h1 {
+    color: #4ade80;
+}
+
 /* Settings > Security */
 .settings-security-grid {
     display: grid;
@@ -783,8 +822,8 @@
 
 .settings-security-primary-btn:disabled {
     cursor: not-allowed;
-    background: #cbd5e1;
-    color: #475569;
+    background: var(--disabled-bg);
+    color: var(--disabled-text);
 }
 
 .settings-security-save-hint {

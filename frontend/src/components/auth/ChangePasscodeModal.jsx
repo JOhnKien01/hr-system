@@ -226,7 +226,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
 
   return createPortal(
     <div
-      className="confirm-overlay force-light-theme"
+      className="confirm-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) dismiss();
       }}

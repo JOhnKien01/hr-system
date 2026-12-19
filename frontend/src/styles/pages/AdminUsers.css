@@ -271,9 +271,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--border, #e2e8f0);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: var(--surface-muted, #f8fafc);
+  background: var(--bg-tertiary);
 }
 .admin-permission-collapsed-page {
   display: grid;
@@ -295,11 +295,11 @@
   font-weight: 600;
   border-radius: 999px;
   background: var(--primary-soft, #dbeafe);
-  color: var(--primary, #1d4ed8);
+  color: var(--primary-color);
   white-space: nowrap;
 }
 .admin-permission-badge--none {
-  background: var(--surface-muted, #f1f5f9);
+  background: var(--bg-tertiary);
   color: var(--text-muted, #64748b);
 }
 .admin-permission-page-label {
@@ -488,6 +488,7 @@
      the drawer's z-index: 1000, or it ties with the navbar layer and paints
      over the account dropdown. */
   z-index: auto;
+  overflow: hidden;
 }
 .admin-drawer {
   position: fixed;
@@ -503,6 +504,7 @@
   z-index: 1000;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   animation: adminModalIn 0.18s ease-out;
 }
 @keyframes adminModalIn {
@@ -525,7 +527,7 @@
   gap: 16px;
   /* Same 24px side padding as .admin-main, so the title lines up with
      the left edge of the users table card below it. */
-  padding: 8px 24px 16px;
+  padding: 8px 24px 0;
   background: transparent;
   border-bottom: none;
   box-shadow: none;
@@ -545,7 +547,7 @@
 .admin-logout-btn:hover, .admin-refresh-btn:hover { border-color: var(--primary-color, #2563eb); color: var(--primary-color, #2563eb); }
 .admin-refresh-btn:disabled, .admin-delete-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.admin-main { width: 100%; max-width: 100%; margin: 0; padding: 24px; }
+.admin-main { width: 100%; max-width: 100%; margin: 0; padding: 0 24px 24px; }
 /* No surface of its own: the page background shows through around the cards
    and the toolbar. */
 .admin-card {
@@ -753,4 +755,36 @@
   .admin-header-right { justify-content: space-between; }
   .admin-main { padding: 16px; }
   .admin-card-head { flex-direction: column; align-items: stretch; }
+}
+/* ==========================================
+   DARK THEME
+========================================== */
+:root[data-theme="dark"] .admin-pill {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+:root[data-theme="dark"] .admin-pill-admin {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+:root[data-theme="dark"] .admin-pill-status-active {
+  background: var(--success-bg);
+  color: var(--success-color);
+}
+:root[data-theme="dark"] .admin-pill-status-inactive {
+  background: var(--danger-bg);
+  color: var(--danger-color);
+}
+:root[data-theme="dark"] .admin-pill-status-pending_verification,
+:root[data-theme="dark"] .admin-pill-nopw {
+  background: var(--warning-bg);
+  color: var(--warning-color);
+}
+:root[data-theme="dark"] .admin-delete-btn {
+  background: var(--bg-secondary);
+  color: var(--danger-color);
+  border-color: var(--danger-color);
+}
+:root[data-theme="dark"] .admin-delete-btn:hover:not(:disabled) {
+  background: var(--danger-bg);
 }

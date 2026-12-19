@@ -1,5 +1,51 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Export preview modal follows the Dark theme
+
+- **Module:** `frontend/src/components/ui/ExportPreviewModal.jsx`; docs — `CHANGELOG.md`.
+- **Summary:** removed the forced light surface so the modal chrome uses Dark theme tokens. The printable sheet keeps its white paper background.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Modals follow the Dark theme
+
+- **Module:** 19 modal/form components under `frontend/src/components` (removed `force-light-theme`); `frontend/src/styles/global.css` keeps the fixed light surface for export and certificate previews.
+- **Summary:** confirmation, add/edit, security, promote, suspension, leave date, position and service-record modals now use theme tokens, so they render dark in Dark mode. Export preview and certificate modals remain light for printing.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - History page readable in Dark theme
+
+- **Module:** `frontend/src/styles/pages/History.css`; docs — `CHANGELOG.md`.
+- **Cause:** History page used a fixed light palette, so its title and labels were dark on the dark background.
+- **Summary:** remapped the `--hp-*` tokens to dark theme tokens in Dark mode and made two group-header backgrounds use tokens. History now uses dark cards, borders and text in Dark mode.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark theme buttons use a deeper blue
+
+- **Module:** `frontend/src/styles/global.css`; docs — `CHANGELOG.md`.
+- **Cause:** Dark theme's primary colour was a light blue, so buttons and active icons looked too bright on the dark background.
+- **Summary:** changed Dark theme `--primary-color` to `#3b82f6` and `--primary-hover` to `#2563eb`, with a matching focus ring. Accent text and info colours keep their lighter blue.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark theme for login and Application Lock
+
+- **Module:** `frontend/src/styles/pages/login.css`, `frontend/src/styles/components/SecurityPasscode.css`, `frontend/src/styles/global.css`; docs — `CHANGELOG.md`.
+- **Cause:** login and lock cards forced a light frosted background while text used the Dark theme's light tokens, so headings and labels were nearly invisible.
+- **Summary:** in Dark theme, login and lock cards use a dark frosted card, inputs use `--input-bg`, disabled buttons use a readable dark style, and the lock success state uses green dark tokens. Light/Blue keep the light card. Added `--primary-soft` to the Dark palette.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark sidebar menu labels readable
+
+- **Module:** `frontend/src/styles/global.css`, `frontend/src/styles/components/Sidebar.css`; docs — `CHANGELOG.md`.
+- **Cause:** expanded sidebar labels/icons used a fixed dark navy `#1e3a5f`, which blends into the Dark theme's dark sidebar.
+- **Summary:** added `--sidebar-item-text` (Light/Blue `#1e3a5f`, Dark `#dbe7f7`) and made expanded sidebar items and icons use it. Hover/active states keep their white-on-blue look.
+- **Checks:** frontend build passed. **Not verified:** not viewed in the app.
+
+## 2026-12-19 - Dark color scheme preference added
+
+- **Module:** `frontend/src/styles/global.css`, `frontend/src/utils/refreshPreferences.js`, `frontend/src/hooks/useTheme.js`, `frontend/src/components/account/DisplaySettings.jsx`, `frontend/src/styles/components/DisplaySettings.css`, `frontend/tests/refreshPreferences.test.mjs`; docs — `CHANGELOG.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** added `dark` to `THEMES` and a Dark card in Settings → Appearance & Preferences. `:root[data-theme="dark"]` defines the full dark palette (deep navy page, dark slate cards, light text, soft blue accent, dark status tints) and a dark wallpaper overlay; it uses `public/assets/themes/dark/wallpaper.png` and `sidebar-design.png`. Settings → Light/Blue/Dark cards use a 3-column grid on desktop and 1 column on small screens. Export dialogs and Add forms keep their fixed light surface. Normalization tests updated for `dark`.
+- **Checks:** `node --test frontend/tests/refreshPreferences.test.mjs` passed (4/4); `datePicker*.test.mjs` passed (21/21); frontend build passed. **Not verified:** not viewed in the app; dark contrast across every page and modal was not checked.
+
 ## 2026-12-19 - Dark theme asset folder added
 
 - **Module:** `frontend/public/assets/themes/dark/wallpaper.png`, `frontend/public/assets/themes/dark/sidebar-design.png`, `frontend/src/styles/global.css`; docs — `CHANGELOG.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.

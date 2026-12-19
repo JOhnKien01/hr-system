@@ -192,7 +192,7 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
   return createPortal(
     <>
       <div
-        className="manage-contract-overlay force-light-theme"
+        className="manage-contract-overlay"
         onMouseDown={() => {
           if (!busy && !confirmOpen) onClose?.();
         }}

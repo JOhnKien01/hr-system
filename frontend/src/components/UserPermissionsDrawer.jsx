@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, Info, Search, ShieldCheck, User, X } from "lucide-react";
+import { Clock, Info, Save, Search, ShieldCheck, User, X } from "lucide-react";
 import SelectDropdown from "./ui/SelectDropdown";
 
 import {
@@ -588,6 +588,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
         names={user?.email ? [user.email] : []}
         namesLabel="Account"
         confirmLabel="Save"
+        icon={Save}
         busyLabel="Saving…"
         busy={saving}
         danger={false}

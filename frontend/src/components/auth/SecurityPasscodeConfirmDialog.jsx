@@ -137,7 +137,7 @@ export default function SecurityPasscodeConfirmDialog({
 
   return createPortal(
     <div
-      className="trash-cleanup-overlay force-light-theme"
+      className="trash-cleanup-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy && !submitting) onCancel?.();
       }}
@@ -240,7 +240,7 @@ export default function SecurityPasscodeConfirmDialog({
           <button
             type="button"
             className={`trash-cleanup-btn ${danger ? "trash-cleanup-btn-danger" : "trash-cleanup-btn-primary"}`}
-            disabled={!passcode.trim() || busy || submitting || lockout.locked || count === 0}
+            disabled={!passcode.trim() || busy || submitting || lockout.locked || (!hideCount && count === 0)}
             onClick={handleConfirm}
           >
             {busy || submitting ? (

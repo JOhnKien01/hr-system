@@ -164,7 +164,7 @@
 
 .leave-particular-others-label {
   font-weight: 700;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .leave-particular-others-amount {

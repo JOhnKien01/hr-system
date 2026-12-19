@@ -135,6 +135,8 @@
 
     --sidebar-bg: #eef2f7;
 
+    --sidebar-item-text: #1e3a5f;
+
     --sidebar-text: #475569;
 
     --sidebar-hover: #e3e9f1;
@@ -387,13 +389,196 @@
 
     --focus-ring: rgba(29, 78, 216, 0.35);
 
-    --disabled-bg: #cfe0f7;
+        --disabled-bg: #cfe0f7;
 
     --disabled-text: #6a7fa3;
 
 }
 
 
+
+
+
+
+/* ==========================================
+   DARK THEME
+========================================== */
+
+:root[data-theme="dark"] {
+
+    /* DARK PALETTE — Deep navy page, dark slate cards, light text, soft blue accent.
+       Semantic success / warning / error colours are shared by all themes and
+       stay readable on the dark surfaces. */
+
+    color-scheme: dark;
+
+
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
+
+    --bg-primary: #0b1220;
+
+    --bg-secondary: #172033;
+
+    --bg-tertiary: #1e293b;
+
+
+    /* ==========================================
+       TEXT
+    ========================================== */
+
+    --text-primary: #e2e8f0;
+
+    --text-secondary: #a9b8cc;
+
+    --text-muted: #8496ad;
+
+    --text-black: #e2e8f0;
+
+    --avatar-initials: #000000;
+
+
+    /* ==========================================
+       BORDERS
+    ========================================== */
+
+    --border-color: #2b3a52;
+
+    --border-light: #243247;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+
+    --card-shadow-hover: 0 14px 30px rgba(0, 0, 0, 0.45);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #223049;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #111a2b;
+
+    --input-border: #33445f;
+
+    --input-placeholder: #7c8ea6;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
+
+    --primary-color: #3b82f6;
+
+    --primary-hover: #2563eb;
+
+    --primary-light: #1e3a5f;
+
+    --primary-soft: #1e3a5f;
+
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #111a2b;
+
+    --sidebar-item-text: #dbe7f7;
+
+    --sidebar-text: #b9c7da;
+
+    --sidebar-hover: #1e2d44;
+
+    --sidebar-shadow: rgba(0, 0, 0, 0.3);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
+
+    --logout-color: #f87171;
+
+    --logout-hover: #ef4444;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #111a2b;
+
+    --scrollbar-thumb: #33445f;
+
+    --scrollbar-thumb-hover: #475569;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
+
+    --success-color: #4ade80;
+
+    --success-bg: #123524;
+
+    --warning-color: #fbbf24;
+
+    --warning-bg: #3a2a0a;
+
+    --danger-color: #f87171;
+
+    --danger-bg: #3a1a1a;
+
+    --info-color: #60a5fa;
+
+    --info-bg: #172b4d;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(0, 0, 0, 0.65);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #ef4444;
+
+    --notification-unread: #1e3a5f;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #dc2626;
+
+    --success-hover: #16a34a;
+
+    --focus-ring: rgba(59, 130, 246, 0.4);
+
+    --disabled-bg: #1b2537;
+
+    --disabled-text: #6f8199;
+
+    --amber-color: #fbbf24;
+
+}
 
 
 
@@ -571,6 +756,14 @@
     --app-wallpaper: url("/assets/themes/dark/wallpaper.png");
 
     --sidebar-design: url("/assets/themes/dark/sidebar-design.png");
+
+    --app-wallpaper-overlay:
+        linear-gradient(
+            180deg,
+            rgba(6, 10, 18, 0.82) 0%,
+            rgba(8, 14, 25, 0.86) 55%,
+            rgba(6, 12, 22, 0.9) 100%
+        );
 }
 
 

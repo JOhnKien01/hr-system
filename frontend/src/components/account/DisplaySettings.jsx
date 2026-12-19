@@ -1,4 +1,4 @@
-import { Bell, Check, Palette, Sun } from "lucide-react";
+import { Bell, Check, Moon, Palette, Sun } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import { SettingsPageHeader, SettingsSection } from "../settings/SettingsBlocks";
 import "../../styles/components/DisplaySettings.css";
@@ -7,7 +7,7 @@ import "../../styles/components/DisplaySettings.css";
 //   page    = --bg-primary      surface = --bg-secondary
 //   sidebar = --sidebar-bg      tint    = --primary-light (accent surface)
 //   accent  = --primary-color   border  = --border-color
-// Only the two shipped themes are listed; the removed Dark, Midnight, Forest
+// Only the three shipped themes are listed; the removed Midnight, Forest
 // and Royal entries lived here and in global.css.
 const themeOptions = [
   {
@@ -33,6 +33,18 @@ const themeOptions = [
     tint: "#cfe0fb",
     accent: "#1d4ed8",
     border: "#aec8ec",
+  },
+  {
+    id: "dark",
+    label: "Dark",
+    description: "Deep navy page, dark cards, light text and a soft blue accent.",
+    icon: Moon,
+    page: "#0b1220",
+    surface: "#172033",
+    sidebar: "#111a2b",
+    tint: "#1e3a5f",
+    accent: "#60a5fa",
+    border: "#2b3a52",
   },
 ];
 

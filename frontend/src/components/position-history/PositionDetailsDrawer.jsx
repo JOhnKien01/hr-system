@@ -68,7 +68,7 @@ export default function PositionDetailsDrawer({ position, onClose }) {
 
   return createPortal(
     <div
-      className="pm-drawer-overlay force-light-theme"
+      className="pm-drawer-overlay"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

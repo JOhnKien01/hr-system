@@ -478,7 +478,7 @@ export default function PlantillaPositionDetail() {
         if (!activeSection) return null;
         return createPortal(
           <div
-            className="phd-modal-overlay force-light-theme"
+            className="phd-modal-overlay"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget && !saving) {
                 stopSectionEdit(modalSection);

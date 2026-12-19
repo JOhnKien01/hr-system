@@ -94,7 +94,7 @@ export default function SuspensionForm({ employee, suspension = null, onClose, o
 
   return (
     <>
-      <div className="promote-overlay force-light-theme">
+      <div className="promote-overlay">
         <div className="promote-modal">
           <div className="promote-header">
             <div className="promote-header-content">
