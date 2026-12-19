@@ -164,7 +164,12 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
   payload, signs the client exe and setup, compiles `installer/hris-client.iss`,
   verifies the setup). `npm run installer:client` is an alias.
 - Build both: `npm run installer:build:all`.
-- Output: `installer/output/client/DOTr-HRIS-Client-Setup-<version>.exe` (about 110 MB).
+- Output: `installer/output/client/DOTr-HRIS-Client-Setup-<version>.exe` (about 120 MB).
+- Images: the client has no local UI, but its splash window needs pictures. The
+  build copies the frontend images (`Dotr_logo.png`, `Banner.png`, agency seals,
+  `assets/themes/**`) into `resources/client-assets`. The splash uses that folder
+  on the client and `resources/frontend/dist` on the server. `verify-build.js
+  client-payload` fails if the logo or a theme wallpaper is missing.
 - Release assets: upload both `DOTr-HRIS-Setup-Server-<version>.exe` and
   `DOTr-HRIS-Client-Setup-<version>.exe` to the same GitHub release. The server
   updater picks only the `DOTr-HRIS-Setup-Server-*` asset; the client updater
@@ -172,6 +177,12 @@ no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcas
 - Update mode: the client setup understands `/update=1` like the server setup
   (skips questions, closes `DOTr HRIS Client.exe`, keeps `client.json` with the
   saved server address). Logs go to `C:\ProgramData\HRIS Client\Logs`.
+- Profile: `electron-builder.client.json` sets `extraMetadata.productName` to
+  `DOTr HRIS Client` so the packaged app uses `%APPDATA%\DOTr HRIS Client` for
+  `client.json`, `zoom.json` and its single-instance lock instead of sharing
+  `hr-system-1` with the server app. `verify-build.js client-payload` enforces
+  this. The client needs no `.env`; the server address comes from discovery,
+  `client.json` or `HRIS_SERVER_URL`.
 - Firewall: the server setup adds inbound rules for TCP 5000 and UDP 41234; the
   client setup adds an inbound UDP 41234 rule so discovery broadcasts arrive.
   Uninstall removes these rules. The server backend already listens on `0.0.0.0`.

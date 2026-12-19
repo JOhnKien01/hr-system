@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen, session, shell } = require('electron');
 const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -117,6 +117,18 @@ function saveClientConfig(cfg) {
     // best-effort
   }
 }
+// Accept "192.168.137.1:5000" as well as a full URL; clients only use HTTP(S).
+function normalizeServerUrl(raw) {
+  const cleaned = String(raw || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  const withScheme = /^https?:\/\//i.test(cleaned) ? cleaned : `http://${cleaned}`;
+  try {
+    const parsed = new URL(withScheme);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? withScheme : '';
+  } catch {
+    return '';
+  }
+}
 function backendEntryExists() {
   try {
     return getBackendEntryCandidates().some((c) => {
@@ -127,9 +139,9 @@ function backendEntryExists() {
   }
 }
 
-const CLIENT_SERVER_URL = String(process.env.HRIS_SERVER_URL || '').trim().replace(/\/+$/, '');
+const CLIENT_SERVER_URL = normalizeServerUrl(process.env.HRIS_SERVER_URL || '');
 const CLIENT_CONFIG = loadClientConfig();
-const CLIENT_CONFIG_SERVER_URL = String((CLIENT_CONFIG && CLIENT_CONFIG.serverUrl) || '').trim().replace(/\/+$/, '');
+const CLIENT_CONFIG_SERVER_URL = normalizeServerUrl(CLIENT_CONFIG && CLIENT_CONFIG.serverUrl);
 const isClientBuild = process.env.HRIS_CLIENT === '1' || (!isDev && !backendEntryExists());
 let resolvedServerUrl = (CLIENT_SERVER_URL || CLIENT_CONFIG_SERVER_URL) || null;
 const isClientMode = isClientBuild || Boolean(CLIENT_SERVER_URL) || Boolean(CLIENT_CONFIG_SERVER_URL);
@@ -193,6 +205,10 @@ const BACKEND_SERVICE_WAIT_MS = 30000;
 const STARTUP_MAX_ATTEMPTS = 3;
 const STARTUP_RETRY_DELAY_MS = 2000;
 const FRONTEND_READY_TIMEOUT_MS = 60000;
+// A client only loads a page from the server PC over the LAN, so give up early
+// and retry instead of leaving the splash on screen for a whole minute.
+const CLIENT_LOAD_TIMEOUT_MS = 25000;
+const READY_FALLBACK_MS = 6000;
 const SPLASH_FADE_MS = 220;
 
 let splashWindow = null;
@@ -208,6 +224,9 @@ let splashReady = false;
 let backendStopPromise = null;
 let suppressSplashCloseQuit = false;
 let closePromptOpen = false;
+// Startup retries destroy the main window on purpose. Without this flag the
+// 'closed' handler treats that as a user close and quits the whole app.
+let destroyingMainWindow = false;
 
 function getZoomStatePath() {
   return path.join(app.getPath('userData'), 'zoom.json');
@@ -260,6 +279,24 @@ function shouldAbortStartup() {
   return isShuttingDown || startupCancelled;
 }
 
+function destroyMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = null;
+    return;
+  }
+  destroyingMainWindow = true;
+  const win = mainWindow;
+  mainWindow = null;
+  try { win.destroy(); } catch { destroyingMainWindow = false; }
+}
+
+function logStartup(message) {
+  try {
+    fs.mkdirSync(UPDATE_LOG_DIR, { recursive: true });
+    fs.appendFileSync(path.join(UPDATE_LOG_DIR, 'startup.log'), `[${new Date().toISOString()}] [v${app.getVersion()}] ${message}\r\n`);
+  } catch {}
+}
+
 function requestAppShutdown() {
   if (isShuttingDown) return;
   isShuttingDown = true;
@@ -308,6 +345,16 @@ function getSplashAssetUrls() {
   const appPath = app.getAppPath();
   const resPath = process.resourcesPath || '';
   const wallpaper = resolveAssetPath(
+    path.join(resPath, 'client-assets', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(resPath, 'client-assets', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'public', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'public', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'dist', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(appPath, 'frontend', 'dist', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'public', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'public', 'assets', 'themes', 'light', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'dist', 'assets', 'themes', 'dark', 'wallpaper.png'),
+    path.join(resPath, 'frontend', 'dist', 'assets', 'themes', 'light', 'wallpaper.png'),
     path.join(appPath, 'frontend', 'public', 'wallpaper.png'),
     path.join(appPath, 'frontend', 'dist', 'wallpaper.png'),
     path.join(resPath, 'frontend', 'public', 'wallpaper.png'),
@@ -316,6 +363,7 @@ function getSplashAssetUrls() {
     path.join(__dirname, '..', 'frontend', 'dist', 'wallpaper.png'),
   );
   const logo = resolveAssetPath(
+    path.join(resPath, 'client-assets', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'public', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'dist', 'Dotr_logo.png'),
     path.join(appPath, 'frontend', 'src', 'assets', 'Dotr_logo.png'),
@@ -769,6 +817,10 @@ function createMainWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    if (destroyingMainWindow) {
+      destroyingMainWindow = false;
+      return;
+    }
     if (!isShuttingDown) requestAppShutdown();
   });
   return mainWindow;
@@ -796,14 +848,23 @@ async function loadFrontendIntoMain(statusCb) {
 
   return new Promise((resolve) => {
     let settled = false;
+    let readyWaitTimer = null;
     const loadTimeout = setTimeout(() => {
-      finish({ ok: false, reason: 'Application took too long to load.' });
-    }, 60000);
+      const target = isClientMode ? resolvedServerUrl : `http://localhost:${BACKEND_PORT}/`;
+      logStartup(`load timeout after ${isClientMode ? CLIENT_LOAD_TIMEOUT_MS : FRONTEND_READY_TIMEOUT_MS}ms (${target})`);
+      finish({ ok: false, reason: `The server did not send the application page (${target}).` });
+    }, isClientMode ? CLIENT_LOAD_TIMEOUT_MS : FRONTEND_READY_TIMEOUT_MS);
 
     const cleanup = () => {
       clearTimeout(loadTimeout);
+      if (readyWaitTimer) clearTimeout(readyWaitTimer);
       try { ipcMain.removeListener('app:ready', onAppReady); } catch {}
-      try { win.webContents.removeListener('did-finish-load', onDidFinishLoad); } catch {}
+      try {
+        win.webContents.removeListener('dom-ready', onPageReady);
+        win.webContents.removeListener('did-finish-load', onPageReady);
+        win.webContents.removeListener('did-fail-load', onDidFailLoad);
+        win.webContents.removeListener('render-process-gone', onRenderGone);
+      } catch {}
     };
 
     const finish = (result) => {
@@ -813,36 +874,48 @@ async function loadFrontendIntoMain(statusCb) {
       resolve(result);
     };
 
-    let finishLoadSeen = false;
-    let readyWaitTimer = null;
     const onAppReady = (event) => {
-      if (!finishLoadSeen) return;
       if (!win || win.isDestroyed()) return;
       if (event.sender !== win.webContents) return;
-      if (readyWaitTimer) clearTimeout(readyWaitTimer);
       if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
       finish({ ok: true });
     };
 
-    const onDidFinishLoad = () => {
-      if (settled || finishLoadSeen) return;
-      finishLoadSeen = true;
+    // `dom-ready` fires when the document itself arrived. `did-finish-load`
+    // waits for every sub-resource, so one slow image kept the splash on screen
+    // until the timeout. Use whichever comes first, then wait a short moment
+    // for the renderer bootstrap (app:ready) so the splash does not close on a
+    // blank screen.
+    const onPageReady = () => {
+      if (settled || readyWaitTimer) return;
       if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
       statusCb({ message: 'Preparing workspace…' });
-      // Wait for renderer bootstrap (e.g. initial auth route resolution) so the
-      // splash doesn't close on a blank/intermediate screen. Fallback to avoid hangs.
       readyWaitTimer = setTimeout(() => {
         if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
         finish({ ok: true });
-      }, 6000);
+      }, READY_FALLBACK_MS);
+    };
+
+    // Chromium reports aborted navigations (redirects) and sub-frame failures
+    // here; only a failed main page is a real startup error.
+    const onDidFailLoad = (_e, code, desc, _url, isMainFrame) => {
+      if (isMainFrame === false || code === -3) return;
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      logStartup(`did-fail-load ${code} ${desc || ''}`);
+      finish({ ok: false, reason: `Failed to load application${desc ? `: ${desc}` : ''}.` });
+    };
+
+    const onRenderGone = (_e, details) => {
+      logStartup(`render-process-gone ${details && details.reason ? details.reason : ''}`);
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      finish({ ok: false, reason: 'The application window stopped working. Please try again.' });
     };
 
     ipcMain.on('app:ready', onAppReady);
-    win.webContents.once('did-finish-load', onDidFinishLoad);
-    win.webContents.once('did-fail-load', (_e, _code, desc) => {
-      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
-      finish({ ok: false, reason: `Failed to load application${desc ? `: ${desc}` : ''}.` });
-    });
+    win.webContents.once('dom-ready', onPageReady);
+    win.webContents.once('did-finish-load', onPageReady);
+    win.webContents.on('did-fail-load', onDidFailLoad);
+    win.webContents.on('render-process-gone', onRenderGone);
 
     if (isClientMode) {
       win.loadURL(resolvedServerUrl).catch((err) => finish({ ok: false, reason: err?.message || 'Failed to load application.' }));
@@ -1292,9 +1365,9 @@ async function runStartupAttempt() {
         sendSplashStatus({ message: 'No server found. Please enter the server address.' });
         const entered = await promptForServerUrl();
         if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
-        const cleaned = String(entered || '').trim().replace(/\/+$/, '');
-        if (!/^https?:\/\//i.test(cleaned)) {
-          return { ok: false, reason: 'No HRIS server address provided.' };
+        const cleaned = normalizeServerUrl(entered);
+        if (!cleaned) {
+          return { ok: false, reason: 'No valid HRIS server address provided. Example: http://192.168.137.1:5000' };
         }
         resolvedServerUrl = cleaned;
         saveClientConfig({ serverUrl: cleaned });
@@ -1342,10 +1415,7 @@ async function runStartupSequence() {
       if (shouldAbortStartup()) return;
       if (attempt > 1) {
         // Clean up any partial state from the previous attempt before retrying.
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          try { mainWindow.destroy(); } catch {}
-          mainWindow = null;
-        }
+        destroyMainWindow();
         if (backendStartedByApp) await stopBackendProcess();
         sendSplashStatus({ message: `Retrying startup (attempt ${attempt} of ${STARTUP_MAX_ATTEMPTS})…` });
         await new Promise((r) => setTimeout(r, STARTUP_RETRY_DELAY_MS));
@@ -1369,6 +1439,7 @@ async function runStartupSequence() {
     }
 
     // All automatic attempts failed: surface the error (and the manual Retry button).
+    logStartup(`startup failed: ${lastReason || 'unknown reason'}`);
     sendSplashStatus({ message: lastReason || 'Startup failed.', error: true });
     if (backendStartedByApp) await stopBackendProcess();
   } finally {
@@ -1380,10 +1451,7 @@ ipcMain.handle('splash:retry', async () => {
   if (isShuttingDown || startupInProgress) return { ok: false, busy: true };
   startupCancelled = false;
   // Clean up any previous failed startup resources/processes started by app.
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    try { mainWindow.destroy(); } catch {}
-    mainWindow = null;
-  }
+  destroyMainWindow();
   if (backendStartedByApp) await stopBackendProcess();
   setTimeout(() => { runStartupSequence(); }, 50);
   return { ok: true };
@@ -1526,6 +1594,16 @@ if (gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     try { app.setAsDefaultProtocolClient(PROTOCOL_SCHEME); } catch {}
+    // The server lives on a private address (loopback, hotspot, office LAN). A
+    // system proxy cannot reach those addresses, so keep them direct. Without
+    // this the health check (Node fetch, no proxy) passed but the page load
+    // (Chromium, system proxy) hung on client PCs that have a proxy configured.
+    try {
+      session.defaultSession.setProxy({
+        mode: 'system',
+        proxyBypassRules: '<local>;localhost;127.0.0.1;10.0.0.0/8;172.16.0.0/12;192.168.0.0/16;169.254.0.0/16',
+      }).catch(() => {});
+    } catch {}
     runStartupSequence();
 
     app.on('activate', () => {

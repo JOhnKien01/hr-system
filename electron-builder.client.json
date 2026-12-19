@@ -1,6 +1,9 @@
 {
   "appId": "com.dotr.hris.client",
   "productName": "DOTr HRIS Client",
+  "extraMetadata": {
+    "productName": "DOTr HRIS Client"
+  },
   "directories": {
     "output": "release-client"
   },
@@ -8,7 +11,18 @@
     "desktop/**/*",
     "package.json"
   ],
-  "extraResources": [],
+  "extraResources": [
+    {
+      "from": "frontend/public",
+      "to": "client-assets",
+      "filter": [
+        "*.png",
+        "*.webp",
+        "assets/**/*.png",
+        "assets/**/*.webp"
+      ]
+    }
+  ],
   "win": {
     "target": "dir",
     "icon": "desktop/assets/app-icon.ico"

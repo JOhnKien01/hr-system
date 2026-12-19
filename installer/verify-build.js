@@ -75,6 +75,13 @@ function readAsarVersion(asarPath) {
   return match ? match[1] : '';
 }
 
+function readAsarProductName(asarPath) {
+  const buffer = fs.readFileSync(asarPath);
+  const text = buffer.toString('latin1');
+  const match = text.match(/"productName"\s*:\s*"([^"]+)"/);
+  return match ? match[1] : '';
+}
+
 function checkInstallerSources() {
   const requiredSources = [
     ['backend/server.js', 'backend server'],
@@ -305,6 +312,19 @@ function checkClientPayload() {
     }
   }
 
+  // The splash window and theme artwork must ship with the client; the UI itself
+  // is loaded from the server, so these are the only local images it needs.
+  const requiredAssets = [
+    ['resources/client-assets/Dotr_logo.png', 'client splash logo'],
+    ['resources/client-assets/assets/themes/dark/wallpaper.png', 'client splash wallpaper (dark)'],
+    ['resources/client-assets/assets/themes/light/wallpaper.png', 'client splash wallpaper (light)'],
+  ];
+  for (const [rel, label] of requiredAssets) {
+    const full = path.join(releaseClientDir, rel);
+    if (!fs.existsSync(full)) fail(`${label} is missing from the payload: ${full}`);
+    else ok(`${label}`);
+  }
+
   const asarPath = path.join(clientResources, 'app.asar');
   if (fs.existsSync(asarPath)) {
     const asarVersion = readAsarVersion(asarPath);
@@ -313,6 +333,14 @@ function checkClientPayload() {
         'The payload is stale or incomplete; run the full "npm run installer:build:client".');
     } else {
       ok(`Client app.asar version matches package.json (${version})`);
+    }
+    const asarProductName = readAsarProductName(asarPath);
+    if (asarProductName !== 'DOTr HRIS Client') {
+      fail(`Client app.asar productName is "${asarProductName || 'unknown'}". ` +
+        'Set extraMetadata.productName in electron-builder.client.json so the client gets its own ' +
+        'userData/single-instance profile instead of sharing hr-system-1 with the server app.');
+    } else {
+      ok(`Client app.asar productName is "${asarProductName}"`);
     }
   }
 }
