@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-19 - Build 1.6.7 (UI polish, dark theme, short Google errors)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`; output `installer/output/DOTr-HRIS-Setup-1.6.7.exe` (not committed).
+- **Summary:** bumped 1.6.6 → 1.6.7 and ran `npm run installer:build`. It includes the backup action grid, update free-space meter, dark navbar banner, dark sidebar blending and profile band, lock-screen and login dark validation, and short Google sign-in errors. Setup: 291,408,184 bytes, SHA-256 `514EA459892E0B58DEBDADF5EAC1B267E5EB5140A66D2999F9C41433813A6705`, signed with CN=jjcompany (status on this PC: `UnknownError` — certificate not trusted on this machine).
+- **Checks:** version check, payload verification, setup verification all passed.
+
 ## 2026-12-19 - Short Google sign-in errors; no raw desktop error text
 
 - **Module:** `desktop/main.js`, `frontend/src/utils/googleAuthError.js` (new), `frontend/src/pages/LoginPage.jsx`, `frontend/src/pages/ProfileSetting.jsx`, `frontend/src/styles/components/AccountStatusNotice.css`; docs — `CHANGELOG.md`.
