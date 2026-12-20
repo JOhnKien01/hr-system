@@ -6,7 +6,7 @@
 ; server. The server setup is installer\hris.iss.
 
 #define AppName "DOTr HRIS Client"
-#define AppVersion "1.6.11"
+#define AppVersion "1.6.12"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS Client.exe"
 
