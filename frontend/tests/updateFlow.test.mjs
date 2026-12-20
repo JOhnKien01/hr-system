@@ -19,7 +19,7 @@ test("Settings About has one stage-aware update button and no modal or confirm s
   assert.match(about, /await startDownload\(updateResult\);/);
   assert.match(about, /\{primaryLabel\}/);
   const buttons = about.match(/<button\b/g) || [];
-  assert.equal(buttons.length, 2, "only the stage button and Cancel download remain");
+  assert.equal(buttons.length, 3, "only the stage button, Cancel download and the client connection test remain");
 });
 
 test("the new-update banner hides on Settings About and after selecting View update", () => {
