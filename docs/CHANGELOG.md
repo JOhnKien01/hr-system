@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Google sign-in window cannot minimize on the desktop
+
+- **Module:** `desktop/main.js`.
+- **Summary:** The Google sign-in window is a child of the app. Minimizing it on Windows left a small stray window bar instead of a normal taskbar entry. The window is now non-minimizable and non-maximizable, and a minimize event restores it immediately.
+- **Checks:** `node --check desktop/main.js`. **Not verified:** not run in a packaged or Electron dev window.
+
 ## 2026-12-20 - Closed or updated desktop app no longer blocks the next sign-in
 
 - **Module:** `backend/utils/sessionStore.js`, `backend/utils/realtime.js`, `backend/middleware/auth.js`; tests — `backend/tests/realtime.test.js`, `backend/tests/googleLoginTakeover.test.js`, `backend/tests/auditAttribution.test.js`, `backend/tests/passwordChangeOtp.test.js`; docs — `SECURITY_RULES.md`.
