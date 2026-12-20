@@ -26,30 +26,34 @@ export async function createBackup(signal) {
   return data.backup;
 }
 
-export async function deleteBackup(id) {
+export async function deleteBackup(id, passcode) {
   const response = await fetch(`${BASE}/${encodeURIComponent(id)}`, {
     method: "DELETE",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await readError(response, "Could not delete backup.");
   return true;
 }
 
-export async function deleteBackups(ids) {
+export async function deleteBackups(ids, passcode) {
   const response = await fetch(`${BASE}/bulk-delete`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, passcode }),
   });
   if (!response.ok) throw await readError(response, "Could not delete backups.");
   return response.json();
 }
 
-export async function restoreLocalBackup(id) {
+export async function restoreLocalBackup(id, passcode) {
   const response = await fetch(`${BASE}/${encodeURIComponent(id)}/restore`, {
     method: "POST",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await readError(response, "Restore failed.");
   return response.json();
@@ -72,21 +76,25 @@ export async function saveBackupSchedule(settings) {
   return response.json();
 }
 
-export async function exportBackupFile(id) {
+export async function exportBackupFile(id, passcode) {
   const response = await fetch(`${BASE}/${encodeURIComponent(id)}/export`, {
     method: "POST",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await readError(response, "Could not create the backup file.");
   return response.blob();
 }
 
-export async function importBackupFile(file) {
+export async function importBackupFile(file, passcode) {
   const response = await fetch(`${BASE}/import`, {
     method: "POST",
     credentials: "include",
     headers: {
       "Content-Type": "application/octet-stream",
+      // The raw file body has no room for JSON; the passcode travels in its own header.
+      "x-security-passcode": passcode,
       // Header values must be ISO-8859-1; encode so any file name (accents,
       // spaces) survives the trip.
       "x-backup-filename": encodeURIComponent(file?.name || ""),
@@ -134,41 +142,45 @@ export async function uploadCloudBackup(id) {
   return response.json();
 }
 
-export async function deleteCloudBackup(fileId) {
+export async function deleteCloudBackup(fileId, passcode) {
   const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}`, {
     method: "DELETE",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await readError(response, "Could not delete cloud backup.");
   return true;
 }
 
-export async function deleteCloudBackups(ids) {
+export async function deleteCloudBackups(ids, passcode) {
   const response = await fetch(`${BASE}/cloud/bulk-delete`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, passcode }),
   });
   if (!response.ok) throw await readError(response, "Could not delete cloud backups.");
   return response.json();
 }
 
-export async function retrieveCloudBackups(ids) {
+export async function retrieveCloudBackups(ids, passcode) {
   const response = await fetch(`${BASE}/cloud/bulk-retrieve`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, passcode }),
   });
   if (!response.ok) throw await readError(response, "Could not retrieve cloud backups.");
   return response.json();
 }
 
-export async function retrieveCloudBackup(fileId) {
+export async function retrieveCloudBackup(fileId, passcode) {
   const response = await fetch(`${BASE}/cloud/${encodeURIComponent(fileId)}/retrieve`, {
     method: "POST",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await readError(response, "Retrieve failed.");
   const data = await response.json();
