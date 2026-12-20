@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-21 - App lock screen now sits above every open modal
+
+- **Module:** `frontend/src/components/auth/SecurityPasscodeGate.jsx`, `frontend/src/components/auth/SecurityPasscodeScreen.jsx`, `frontend/src/components/ui/ConfirmDialog.jsx`, `frontend/src/styles/components/SecurityPasscode.css`; docs - `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** When the idle lock fired while a modal or form was open, the modal (portaled to `document.body` at z-index 99999–100002) drew over the lock screen and stayed clickable. The gate now portals the lock screen into a fixed `security-passcode-layer` at z-index 1000100 (above the highest app modal and toast) with the theme wallpaper background. `ConfirmDialog` accepts an optional `overlayClassName`; the lock screen's own Sign out dialog uses `confirm-overlay--locked` (z-index 1000200) so it stays above the lock layer.
+- **Checks:** `npm run build --prefix frontend` passed. Focused passcode tests: 25/27 pass; the 2 failures (`pinAutoSubmit`, `securityPasscodeProgressive`) are pre-existing stale checks for `disabled={checking || locked}` that already fail on `HEAD` (the screen has `|| signingOut`). **Not verified:** not viewed in a browser.
+
 ## 2026-12-20 - Client setups 1.6.15 rebuilt locally (private keyed + public key-free; public client re-uploaded to v1.6.15)
 
 - **Module:** `installer/scripts/setup-tailscale.ps1`, `installer/scripts/uninstall-tailscale.ps1`; build output (`installer/hris-client.iss` with untracked `installer/config/tailscale-client.json` present for the private build, held aside for the public build and restored afterwards). Docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`, `TAILSCALE_GUIDE.md`. No app, API or schema change; version stays 1.6.15.

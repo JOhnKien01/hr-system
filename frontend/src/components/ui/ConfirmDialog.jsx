@@ -50,6 +50,9 @@ export default function ConfirmDialog({
   busy = false,
   confirmDisabled = false,
   icon,
+  // Extra class on the overlay, e.g. to place a lock-screen dialog above the
+  // lock layer.
+  overlayClassName = "",
   onConfirm,
   onCancel,
   // Optional extra content (e.g. a removal-reason textarea) rendered between
@@ -101,7 +104,10 @@ export default function ConfirmDialog({
   return createPortal(
     // Confirmation dialogs belong to the form they confirm and are fixed
     // Light Mode like the form itself.
-    <div className="confirm-overlay" onMouseDown={onCancel}>
+    <div
+      className={`confirm-overlay${overlayClassName ? ` ${overlayClassName}` : ""}`}
+      onMouseDown={onCancel}
+    >
       <div
         ref={modalRef}
         className="confirm-modal"

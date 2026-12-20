@@ -1,3 +1,25 @@
+/* Lock-screen layer: portaled to <body> above the highest app modal
+   (100002) so an open form cannot cover the lock screen or be clicked. */
+.security-passcode-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1000100;
+    overflow-y: auto;
+    background-color: var(--bg-primary);
+    background-image:
+        var(--app-wallpaper-overlay),
+        var(--app-wallpaper);
+    background-repeat: no-repeat, no-repeat;
+    background-position: center, center;
+    background-size: cover, cover;
+    background-attachment: fixed, fixed;
+}
+
+/* Sign-out confirmation opened from the lock screen sits above that layer. */
+.confirm-overlay.confirm-overlay--locked {
+    z-index: 1000200;
+}
+
 .security-passcode-page .login-card {
     max-width: 440px;
 }
