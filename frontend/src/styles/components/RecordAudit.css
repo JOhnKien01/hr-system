@@ -951,3 +951,14 @@
         padding-right: 16px;
     }
 }
+
+:root[data-theme="dark"] .record-audit-action-black {
+  color: var(--text-primary, #e5e7eb);
+  border-color: var(--border-color, #374151);
+}
+
+:root[data-theme="dark"] .record-audit-action-black:hover:not(:disabled) {
+  background-color: var(--bg-tertiary, #374151);
+  border-color: var(--bg-tertiary, #374151);
+  color: var(--text-primary, #e5e7eb);
+}
