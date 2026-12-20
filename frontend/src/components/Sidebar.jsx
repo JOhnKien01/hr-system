@@ -351,16 +351,24 @@ export default function Sidebar({ isOpen, onToggle }) {
                     to="/admin"
                     data-nav-id="admin"
                     className="sb-item"
+                    data-hover-active={hoverId === "admin"}
                     onPointerEnter={(event) => {
-                      if (!isOpen) handleItemPointerEnter("admin", event);
+                      if (isOpen) hover("admin");
+                      else handleItemPointerEnter("admin", event);
                     }}
                     onPointerLeave={() => {
                       if (!isOpen) {
                         setHoverId((current) => (current === "admin" ? null : current));
                       }
                     }}
+                    onFocus={() => hover("admin")}
                   >
-                    <span className="sb-item__icon">
+                    <span
+                      className="sb-item__icon"
+                      onPointerEnter={(event) => {
+                        if (!isOpen) handleItemPointerEnter("admin", event);
+                      }}
+                    >
                       <Shield size={24} aria-hidden />
                     </span>
                     <span className="sb-item__label sb-fade">Roles &amp; Permissions</span>
