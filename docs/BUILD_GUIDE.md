@@ -176,6 +176,7 @@ Pre-approved).
 - Build both: `npm run installer:build:all`.
 - Output: `installer/output/client/public/DOTr-HRIS-Client-Setup-<version>.exe` (key-free, about 290 MB with the Tailscale MSI). A private build with embedded Tailscale key (`installer/config/tailscale-client.json` present) goes to `installer/output/client/private/DOTr-HRIS-Client-Setup-<version>-private-keyed.exe`. Never upload the private setup; treat it as private.
 - The `hris-client.iss` preprocessor picks the folder and file name from whether `installer/config/tailscale-client.json` exists, and `sign-artifacts.js` / `verify-build.js` use the same rule.
+- Private setup rebuilds are only needed for a fresh install with the embedded key or to keep that file at the current app version. An already-installed keyed client updates from the public GitHub client asset; the update keeps the existing Tailscale install and saved server address. Never upload `private/`.
 - Images: the client has no local UI, but its splash window needs pictures. The
   build copies the frontend images (`Dotr_logo.png`, `Banner.png`, agency seals,
   `assets/themes/**`) into `resources/client-assets`. The splash uses that folder
