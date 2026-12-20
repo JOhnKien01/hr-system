@@ -9,6 +9,11 @@
   #error "installer/tools/vc_redist.x64.exe is missing. Download https://aka.ms/vs/17/release/vc_redist.x64.exe into installer/tools/ before compiling."
 #endif
 
+; Tailscale MSI ships to {app}\tailscale and is installed by setup-tailscale.ps1.
+#if !FileExists("tailscale\tailscale-setup-1.106.6-amd64.msi")
+  #error "installer/tailscale/tailscale-setup-1.106.6-amd64.msi is missing. Download the Tailscale MSI (see docs/TAILSCALE_GUIDE.md) into installer/tailscale/ before compiling."
+#endif
+
 ; The shipped env template is generated so the fixed deployment settings
 ; (Google sign-in, SMTP) travel with the setup instead of being typed into
 ; C:\ProgramData\HRIS\config\.env on every machine. See
@@ -81,6 +86,12 @@ Source: "scripts\set-db-settings.ps1"; Flags: dontcopy
 Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\schema.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\seed.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
+Source: "tailscale\tailscale-setup-1.106.6-amd64.msi"; DestDir: "{app}\tailscale"; Flags: ignoreversion
+; Optional auth key file (untracked) that lets setup join the tailnet unattended.
+; setup-tailscale.ps1 deletes this copy once the PC has joined.
+#if FileExists("config\tailscale.json")
+Source: "config\tailscale.json"; DestDir: "{app}\config"; Flags: ignoreversion
+#endif
 
 [Dirs]
 Name: "{commonappdata}\HRIS\config"
@@ -109,6 +120,9 @@ Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\s
 ; server that was already on the computer is left alone; the data directory
 ; under ProgramData\HRIS is kept.
 Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-database.ps1"" -ConfigDir ""{commonappdata}\HRIS\config"" -DataDir ""{commonappdata}\HRIS\MySQL\Data"" -LogsDir ""{commonappdata}\HRIS\Logs"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISDatabase"
+; Remove Tailscale only when this setup installed it; a Tailscale that was
+; already on the computer is kept.
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-tailscale.ps1"" -ConfigDir ""{commonappdata}\HRIS\config"" -LogsDir ""{commonappdata}\HRIS\Logs"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISTailscale"
 ; Remove the publisher certificate that setup added to the machine stores.
 Filename: "certutil.exe"; Parameters: "-delstore Root 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertRoot"
 Filename: "certutil.exe"; Parameters: "-delstore TrustedPublisher 6427EBF809F0C84F7D5CDC7ED01DCC8740945F0D"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISPublisherCertPublisher"
@@ -743,6 +757,18 @@ begin
     ' -LogsDir "' + LogsDir + '"';
   StepCode := RunSetupStep('Starting the backend service...', 'hris-service', Body, 600);
   Log('install-service.ps1 exit code: ' + IntToStr(StepCode));
+
+  // Tailscale: installs the shipped MSI and joins the tailnet when an auth key
+  // was shipped. Optional: a failure here does not stop the install, and the
+  // install check reports the state as a warning.
+  Body :=
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\setup-tailscale.ps1"' +
+    ' -MsiPath "' + AppDir + '\tailscale\tailscale-setup-1.106.6-amd64.msi"' +
+    ' -ConfigDir "' + ConfigDir + '"' +
+    ' -LogsDir "' + LogsDir + '"' +
+    ' -AppDir "' + AppDir + '"';
+  StepCode := RunSetupStep('Setting up the Tailscale private network...', 'hris-tailscale', Body, 600);
+  Log('setup-tailscale.ps1 exit code: ' + IntToStr(StepCode));
 
   CheckCode := RunInstallCheck();
   if not FileExists(ReportPath) then

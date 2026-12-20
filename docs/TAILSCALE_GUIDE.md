@@ -1,6 +1,6 @@
 # Tailscale Connection Guide (planned)
 
-> **Status:** Plan only. Tailscale is not implemented in the app yet. No code was changed.
+> **Status:** Server setup now bundles and installs Tailscale (see § 4.2). Client setup, the connect prompt wording, Google sign-in over Tailscale and the reset-link check are still open (§ 4 items 5–8, § 7).
 > **Rule:** Add Tailscale as a private network path, but **keep the hotspot/LAN UDP broadcast and client discovery as a fallback**.
 > Related: [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) § Client Mode, [ENVIRONMENT_GUIDE.md](ENVIRONMENT_GUIDE.md).
 
@@ -66,6 +66,71 @@ No backend rewrite is needed for the basic path. The server already listens on `
 8. **Server-built links (check before rollout).**
    - `backend/utils/lanAddress.js` skips interfaces named `tailscale` (`VIRTUAL_INTERFACE`), so a password-reset link will pick a Wi-Fi/Ethernet address instead of the Tailscale address. If those links must open over Tailscale, handle that separately. Do not remove the LAN address logic.
 
+## 4.1 Windows setup plan (do this before changing code)
+
+Tailscale is installed on the server PC and on each client PC. The server setup now bundles and installs Tailscale automatically (§ 4.2). All devices join one private network (tailnet). No router port forwarding and no public internet exposure.
+
+### What to download
+
+| File | Use it for | Notes |
+| --- | --- | --- |
+| Windows installer `.exe` from `tailscale.com/download/windows` | Normal manual install on the server PC and client PCs | Same file works on 32-bit and 64-bit Windows and ARM64. Installs the tray app. |
+| Windows installer `.msi` from `pkgs.tailscale.com/stable/#windows` | Silent or scripted install on many client PCs | Same Tailscale client, different installer format. Pick the package for the PC's CPU architecture. Silent install: `msiexec /i tailscale.msi /qn`. |
+
+`winget install --id tailscale.tailscale` is another option where winget is available. Requirement: Windows 10 or later, or Windows Server 2016 or later.
+
+### Step 1 — account and plan
+
+1. Create one tailnet (Tailscale account) owned by DOTr, not a personal account. Choose the sign-in method (Microsoft, Google, GitHub, or email) and keep the credentials with DOTr IT.
+2. Check the plan: the Personal plan is free for a few users but is not intended for business use. A government office likely needs a paid plan. Confirm before rollout.
+3. Decide who signs in on client PCs: one shared DOTr Tailscale user for all client PCs, or one user per staff member. This affects the plan cost.
+
+### Step 2 — server PC
+
+1. Install Tailscale (`.exe`) and sign in with the DOTr tailnet account.
+2. Turn on **Run unattended**: tray icon → Preferences → Run unattended (or, in admin PowerShell, `tailscale set --unattended`). Without this, Windows Tailscale disconnects after sign-out or reboot.
+3. In the Tailscale admin console → Machines → server PC → **Disable key expiry**. Keys expire after 180 days by default, and the server would then drop off the tailnet.
+4. Read the server address: `tailscale ip -4` gives `100.x.y.z`. The device name is the MagicDNS name.
+5. Confirm the existing HRIS firewall rule for TCP `5000` (`profile=any`) also allows the Tailscale adapter. Do not open port `5000` on the router.
+
+### Step 3 — each client PC
+
+1. Install Tailscale and sign in to the same tailnet. Use the `.msi` only when installing silently to many PCs.
+2. On shared PCs, turn on **Run unattended** too, so Tailscale stays connected after sign-out or reboot.
+3. Give the HRIS client the server address once: `http://100.x.y.z:5000` (or `http://<device-name>.<tailnet>.ts.net:5000`). Enter it in the connect prompt, or set `HRIS_SERVER_URL`.
+4. Keep the UDP discovery and manual prompt as the fallback. Do not remove them.
+
+### Step 4 — tailnet access rule
+
+For the first test, the default access policy lets all devices in the tailnet talk to each other. Later, restrict it so client devices can reach only the server on TCP `5000`.
+
+### Step 5 — test (no code changes needed)
+
+| Test | Expected result |
+| --- | --- |
+| From a client on mobile data (not the server's Wi-Fi/hotspot): open `http://100.x.y.z:5000/api/health` | `{"ok":true}` |
+| HRIS client connects using the Tailscale address | Login, live updates, and exports work |
+| Reboot the server, do not sign in to Windows, then check health from a client | Still `{"ok":true}` (Run unattended on, key expiry off) |
+| Turn Tailscale off on a client on the same LAN/hotspot as the server | HRIS client still connects through UDP discovery (fallback) |
+
+## 4.2 Server installer bundling (implemented)
+
+The server setup installs Tailscale like it installs MySQL, so the operator does not install Tailscale by hand.
+
+- **Payload:** `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` (gitignored; the ISCC compile guard and `verify-build.js pre` fail if it is missing). Setup copies it to `{app}\tailscale`.
+- **Step:** `setup-tailscale.ps1` runs from `CurStepChanged` after the backend service step (status: `Setting up the Tailscale private network...`, 600 s timeout).
+  - If Tailscale is already on the PC (program, service or uninstall entry), setup leaves it untouched and writes no ownership marker. Uninstall then keeps it.
+  - Otherwise it runs `msiexec /i <msi> /qn /norestart` with the same 1618 (installer busy) retry as MySQL, waits for `C:\Program Files\Tailscale\tailscale.exe`, and writes `C:\ProgramData\HRIS\config\tailscale-installed-by-hris.json` (marker + MSI product code).
+  - Log: `C:\ProgramData\HRIS\config\setup-tailscale.log`; MSI log: `C:\ProgramData\HRIS\config\tailscale-install.log`.
+  - **Auto-join:** `tailscale up --authkey=file:<temp> --unattended --timeout=120s` (optional `--hostname` from the config). Unattended Mode is also turned on when no key is configured. The temp key file is deleted right away.
+  - **Auth key source:** untracked `installer/config/tailscale.json` (gitignored), shipped to `{app}\config\tailscale.json` only if it exists. Format:
+    ```json
+    { "authKey": "tskey-auth-...", "hostname": "hris-server" }
+    ```
+    `hostname` is optional. Use a tagged auth key and revoke it after rollout (the key travels inside the setup exe). The copy under `{app}\config` is deleted after a successful join, on "already installed", and when the key is rejected; on failure the key file is kept so a re-run can retry.
+  - Tailscale is optional: a failure is logged and exits 0, so the HRIS install still finishes and the LAN/hotspot fallback works. `check-install.ps1` reports the bundled MSI and the tailnet state as PASS/WARN lines (`Tailscale is connected (address 100.x.y.z)` or a warning when not signed in).
+- **Uninstall:** `uninstall-tailscale.ps1` runs from `[UninstallRun]`. It removes Tailscale (by the recorded product code, fallback: MSI uninstall entries named `Tailscale*`) only when `tailscale-installed-by-hris.json` exists. Log: `C:\ProgramData\HRIS\Logs\uninstall-tailscale.log`.
+
 ## 5. Expected behavior after Tailscale is added
 
 | Situation | What the client does |
@@ -104,7 +169,11 @@ Keep: the manual address prompt, saved `client.json`, `HRIS_SERVER_URL`, the `/a
 | --- | --- |
 | `desktop/main.js` | Saved address health check, UDP server broadcast, client discovery, manual prompt |
 | `desktop/connect.html` | Manual address prompt (wording update) |
-| `installer/hris.iss` | Server firewall rules (TCP 5000, UDP 41234) |
+| `installer/hris.iss` | Server firewall rules (TCP 5000, UDP 41234); Tailscale MSI payload, setup step, uninstall step |
+| `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` | Tailscale MSI payload (gitignored) |
+| `installer/scripts/setup-tailscale.ps1` | Installs Tailscale silently, turns on Unattended Mode, joins the tailnet with the auth key |
+| `installer/scripts/uninstall-tailscale.ps1` | Removes Tailscale only when the HRIS setup installed it |
+| `installer/config/tailscale.json` | Untracked auth key + optional hostname for auto-join (never commit) |
 | `installer/hris-client.iss` | Client discovery firewall rule (UDP 41234) |
 | `installer/verify-build.js` | Checks the client discovery firewall rule exists |
 | `frontend/src/api/apiBase.js` | Builds the API and WebSocket URLs from the resolved server origin |

@@ -37,8 +37,8 @@ Two consequences that every future change must preserve:
 
 Client machines run the same build in **client mode** (`HRIS_SERVER_URL`, or UDP auto-discovery on
 port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) § Client Mode.
-When Tailscale is added as a private network path, keep the hotspot/LAN broadcast and client
-discovery as the fallback — see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md).
+The server setup now bundles and installs Tailscale as a private network path; the hotspot/LAN
+broadcast and client discovery stay as the fallback — see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md).
 
 ## 2. What exists (file map)
 
@@ -56,6 +56,10 @@ discovery as the fallback — see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md).
 | `installer/scripts/install-service.ps1` | registers/restarts the NSSM service, waits for `/api/health` |
 | `installer/scripts/uninstall-service.ps1` | stops + removes the HRIS-Backend service before files are deleted |
 | `installer/scripts/uninstall-database.ps1` | uninstall only: stops + deletes the `MySQL84` service and uninstalls the bundled MySQL Server 8.4 MSI; leaves a pre-existing MySQL* server and the HRIS data directory alone |
+| `installer/scripts/setup-tailscale.ps1` | installs the bundled Tailscale MSI silently, turns on Unattended Mode, joins the tailnet when `config\tailscale.json` holds an auth key; leaves a pre-existing Tailscale alone |
+| `installer/scripts/uninstall-tailscale.ps1` | uninstall only: removes Tailscale when `tailscale-installed-by-hris.json` says the HRIS setup installed it |
+| `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` | Tailscale payload (gitignored ~170 MB); the script refuses to compile without it |
+| `installer/config/tailscale.json` | optional untracked auth key file (`authKey`, optional `hostname`) for unattended tailnet join; never commit |
 | `installer/config/.env.template` | **tracked** production env template — placeholders (`__SESSION_SECRET__`, `__BACKUP_KEY__`, `__DB_*__`, `__MYSQLDUMP_PATH__`) and empty keys only, never a real credential |
 | `installer/build-env-template.js` | writes the **untracked** `installer/config/.env.bundle` (the template plus the fixed Google/SMTP values from `installer/config/.env.fixed` or `backend/.env.local`) — this is the file the setup ships as `{app}\config\.env.template` |
 | `installer/config/.env.fixed` | optional untracked override file for the fixed deployment values (Google sign-in, SMTP); wins over `backend/.env.local` |
@@ -101,6 +105,8 @@ checks or compile `hris.iss` alone from an old `release/win-unpacked`.
   missing. It is the Visual C++ 2015-2022 x64 runtime that MySQL 8.4 needs.
 - **`installer/mysql/mysql-8.4.x-winx64.msi`** — gitignored (~130 MB). The script **refuses to
   compile** without it, so a setup that cannot provision a database is never built.
+- **`installer/tailscale/tailscale-setup-1.106.6-amd64.msi`** — gitignored (~170 MB). The script
+  **refuses to compile** without it, so the server setup always carries Tailscale.
 
 ### 3.1 Phase 1 — dependencies
 
