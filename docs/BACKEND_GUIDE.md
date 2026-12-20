@@ -1,3 +1,11 @@
+## Permissions are declared per page (2026-12-20)
+
+- `utils/permissions.js` `MODULES` declares the permission groups returned to the admin permission screen. Each module has `actions` and a `pages` array; a page entry carries `label`, `description`, and the actions rendered on that page. Every action must appear in at least one page (the screen appends an `Other` card if not).
+- **Dashboard has its own `dashboard.view` permission.** `/api/employees/dashboard-stats` and `/api/employees/dashboard/recent-promotions` require `dashboard.view`; the `/dashboard` client route gate uses the same permission. Revoking `employees.view` no longer blocks the Dashboard.
+- **Shared read endpoints accept either page's view permission** through `requireAnyPermission([{ module, action }, ...])` in `middleware/permissions.js`: `GET /api/employees` and `GET /api/employees/dropdowns` allow `employees.view` or `dashboard.view`; `GET /api/employees/contract` allows `contracts.view` or `dashboard.view`; `GET /api/employees/organizational-units` allows `plantilla.view` or `dashboard.view`. Add a check list here rather than duplicating a route when another page starts calling a shared endpoint.
+- Both roles default to `dashboard: 'full'`, so existing accounts get Dashboard access with no migration. Overrides still store sparse `user_permissions (module, action, allowed)` rows.
+- Structural guards: `backend/tests/dashboardPermission.test.js` (module defaults, split from `employees.view`, route guards) and `backend/tests/permissionCoverage.test.js` (counts `requirePermission`, `requireAnyPermission`, `requireAdmin` and `enforceEmployeePermissions` as explicit guards).
+
 ## Bug report email (2026-12-19)
 
 - `POST /api/bug-reports` (`routes/bugReportRoutes.js`) requires a signed-in session (`requireSession`), is rate-limited per user (10 reports per 15 minutes), and parses its own 16 MB JSON body before the global parser in `app.js`. Body: `{ subject, description, page?, attachments?: [{ name, type?, data }] }` where `data` is base64. Subject max 150 chars, description max 5000, page max 500; up to 3 attachments, 5 MB each, 10 MB total, extension whitelist (PNG/JPG/WEBP/GIF/PDF/TXT/LOG/CSV/DOC/DOCX/XLSX). Validation errors return `{ error, fields }` with 400; email send failure returns 503 with a clear message; success returns `{ message }`.

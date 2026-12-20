@@ -718,6 +718,47 @@ if ($mysqlMsi) {
     Warn "No bundled MySQL installer found under $AppDir\mysql. A machine without an existing MySQL server cannot be provisioned by this setup."
 }
 
+# Report the bundled Tailscale installer and the tailnet state. Tailscale is
+# optional: the hotspot/LAN discovery path still works without it, so a missing
+# or signed-out Tailscale is a warning, not a failure.
+$tailscaleMsi = Get-ChildItem -Path (Join-Path $AppDir 'tailscale') -Filter 'tailscale-*.msi' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($tailscaleMsi) {
+    Pass "Bundled Tailscale installer found: $($tailscaleMsi.Name)."
+} else {
+    Warn "No bundled Tailscale installer found under $AppDir\tailscale. Clients can still connect on the same LAN or hotspot."
+}
+$tailscaleExe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+if (-not (Test-Path -LiteralPath $tailscaleExe) -and ${env:ProgramFiles(x86)}) {
+    $tailscaleExe = Join-Path ${env:ProgramFiles(x86)} 'Tailscale\tailscale.exe'
+}
+if (Test-Path -LiteralPath $tailscaleExe) {
+    # check-install runs with ErrorActionPreference Stop; a native tool writing
+    # to stderr must not abort the whole report.
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $tailscaleIp = ''
+    $tailscaleState = ''
+    try {
+        $tailscaleIp = [string](@(& $tailscaleExe ip -4 2>$null) | Select-Object -First 1)
+        $statusJson = (& $tailscaleExe status --json 2>$null | Out-String)
+        if ($statusJson) {
+            try { $tailscaleState = [string](($statusJson | ConvertFrom-Json).BackendState) } catch {}
+        }
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+    if ($tailscaleIp) {
+        Pass "Tailscale is connected (address $tailscaleIp)."
+    } elseif ($tailscaleState -eq 'Running') {
+        Warn 'Tailscale is installed and running, but it reported no address. Open the Tailscale tray icon and check the connection.'
+    } else {
+        $stateText = if ($tailscaleState) { $tailscaleState } else { 'unknown' }
+        Warn "Tailscale is installed but this PC is not signed in (state: $stateText). Sign in from the Tailscale tray icon, or set authKey in installer\config\tailscale.json and run setup again. See $ConfigDir\setup-tailscale.log."
+    }
+} else {
+    Warn "Tailscale is not installed. See $ConfigDir\setup-tailscale.log. Clients can still connect on the same LAN or hotspot."
+}
+
 # --- 4. Backend service -----------------------------------------------------
 $service = Get-BackendService
 $serviceHealthy = $false

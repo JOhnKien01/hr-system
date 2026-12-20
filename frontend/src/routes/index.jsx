@@ -101,7 +101,7 @@ export const router = createBrowserRouter([
           {
             path: "/dashboard",
             element: (
-              <RequirePermission module="employees" action="view" pageName="Dashboard">
+              <RequirePermission module="dashboard" action="view" pageName="Dashboard">
                 <Dashboard />
               </RequirePermission>
             ),
