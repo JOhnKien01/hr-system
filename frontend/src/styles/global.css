@@ -1220,3 +1220,14 @@ button:disabled {
 
     transform: translateY(-1px);
 }
+
+:root[data-theme="dark"] .suspension-action-btn {
+  background: var(--bg-secondary, #1f2937);
+  color: #f87171;
+  border-color: #f87171;
+}
+
+:root[data-theme="dark"] .suspension-action-btn:hover:not(:disabled) {
+  background: #dc2626;
+  color: #ffffff;
+}
