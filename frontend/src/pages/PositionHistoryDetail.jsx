@@ -5,7 +5,7 @@ import { Helmet } from "react-helmet-async";
 import { ArrowLeft, History, Layers, Plus, Users } from "lucide-react";
 
 import ConfirmDialog from "../components/ui/ConfirmDialog";
-import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 import LoadStateMessage from "../components/ui/LoadStateMessage";
 import PageLoader from "../components/ui/PageLoader";
 import PositionHistoryOverview from "../components/position-history/PositionHistoryOverview";
@@ -22,7 +22,7 @@ import {
 import { mapHoldersForDisplay, mapPositionForDisplay } from "../utils/positionHistoryAdapter";
 import { toUpperName } from "../utils/nameFormat";
 import { formatSuffix } from "../utils/personnelName";
-import { showError, showSuccess, showToast } from "../utils/toast";
+import { showError, showSuccess } from "../utils/toast";
 import {
   SORT_DIRECTION,
   isManualHolder,
@@ -30,6 +30,7 @@ import {
   summarizeHolders,
 } from "../utils/positionHistory";
 import {
+  buildPositionHistoryRows,
   exportPositionHistoryPDF,
   exportPositionHistoryXLSX,
 } from "../utils/positionHistoryExport";
@@ -39,8 +40,6 @@ import "../styles/pages/PositionHistoryDetail.css";
 // The listing URL (filters included) is remembered so the back action restores
 // the exact view even after a browser refresh.
 const HISTORY_STORAGE_KEY = "positionHistory:listUrl";
-
-const EXPORT_ERROR = "Could not export the Position History. Please try again.";
 
 function createEmptyForm() {
   return {
@@ -76,12 +75,11 @@ export default function PositionHistoryDetail() {
   const [error, setError] = useState(null);
   const [sortDirection, setSortDirection] = useState(SORT_DIRECTION.recent);
   const canAddManualHolder = usePermission("plantilla", "manualHolderCreate");
-  const canEditManualHolder = usePermission("plantilla", "manualHolderEdit");
-  const canDeleteManualHolder = usePermission("plantilla", "manualHolderDelete");
   const [formOpen, setFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [viewingRecord, setViewingRecord] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [exportPreview, setExportPreview] = useState(false);
 
   const load = useCallback(async () => {
     if (!plantillaId) return;
@@ -211,39 +209,26 @@ export default function PositionHistoryDetail() {
       ? "Records are automatically arranged by service period (newest to oldest)."
       : "Records are automatically arranged by service period (oldest to newest).";
 
-  // The exported file carries exactly the rows on screen (sorting included).
-  const runExport = async (exporter, label) => {
-    try {
-      const result = await exporter();
-      // A dismissed save dialog writes nothing, so it must not report success.
-      if (result === null || result === "canceled" || result === "failed") return;
-      showSuccess(`${label} exported successfully.`, { key: "position-history-export" });
-    } catch (error) {
-      console.error("Position history export failed:", error);
-      showToast(EXPORT_ERROR, { type: "error", key: "position-history-export" });
-    }
+
+  // Export preview: shows the file before it is downloaded.
+  const exportPreviewKey = useMemo(
+    () => JSON.stringify(buildPositionHistoryRows(orderedHolders)),
+    [orderedHolders],
+  );
+
+  const buildExportPdf = () =>
+    exportPositionHistoryPDF(orderedHolders, position, { save: false });
+
+  const downloadExportPdf = () =>
+    exportPositionHistoryPDF(orderedHolders, position);
+
+  const buildExportXlsx = async () => {
+    const { headers, rows } = buildPositionHistoryRows(orderedHolders);
+    return { sheets: [{ name: "Position History", rows: [headers, ...rows], startRow: 1 }] };
   };
 
-  const exportCategories = [
-    {
-      id: "xlsx",
-      label: "Excel (.xlsx)",
-      description: `${orderedHolders.length} holder row${
-        orderedHolders.length === 1 ? "" : "s"
-      } in view`,
-      disabled: orderedHolders.length === 0,
-      onClick: () =>
-        runExport(() => exportPositionHistoryXLSX(orderedHolders, position), "Excel file"),
-    },
-    {
-      id: "pdf",
-      label: "PDF (.pdf)",
-      description: "Print-ready table on the official letterhead",
-      disabled: orderedHolders.length === 0,
-      onClick: () =>
-        runExport(() => exportPositionHistoryPDF(orderedHolders, position), "PDF"),
-    },
-  ];
+  const downloadExportXlsx = () =>
+    exportPositionHistoryXLSX(orderedHolders, position);
 
   return (
     <>
@@ -301,7 +286,14 @@ export default function PositionHistoryDetail() {
 
                 <PositionHistorySortMenu value={sortDirection} onChange={setSortDirection} />
 
-                <ExportMenu label="Export" categories={exportCategories} />
+                <button
+                  type="button"
+                  className="phd-tool-btn"
+                  onClick={() => setExportPreview(true)}
+                  disabled={orderedHolders.length === 0}
+                >
+                  Export
+                </button>
               </div>
             </div>
 
@@ -359,6 +351,24 @@ export default function PositionHistoryDetail() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      {exportPreview && (
+        <ExportPreviewModal
+          title="Export Position Title History"
+          formats={["pdf", "xlsx"]}
+          formatHints={{
+            pdf: "Print-ready table on the official letterhead",
+            xlsx: "Excel workbook of the rows in view",
+          }}
+          previewKey={exportPreviewKey}
+          buildPdf={buildExportPdf}
+          buildXlsxPreview={buildExportXlsx}
+          onDownload={{ pdf: downloadExportPdf, xlsx: downloadExportXlsx }}
+          onClose={() => setExportPreview(false)}
+          successMessage="Position history exported successfully."
+          errorMessage="Could not export the Position History. Please try again."
+        />
+      )}
     </>
   );
 }

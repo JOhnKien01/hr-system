@@ -783,6 +783,29 @@
   background: var(--warning-bg);
   color: var(--warning-color);
 }
+:root[data-theme="dark"] .admin-kebab-menu button.admin-kebab-activate {
+  color: var(--success-color);
+}
+:root[data-theme="dark"] .admin-kebab-menu button.admin-kebab-deactivate {
+  color: var(--warning-color);
+}
+:root[data-theme="dark"] .admin-status-btn-activate {
+  color: var(--success-color);
+  border-color: var(--success-color);
+  background: var(--success-bg);
+}
+:root[data-theme="dark"] .admin-status-btn-deactivate {
+  color: var(--warning-color);
+  border-color: var(--warning-color);
+  background: var(--warning-bg);
+}
+:root[data-theme="dark"] .admin-search-wrap,
+:root[data-theme="dark"] .admin-filter-field select,
+:root[data-theme="dark"] .admin-filter-field input,
+:root[data-theme="dark"] .admin-filter-field .coe-select-trigger {
+  background: var(--input-bg);
+  border-color: var(--border-light);
+}
 :root[data-theme="dark"] .admin-delete-btn {
   background: var(--bg-secondary);
   color: var(--danger-color);

@@ -6,6 +6,30 @@
 - **Summary:** Removed the unavailable Privacy category and its coming-soon route from Settings, since no privacy controls are implemented. The coming-soon component remains for any future use.
 - **Checks:** `npm run build --prefix frontend`.
 
+## 2026-12-20 - Position modals follow the active theme
+
+- **Module:** `frontend/src/styles/pages/PositionHistoryDetail.css`.
+- **Summary:** The position add, edit and section modals still carried a fixed light palette in CSS even after their overlays stopped forcing light mode, so combo fields and inputs could clash with the modal panel in Dark mode. The modal surface, inputs, close button and overlay now read the theme tokens, so the modals render dark in Dark mode.
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - Position history export preview
+
+- **Module:** `frontend/src/pages/PositionHistoryDetail.jsx`, `frontend/src/utils/positionHistoryExport.js`.
+- **Summary:** Added an export preview step (PDF and XLSX) before download, using the shared `ExportPreviewModal`. The PDF builder now supports `save: false` for preview blobs. The preview dialog uses the app's fixed light export surface, consistent with other export previews.
+- **Checks:** `npm run build --prefix frontend`, `node --test tests/positionHistoryManual.test.mjs`.
+
+## 2026-12-20 - User management action colors in dark mode
+
+- **Module:** `frontend/src/styles/pages/AdminUsers.css`.
+- **Summary:** Deactivate/Activate actions in the user management kebab menu and status buttons used fixed dark amber/green text that stayed dark on dark backgrounds and looked disabled. They now use the theme's success/warning colors (bright in dark mode).
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - User management toolbars less prominent in dark mode
+
+- **Module:** `frontend/src/styles/pages/AdminUsers.css`.
+- **Summary:** Search bar and filter controls in user management used the brighter secondary surface in dark mode, making them stand out more than in light/blue themes. They now use the input surface and a softer border in dark mode.
+- **Checks:** `npm run build --prefix frontend`.
+
 ## 2026-12-20 - User permissions page keeps Save/Reset/Cancel bar visible while scrolling
 
 - **Module:** `frontend/src/styles/pages/AdminUsers.css` (`.admin-drawer.admin-drawer-page`, `.admin-modal-foot`).

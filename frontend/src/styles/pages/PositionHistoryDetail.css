@@ -880,25 +880,27 @@
 
   padding: 20px;
 
-  background: rgba(15, 23, 42, 0.42);
+  background: var(--overlay-bg);
 }
 
 .phd-modal {
-  /* Always a solid white panel, so it carries its own light tokens instead of
-     inheriting a dark theme's text colors. */
-  --phd-surface: #ffffff;
-  --phd-surface-soft: #f4f6f9;
-  --phd-border: #e2e8f0;
-  --phd-border-soft: #edf1f6;
-  --phd-ink: #0f172a;
-  --phd-ink-soft: #475569;
-  --phd-ink-muted: #5d6b7e;
-  --phd-blue: #2563eb;
-  --phd-blue-soft: #e8f1fe;
-  --phd-green: #15803d;
-  --phd-green-soft: #dcfce7;
-  --phd-red: #c62828;
-  --phd-red-soft: #fbe3e3;
+  /* Theme-aware surface: the modal follows the active theme (light, blue or
+     dark) instead of forcing a fixed light palette, so the combo fields and
+     inputs that use global tokens match the panel in every theme. */
+  --phd-surface: var(--bg-secondary);
+  --phd-surface-soft: var(--bg-tertiary);
+  --phd-border: var(--border-color);
+  --phd-border-soft: var(--border-light);
+  --phd-ink: var(--text-primary);
+  --phd-ink-soft: var(--text-secondary);
+  --phd-ink-muted: var(--text-muted);
+  --phd-blue: var(--primary-color);
+  --phd-blue-soft: var(--primary-light);
+  --phd-green: var(--success-color);
+  --phd-green-soft: var(--success-bg);
+  --phd-red: var(--danger-color);
+  --phd-red-soft: var(--danger-bg);
+  --phd-surface-alt: var(--bg-tertiary);
 
   display: flex;
   flex-direction: column;
@@ -911,7 +913,7 @@
   border: 1px solid var(--phd-border);
   border-radius: 14px;
 
-  background: #ffffff;
+  background: var(--bg-secondary);
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
 }
 
@@ -964,7 +966,7 @@
   border: 1px solid var(--phd-border);
   border-radius: 9px;
 
-  background: #ffffff;
+  background: var(--bg-secondary);
   color: var(--phd-ink-soft);
 
   cursor: pointer;
@@ -1035,7 +1037,7 @@
   border: 1px solid var(--phd-border);
   border-radius: 8px;
 
-  background: #ffffff;
+  background: var(--input-bg);
   color: var(--phd-ink);
 
   font-family: var(--font-family-base);
