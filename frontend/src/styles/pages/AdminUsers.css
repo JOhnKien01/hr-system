@@ -488,7 +488,9 @@
      the drawer's z-index: 1000, or it ties with the navbar layer and paints
      over the account dropdown. */
   z-index: auto;
-  overflow: hidden;
+  /* Keep overflow visible so the sticky bottom action bar can stick to the
+     page scroll container instead of being trapped inside this box. */
+  overflow: visible;
 }
 .admin-drawer {
   position: fixed;
@@ -528,6 +530,7 @@
   /* Same 24px side padding as .admin-main, so the title lines up with
      the left edge of the users table card below it. */
   padding: 8px 24px 0;
+  margin-bottom: 12px;
   background: transparent;
   border-bottom: none;
   box-shadow: none;

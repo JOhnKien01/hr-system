@@ -28,7 +28,7 @@ import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 
 export default function Navbar() {
   
-  const { lock: lockSystem } = useSecurityPasscode();
+  const { lock: lockSystem, locked } = useSecurityPasscode();
 
   const navigate = useNavigate();
   const {
@@ -98,6 +98,15 @@ export default function Navbar() {
       navigate(target.path, { state: target.state });
     }
   };
+
+  // Close both dropdowns when the app becomes locked, so the account menu
+  // never stays open above the unlock screen.
+  useEffect(() => {
+    if (locked) {
+      setIsProfileOpen(false);
+      setIsNotificationOpen(false);
+    }
+  }, [locked, setIsProfileOpen, setIsNotificationOpen]);
 
   // Close the dropdown on outside click / Escape.
   useEffect(() => {

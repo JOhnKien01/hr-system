@@ -14,7 +14,6 @@ import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/ResetPassword";
 import ProfileSetting from "../pages/ProfileSetting";
 import SettingsPage from "../pages/SettingsPage";
-import SettingsComingSoon from "../pages/SettingsComingSoon";
 import NotificationCenterPage from "../pages/NotificationCenterPage";
 import SettingsSecurity from "../pages/SettingsSecurity";
 import SettingsAbout from "../pages/SettingsAbout";
@@ -210,16 +209,6 @@ export const router = createBrowserRouter([
               {
                 path: "security",
                 element: <SettingsSecurity />,
-              },
-              {
-                path: "privacy",
-                element: (
-                  <SettingsComingSoon
-                    title="Privacy"
-                    description="Privacy controls and personal information protection settings will be available here in a future update."
-                    items={["Personal Data Protection", "Data Retention", "Privacy Controls", "Data Access Information"]}
-                  />
-                ),
               },
               {
                 // Old bookmarked URL; redirect to the default Settings page.

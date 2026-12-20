@@ -30,15 +30,17 @@ test("settings groups match the intended purpose and order", () => {
     "Account & Security",
     "Data Management",
     "HR Configuration",
+    "System",
   ]);
   assert.deepEqual(items, [
     ["display", "Appearance & Preferences"],
     ["about", "About"],
     ["security", "Security"],
-    ["privacy", "Privacy"],
     ["backup-recovery", "Backup & Restore"],
     ["leave-entitlements", "Leave Entitlements"],
     ["retirement", "Retirement & Archiving"],
+    ["auto-fill", "Auto Fill"],
+    ["configuration", "Configuration"],
   ]);
   assert.doesNotMatch(page, /key: "system"/);
   for (const removed of ["general-system", "regional-date", "application-config", "maintenance"]) {
@@ -50,10 +52,7 @@ test("every sidebar entry has a route and planned pages reuse the coming-soon bo
   for (const [key] of items) {
     assert.match(routes, new RegExp(`path: "${key}"`));
   }
-  const privacyStart = routes.indexOf('path: "privacy"');
-  assert.ok(privacyStart >= 0, "privacy route is missing");
-  assert.match(routes.slice(privacyStart, privacyStart + 400), /<SettingsComingSoon/);
-  for (const removed of ["general-system", "regional-date", "application-config", "maintenance"]) {
+  for (const removed of ["privacy", "general-system", "regional-date", "application-config", "maintenance"]) {
     assert.doesNotMatch(routes, new RegExp(`path: "${removed}"`));
   }
   assert.match(routes, /path: "system",\s*element: <Navigate to="display" replace \/>/);
@@ -61,7 +60,7 @@ test("every sidebar entry has a route and planned pages reuse the coming-soon bo
 
 test("Backup & Restore is admin-only in the nav and in the router", () => {
   assert.match(page, /const isAdmin = account\?\.role === "admin"/);
-  assert.match(page, /group\.items\.filter\(\(item\) => isAdmin \|\| item\.key !== "backup-recovery"\)/);
+  assert.match(page, /group\.items\.filter\(\(item\) => isAdmin \|\| !ADMIN_ONLY_KEYS\.has\(item\.key\)\)/);
   const start = routes.indexOf('path: "backup-recovery"');
   assert.match(routes.slice(Math.max(0, start - 300), start), /element: <AdminRoute \/>/);
 });

@@ -29,7 +29,6 @@ const CATEGORY_GROUPS = [
     label: "Account & Security",
     items: [
       { key: "security", label: "Security", Icon: ShieldCheck, available: true },
-      { key: "privacy", label: "Privacy", Icon: Lock, available: false },
     ],
   },
   {

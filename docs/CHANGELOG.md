@@ -1,5 +1,17 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Removed the placeholder Privacy settings entry
+
+- **Module:** `frontend/src/pages/SettingsPage.jsx`, `frontend/src/routes/index.jsx`; tests — `frontend/tests/settingsNavigation.test.mjs`.
+- **Summary:** Removed the unavailable Privacy category and its coming-soon route from Settings, since no privacy controls are implemented. The coming-soon component remains for any future use.
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - User permissions page keeps Save/Reset/Cancel bar visible while scrolling
+
+- **Module:** `frontend/src/styles/pages/AdminUsers.css` (`.admin-drawer.admin-drawer-page`, `.admin-modal-foot`).
+- **Summary:** The in-page Roles & Permissions view (User Account Management) let its bottom action bar scroll out of view, so Save changes/Reset/Cancel were only reachable after scrolling to the end. The page-mode drawer now keeps `overflow: visible` so the bar's existing `position: sticky; bottom: 0` can stick to the page scroll container and stay visible while scrolling the permission list.
+- **Checks:** `npm run build --prefix frontend` not run; CSS-only change, drawer/page-mode structure unchanged.
+
 ## 2026-12-20 - Permission and role changes update signed-in clients live
 
 - **Module:** `backend/utils/realtime.js`, `backend/routes/adminRoutes.js`, `frontend/src/api/realtimeClient.js`, `frontend/src/context/RealtimeProvider.jsx`; tests — `backend/tests/realtime.test.js`, `frontend/tests/realtimeClient.test.mjs`.
