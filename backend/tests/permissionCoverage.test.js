@@ -63,7 +63,8 @@ test('employee and position-history routes declare an explicit permission guard'
   for (const file of ['employeeRoutes.js', 'positionHistoryRoutes.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'routes', file), 'utf8');
     const routeCount = (src.match(/router\.(get|post|put|patch|delete)\s*\(/g) || []).length;
-    const guardCount = (src.match(/requirePermission\s*\(/g) || []).length
+    const guardCount = (src.match(/require(?:Any)?Permission\s*\(/g) || []).length
+      + (src.match(/requireAdmin\b/g) || []).length
       + (src.match(/enforceEmployeePermissions\b/g) || []).length;
     assert.ok(
       guardCount >= routeCount,

@@ -1,5 +1,18 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Permissions organized by page; Dashboard has its own permission
+
+- **Module:** `backend/utils/permissions.js`, `backend/middleware/permissions.js`, `backend/routes/employeeRoutes.js`, `frontend/src/components/UserPermissionsDrawer.jsx`, `frontend/src/utils/permissionPages.js` (new), `frontend/src/routes/index.jsx`, `frontend/src/styles/pages/AdminUsers.css`; tests — `frontend/tests/permissionPages.test.mjs` (new), `backend/tests/dashboardPermission.test.js` (new), updated `frontend/tests/permissionGate.test.mjs` and `backend/tests/permissionCoverage.test.js`.
+- **Summary:** The permission manager now shows one card per page instead of one accordion per module. Searching a page name (for example Dashboard) shows that page with every action it can render; searching an action name shows only matching rows. Each page has its own View only / All permissions / Clear page actions that change only that page's toggles. Dashboard got its own `dashboard.view` permission: the `/dashboard` route gate and the dashboard statistics/promotions endpoints use it, and the shared endpoints the Dashboard reads (`/employees`, `/employees/contract`, `/employees/dropdowns`, `/employees/organizational-units`) accept `dashboard.view` through the new `requireAnyPermission` guard. Clearing Plantilla Employees permissions no longer blocks the Dashboard. No schema change; both roles default to full Dashboard access.
+- **Checks:** `node --test` on `frontend/tests/permissionPages.test.mjs`, `permissionGate.test.mjs`, `accessDenied.test.mjs`, `refreshContext.test.mjs`, `accountProfileCache.test.mjs` (21/21 pass); `node --test` on `backend/tests/permissionCoverage.test.js`, `dashboardPermission.test.js` (8/8 pass); `node --check` on changed backend files; `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser; not installed.
+
+## 2026-12-20 - Both setups built and published as 1.6.12
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`.
+- **Summary:** Bumped the version to 1.6.12 (1.6.11 was already published before the page permission gate fix) and ran `npm run installer:build:all`. Both setups include the live page-level permission gate from commit `84397595`.
+- **Output:** `installer/output/server/DOTr-HRIS-Setup-Server-1.6.12.exe` (291,392,880 bytes, `sha256:771b5dd2d33fb9ddf98fc3cffe72a9c8218d95e26fb1a07e8d29420b98615ab3`) and `installer/output/client/DOTr-HRIS-Client-Setup-1.6.12.exe` (121,772,920 bytes, `sha256:aee846e0122b288a87b47b6b4edd546d8a9d8b8dd9de8bd879672d20d7fadbf8`).
+- **Checks:** `npm run check:version`; `npm run installer:build:all` passed (both setups signed `CN=jjcompany`). Published as GitHub release v1.6.12 (Latest) with both setups attached; GitHub asset digests match. **Not verified:** installing either setup or the two-browser permission check.
+
 ## 2026-12-20 - Removed the placeholder Privacy settings entry
 
 - **Module:** `frontend/src/pages/SettingsPage.jsx`, `frontend/src/routes/index.jsx`; tests — `frontend/tests/settingsNavigation.test.mjs`.

@@ -1,4 +1,16 @@
 const MODULES = {
+  dashboard: {
+    label: 'Dashboard',
+    description: 'View the HR dashboard and its overview, analytics and reports.',
+    actions: ['view'],
+    pages: [
+      {
+        label: 'Dashboard',
+        description: 'View statistics, organizational overview, employee analytics, birthdays, retirement monitoring, and export the PDF report.',
+        actions: ['view'],
+      },
+    ],
+  },
   employees: {
     label: 'Plantilla Employees',
     description: 'Manage plantilla employee records and personal information.',
@@ -11,13 +23,13 @@ const MODULES = {
       'certificatesView', 'certificatesCreate', 'certificatesDelete',
     ],
     pages: [
-      { label: 'Employee Records', actions: ['view', 'create', 'edit'] },
-      { label: 'Personnel Actions', actions: ['promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension'] },
-      { label: 'Service Records', actions: ['serviceRecordsView', 'serviceRecordsAdd', 'serviceRecordsEdit', 'serviceRecordsVoid', 'serviceRecordsSeparation'] },
-      { label: 'Leave Ledger', actions: ['leaveLedgerView', 'leaveLedgerAdd', 'leaveLedgerEdit', 'leaveLedgerDelete'] },
-      { label: 'Suspension History', actions: ['suspensionsView'] },
-      { label: 'Certificates', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
-      { label: 'Archive & Trash Bin', actions: ['archive', 'restore', 'delete'] },
+      { label: 'Employee Records', description: 'Open the Plantilla Employees list and Employee Profile, add a new employee, and edit employee details.', actions: ['view', 'create', 'edit'] },
+      { label: 'Personnel Actions', description: 'Promote, apply step increments, and create, edit, remove, or delete suspensions.', actions: ['promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension'] },
+      { label: 'Service Records', description: 'View, add, edit, void, and manage separation on service records.', actions: ['serviceRecordsView', 'serviceRecordsAdd', 'serviceRecordsEdit', 'serviceRecordsVoid', 'serviceRecordsSeparation'] },
+      { label: 'Leave Ledger', description: 'View leave balances and add, edit, or delete leave ledger entries.', actions: ['leaveLedgerView', 'leaveLedgerAdd', 'leaveLedgerEdit', 'leaveLedgerDelete'] },
+      { label: 'Suspension History', description: 'View the suspension history on an employee profile.', actions: ['suspensionsView'] },
+      { label: 'Certificates', description: 'View, generate, and delete employee certificates.', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
+      { label: 'Archive & Trash Bin', description: 'Archive, restore, move to Trash, and permanently delete Plantilla employee records.', actions: ['archive', 'restore', 'delete'] },
     ],
   },
   contracts: {
@@ -30,11 +42,11 @@ const MODULES = {
       'certificatesView', 'certificatesCreate', 'certificatesDelete',
     ],
     pages: [
-      { label: 'Personnel Records', actions: ['view', 'create', 'edit'] },
-      { label: 'Contract Management', actions: ['contractDecision', 'contractHistoryView'] },
-      { label: 'Contract Service Records', actions: ['contractServiceRecordsView', 'contractServiceRecordsEdit', 'contractServiceRecordsDelete'] },
-      { label: 'Certificates', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
-      { label: 'Archive & Trash Bin', actions: ['archive', 'restore', 'delete'] },
+      { label: 'Personnel Records', description: 'Open the Contract of Service list and profile, add a contract employee, and edit contract details.', actions: ['view', 'create', 'edit'] },
+      { label: 'Contract Management', description: 'Renew or decide on a contract and view its history.', actions: ['contractDecision', 'contractHistoryView'] },
+      { label: 'Contract Service Records', description: 'View, edit, and delete contract service records.', actions: ['contractServiceRecordsView', 'contractServiceRecordsEdit', 'contractServiceRecordsDelete'] },
+      { label: 'Certificates', description: 'View, generate, and delete contract certificates.', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
+      { label: 'Archive & Trash Bin', description: 'Archive, restore, move to Trash, and permanently delete contract records.', actions: ['archive', 'restore', 'delete'] },
     ],
   },
   leave: {
@@ -42,7 +54,7 @@ const MODULES = {
     description: 'Manage leave applications and leave records.',
     actions: ['view', 'create', 'edit', 'delete'],
     pages: [
-      { label: 'Leave Records', actions: ['view', 'create', 'edit', 'delete'] },
+      { label: 'Leave Records', description: 'View, create, edit, and delete leave records.', actions: ['view', 'create', 'edit', 'delete'] },
     ],
   },
   plantilla: {
@@ -53,9 +65,9 @@ const MODULES = {
       'positionHistoryView', 'manualHolderCreate', 'manualHolderEdit', 'manualHolderDelete',
     ],
     pages: [
-      { label: 'Position Records', actions: ['view', 'create', 'edit', 'delete'] },
-      { label: 'Position History', actions: ['positionHistoryView', 'manualHolderCreate', 'manualHolderEdit', 'manualHolderDelete'] },
-      { label: 'Archive', actions: ['archive', 'restore'] },
+      { label: 'Position Records', description: 'Open the Positions list and position details, add, edit, and delete plantilla positions.', actions: ['view', 'create', 'edit', 'delete'] },
+      { label: 'Position History', description: 'View position history and add, edit, or delete manual holders.', actions: ['positionHistoryView', 'manualHolderCreate', 'manualHolderEdit', 'manualHolderDelete'] },
+      { label: 'Archive', description: 'Archive and restore plantilla positions.', actions: ['archive', 'restore'] },
     ],
   },
   system: {
@@ -63,7 +75,7 @@ const MODULES = {
     description: 'Access audit history and history cleanup.',
     actions: ['historyView', 'historyPurge'],
     pages: [
-      { label: 'History / Audit Logs', actions: ['historyView', 'historyPurge'] },
+      { label: 'History / Audit Logs', description: 'View the activity log and purge old history.', actions: ['historyView', 'historyPurge'] },
     ],
   },
   settings: {
@@ -71,10 +83,10 @@ const MODULES = {
     description: 'Manage retirement settings, leave entitlements, and leave accruals.',
     actions: ['retirementView', 'retirementEdit', 'leaveEntitlementsView', 'leaveEntitlementsEdit', 'leaveAccrualsGenerate', 'exportDefaultsView', 'exportDefaultsEdit'],
     pages: [
-      { label: 'Retirement', actions: ['retirementView', 'retirementEdit'] },
-      { label: 'Export Auto Fill', actions: ['exportDefaultsView', 'exportDefaultsEdit'] },
-      { label: 'Leave Entitlements', actions: ['leaveEntitlementsView', 'leaveEntitlementsEdit'] },
-      { label: 'Leave Accruals', actions: ['leaveAccrualsGenerate'] },
+      { label: 'Retirement', description: 'View and edit retirement settings.', actions: ['retirementView', 'retirementEdit'] },
+      { label: 'Export Auto Fill', description: 'View and edit export auto-fill defaults.', actions: ['exportDefaultsView', 'exportDefaultsEdit'] },
+      { label: 'Leave Entitlements', description: 'View and edit leave entitlements.', actions: ['leaveEntitlementsView', 'leaveEntitlementsEdit'] },
+      { label: 'Leave Accruals', description: 'Generate leave accruals.', actions: ['leaveAccrualsGenerate'] },
     ],
   },
 };
@@ -88,8 +100,8 @@ const ROLES = {
 
 // Role -> module -> access level.
 const ROLE_LEVELS = {
-  admin: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
-  user: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
+  admin: { dashboard: 'full', employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
+  user: { dashboard: 'full', employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
 };
 
 function levelActions(module, level) {

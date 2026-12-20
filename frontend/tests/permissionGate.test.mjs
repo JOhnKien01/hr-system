@@ -31,7 +31,7 @@ test("RequirePermission reads live account permissions and renders AccessDenied"
 
 test("pages and settings sections are wrapped in RequirePermission with real guards", () => {
   for (const fragment of [
-    'module="employees" action="view" pageName="Dashboard"',
+    'module="dashboard" action="view" pageName="Dashboard"',
     'module="employees" action="view" pageName="Employee Records"',
     'module="employees" action="view" pageName="Employee Profile"',
     'module="contracts" action="view" pageName="Contract of Service"',
