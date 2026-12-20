@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   ArrowLeft,
+  ShieldCheck,
 } from "lucide-react";
 
 import {
@@ -118,6 +119,13 @@ function OtpBoxes({ value, onChange, disabled, invalid, autoFocus }) {
 export default function AccountSecurity() {
   const { account } = useAccount();
   const currentEmail = account?.email || "";
+  const hasPassword = Boolean(account?.hasPassword);
+  const roleLabel =
+    account?.role === "admin"
+      ? "Administrator"
+      : account?.role === "user"
+        ? "User"
+        : account?.role || "—";
 
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   // "credentials" is only the password proof that sends the code. The two
@@ -199,14 +207,15 @@ export default function AccountSecurity() {
   const handleRequestOtp = async (event) => {
     event.preventDefault();
     if (changePasswordProcessing) return;
-    if (!changePasswordCurrent.trim()) {
+    if (hasPassword && !changePasswordCurrent.trim()) {
       setChangePasswordErrors({ current: "Enter your current password." });
       return;
     }
 
     // On the OTP step the input is gone, so resend reuses the value kept in the
-    // ref (the server re-checks it every time).
-    const currentPassword = verifiedPasswordRef.current || changePasswordCurrent;
+    // ref (the server re-checks it every time). Accounts without a password
+    // (Google-only) skip the current-password proof entirely.
+    const currentPassword = hasPassword ? (verifiedPasswordRef.current || changePasswordCurrent) : "";
     setChangePasswordProcessing(true);
     try {
       await requestPasswordChangeOtp({ currentPassword });
@@ -333,6 +342,16 @@ export default function AccountSecurity() {
       <div className="settings-security-rows">
           <div className="settings-security-row">
             <span className="settings-security-row-icon" aria-hidden="true">
+              <ShieldCheck size={16} />
+            </span>
+            <div className="settings-security-row-text">
+              <h4>Role</h4>
+              <span className="settings-security-badge">{roleLabel}</span>
+            </div>
+          </div>
+
+          <div className="settings-security-row">
+            <span className="settings-security-row-icon" aria-hidden="true">
               <Mail size={16} />
             </span>
             <div className="settings-security-row-text">
@@ -355,6 +374,11 @@ export default function AccountSecurity() {
             </span>
             <div className="settings-security-row-text">
               <h4>Account Password</h4>
+              {!hasPassword && (
+                <span className="settings-security-badge settings-security-badge--warning">
+                  No password
+                </span>
+              )}
             </div>
             <button
               type="button"
@@ -362,7 +386,7 @@ export default function AccountSecurity() {
               onClick={openChangePassword}
             >
               <KeyRound size={14} />
-              Change Password
+              {hasPassword ? "Change Password" : "Set Up Password"}
             </button>
           </div>
         </div>
@@ -390,7 +414,7 @@ export default function AccountSecurity() {
                 <span className="profile-modal-icon">
                   <KeyRound size={18} />
                 </span>
-                <h2 id="change-password-title">Change Password</h2>
+                <h2 id="change-password-title">{hasPassword ? "Change Password" : "Set Up Password"}</h2>
               </div>
               <button
                 type="button"
@@ -406,37 +430,41 @@ export default function AccountSecurity() {
             {changePasswordStep === "credentials" ? (
               <>
                 <p className="profile-modal-description">
-                  Confirm your current password to receive a verification code.
+                  {hasPassword
+                    ? "Confirm your current password to receive a verification code."
+                    : "We will send a verification code to your email to set up a password."}
                 </p>
                 <form onSubmit={handleRequestOtp} noValidate>
                   <div className="profile-modal-body">
-                    <div className="profile-form-group">
-                      <label htmlFor="changeCurrentPassword">Current Password</label>
-                      <div className="profile-input-wrapper">
-                        <Lock size={16} className="profile-input-icon" />
-                        <input
-                          id="changeCurrentPassword"
-                          type={changePasswordShow.current ? "text" : "password"}
-                          value={changePasswordCurrent}
-                          onChange={handleChangePasswordField("current")}
-                          placeholder="Enter current password"
-                          autoComplete="current-password"
-                          autoFocus
-                          disabled={changePasswordProcessing}
-                        />
-                        <button
-                          type="button"
-                          className="profile-password-toggle"
-                          onClick={() => toggleChangePasswordShow("current")}
-                          aria-label={changePasswordShow.current ? "Hide current password" : "Show current password"}
-                        >
-                          {changePasswordShow.current ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
+                    {hasPassword && (
+                      <div className="profile-form-group">
+                        <label htmlFor="changeCurrentPassword">Current Password</label>
+                        <div className="profile-input-wrapper">
+                          <Lock size={16} className="profile-input-icon" />
+                          <input
+                            id="changeCurrentPassword"
+                            type={changePasswordShow.current ? "text" : "password"}
+                            value={changePasswordCurrent}
+                            onChange={handleChangePasswordField("current")}
+                            placeholder="Enter current password"
+                            autoComplete="current-password"
+                            autoFocus
+                            disabled={changePasswordProcessing}
+                          />
+                          <button
+                            type="button"
+                            className="profile-password-toggle"
+                            onClick={() => toggleChangePasswordShow("current")}
+                            aria-label={changePasswordShow.current ? "Hide current password" : "Show current password"}
+                          >
+                            {changePasswordShow.current ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                        {changePasswordErrors.current && (
+                          <span className="profile-field-error">{changePasswordErrors.current}</span>
+                        )}
                       </div>
-                      {changePasswordErrors.current && (
-                        <span className="profile-field-error">{changePasswordErrors.current}</span>
-                      )}
-                    </div>
+                    )}
                   </div>
 
                   {changePasswordErrors.general && (

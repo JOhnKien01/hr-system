@@ -265,7 +265,11 @@ router.put('/preferences', requireSession, async (req, res, next) => {
 // email from the client, so an attacker cannot redirect the second factor.
 router.post('/request-password-otp', requireSession, passwordOtpRequestLimiter, async (req, res, next) => {
   try {
-    if (!(await verifyCurrentPassword(req, res))) return undefined;
+    // Accounts without a password (e.g. Google-only) have nothing to prove;
+    // setting the first password skips the current-password check.
+    if (req.user.password_hash) {
+      if (!(await verifyCurrentPassword(req, res))) return undefined;
+    }
 
     const user = await passwordOtpUser(req.user.id);
     if (!user?.email || user.email_verified !== 1) {
@@ -389,9 +393,11 @@ router.post('/change-password', requireSession, changePasswordLimiter, async (re
     const newPassword = String(req.body?.newPassword || '');
     const reason = invalidPasswordReason(newPassword);
     if (reason) return res.status(400).json({ error: reason });
-    if (!(await verifyCurrentPassword(req, res))) return undefined;
-    if (String(req.body.currentPassword) === newPassword) {
-      return res.status(400).json({ error: 'New password must be different.' });
+    if (req.user.password_hash) {
+      if (!(await verifyCurrentPassword(req, res))) return undefined;
+      if (String(req.body.currentPassword) === newPassword) {
+        return res.status(400).json({ error: 'New password must be different.' });
+      }
     }
 
     // The emailed code was consumed by /verify-password-otp. This endpoint

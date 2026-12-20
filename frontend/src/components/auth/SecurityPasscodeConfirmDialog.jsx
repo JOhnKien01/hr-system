@@ -198,6 +198,10 @@ export default function SecurityPasscodeConfirmDialog({
           </div>
         ) : null}
 
+        <div className="trash-cleanup-verification" aria-hidden="true">
+          <span>Verify your application lock</span>
+        </div>
+
         <form onSubmit={(event) => event.preventDefault()}>
           {isPin ? (
             <PinInput
@@ -250,7 +254,6 @@ export default function SecurityPasscodeConfirmDialog({
               </>
             ) : (
               <>
-                <Icon size={14} />
                 {hideCount ? confirmLabel : `${confirmLabel} ${count > 0 ? count : ""} ${label}`}
               </>
             )}

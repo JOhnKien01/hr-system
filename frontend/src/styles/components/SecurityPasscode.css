@@ -1023,6 +1023,11 @@
     line-height: 1.2;
 }
 
+.settings-security-badge--warning {
+    background: #fef3c7;
+    color: #92400e;
+}
+
 .settings-security-outline-btn {
     display: inline-flex;
     align-items: center;
@@ -1112,7 +1117,7 @@
 
 .settings-security-quick-option.is-selected {
     border-color: var(--primary-color, #2563eb);
-    background: #eff6ff;
+    background: var(--primary-light, #eff6ff);
     color: var(--primary-color, #2563eb);
 }
 
@@ -1238,6 +1243,10 @@
 }
 
 .pin-input-group .security-passcode-input-icon {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
   flex-shrink: 0;
 }
 

@@ -9,6 +9,7 @@ import { manualHolderDisplayName, validateHolderForm } from "../../utils/positio
 import { formatSuffix } from "../../utils/personnelName";
 
 import "../../styles/components/ConfirmDialog.css";
+import "../../styles/pages/PositionHistoryDetail.css";
 
 // Add / edit modal for a manually entered previous position holder.
 // Manual holders are standalone historical records tied to the selected plantilla item.

@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { KeyRound, Lock, LockKeyhole, ShieldAlert, ShieldCheck, Timer } from "lucide-react";
+import { Lock, LockKeyhole, ShieldAlert, ShieldCheck, Timer } from "lucide-react";
 
 import ChangePasscodeModal from "../components/auth/ChangePasscodeModal";
 import SaveButton from "../components/ui/SaveButton";
-import AccountSecurity from "../components/account/AccountSecurity";
 import {
   SettingsNotice,
   SettingsPageHeader,
@@ -127,15 +126,6 @@ export default function SettingsSecurity() {
       {success && <SettingsNotice tone="success">{success}</SettingsNotice>}
 
       <SettingsSection
-        icon={<KeyRound size={16} />}
-        title="Login Credentials"
-        description="The email address you sign in with, and your account password."
-        flush
-      >
-        <AccountSecurity />
-      </SettingsSection>
-
-      <SettingsSection
         icon={<LockKeyhole size={16} />}
         title="Application Lock"
         description="Lock the app by hand, or let it lock itself after a set time with no activity."
@@ -248,6 +238,7 @@ export default function SettingsSecurity() {
 
       <SettingsSaveBar
         title={isAutomaticLockDirty ? "Unsaved lock settings" : "Lock settings saved"}
+        dirty={isAutomaticLockDirty}
         hint="Automatic lock changes apply after saving."
       >
         <SaveButton

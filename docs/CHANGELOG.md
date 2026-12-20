@@ -18,11 +18,52 @@
 - **Summary:** Bumped the version to 1.6.12 (1.6.11 was already published before the page permission gate fix) and ran `npm run installer:build:all`. Both setups include the live page-level permission gate from commit `84397595`.
 - **Output:** `installer/output/server/DOTr-HRIS-Setup-Server-1.6.12.exe` (291,392,880 bytes, `sha256:771b5dd2d33fb9ddf98fc3cffe72a9c8218d95e26fb1a07e8d29420b98615ab3`) and `installer/output/client/DOTr-HRIS-Client-Setup-1.6.12.exe` (121,772,920 bytes, `sha256:aee846e0122b288a87b47b6b4edd546d8a9d8b8dd9de8bd879672d20d7fadbf8`).
 - **Checks:** `npm run check:version`; `npm run installer:build:all` passed (both setups signed `CN=jjcompany`). Published as GitHub release v1.6.12 (Latest) with both setups attached; GitHub asset digests match. **Not verified:** installing either setup or the two-browser permission check.
+## 2026-12-20 - Settings: hide empty groups, separate Account page, password setup for Google-only accounts
+
+- **Module:** `frontend/src/pages/SettingsPage.jsx`, `frontend/src/pages/SettingsAccount.jsx`, `frontend/src/pages/SettingsSecurity.jsx`, `frontend/src/components/account/AccountSecurity.jsx`, `frontend/src/routes/index.jsx`, `backend/routes/accountRoutes.js`.
+- **Summary:** Data Management and System groups now hide when they have no visible items (non-admin users). Account credentials (login email + password) moved to a new `Account` page under Account & Security, leaving Security for the application lock. Google-only accounts (no password) now show a "No password" badge, label the button "Set Up Password", and skip the current-password proof in the password flow; the backend allows setting the first password without a current password.
+- **Checks:** `npm run build --prefix frontend`; `node --test tests/settingsNavigation.test.mjs tests/accountPasswordOtp.test.mjs` (one pre-existing CSS media-query failure remains).
+
+## 2026-12-20 - Sidebar admin entry labeled Roles & Permissions
+
+- **Module:** `frontend/src/components/Sidebar.jsx`.
+- **Summary:** The admin sidebar entry showed only a shield icon with the generic "Admin" label and no clear name. Its label now reads "Roles & Permissions" so the entry point is identifiable. The User Account Management page title is kept as is.
+- **Checks:** `npm run build --prefix frontend`.
 
 ## 2026-12-20 - Removed the placeholder Privacy settings entry
 
 - **Module:** `frontend/src/pages/SettingsPage.jsx`, `frontend/src/routes/index.jsx`; tests — `frontend/tests/settingsNavigation.test.mjs`.
 - **Summary:** Removed the unavailable Privacy category and its coming-soon route from Settings, since no privacy controls are implemented. The coming-soon component remains for any future use.
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - Position modals follow the active theme
+
+- **Module:** `frontend/src/styles/pages/PositionHistoryDetail.css`.
+- **Summary:** The position add, edit and section modals still carried a fixed light palette in CSS even after their overlays stopped forcing light mode, so combo fields and inputs could clash with the modal panel in Dark mode. The modal surface, inputs, close button and overlay now read the theme tokens, so the modals render dark in Dark mode.
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - Position history export preview
+
+- **Module:** `frontend/src/pages/PositionHistoryDetail.jsx`, `frontend/src/utils/positionHistoryExport.js`.
+- **Summary:** Added an export preview step (PDF and XLSX) before download, using the shared `ExportPreviewModal`. The PDF builder now supports `save: false` for preview blobs. The preview dialog uses the app's fixed light export surface, consistent with other export previews.
+- **Checks:** `npm run build --prefix frontend`, `node --test tests/positionHistoryManual.test.mjs`.
+
+## 2026-12-20 - User management action colors in dark mode
+
+- **Module:** `frontend/src/styles/pages/AdminUsers.css`.
+- **Summary:** Deactivate/Activate actions in the user management kebab menu and status buttons used fixed dark amber/green text that stayed dark on dark backgrounds and looked disabled. They now use the theme's success/warning colors (bright in dark mode).
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - User management toolbars less prominent in dark mode
+
+- **Module:** `frontend/src/styles/pages/AdminUsers.css`.
+- **Summary:** Search bar and filter controls in user management used the brighter secondary surface in dark mode, making them stand out more than in light/blue themes. They now use the input surface and a softer border in dark mode.
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - Dashboard organizational-unit stat icon in dark mode
+
+- **Module:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** The stat icon badge used a fixed light translucent background that stood out in dark mode. It now uses a subtle overlay with theme-aware icon colors.
 - **Checks:** `npm run build --prefix frontend`.
 
 ## 2026-12-20 - User permissions page keeps Save/Reset/Cancel bar visible while scrolling
