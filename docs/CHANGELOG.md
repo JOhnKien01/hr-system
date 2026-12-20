@@ -1,12 +1,13 @@
 # Implementation History (Changelog)
 
-## 2026-12-20 - Version 1.6.15 built (server + key-free public client setup)
+## 2026-12-20 - Version 1.6.15 built and published (server + key-free public client setup)
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss` (version 1.6.14 → 1.6.15); docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`. No schema or API change.
 - **Summary:** Both setups rebuilt after the client Server connection diagnostics change. `installer/config/tailscale-client.json` was moved aside during the build so the public client setup is key-free (no embedded auth key); the key file is back in place. Versions verified by `check:version`, payload checks passed, both exes signed with `CN=jjcompany` (Windows reports `UnknownError` on this PC because the self-signed root is not trusted here).
   - `installer/output/server/DOTr-HRIS-Setup-Server-1.6.15.exe` — 454,237,896 bytes, `sha256:41CB15E82463F7AAA76B2F2E1FF92EB904BA67B4839F45DC35EF2DB228CC676B`.
   - `installer/output/client/DOTr-HRIS-Client-Setup-1.6.15.exe` — 284,688,800 bytes, `sha256:F2A8DD29734DDDD21CF72B303316DE1A25259ECE1D742001A3CDCDD7FDA8E49B` (key-free; a `tailscale.json` next to the exe can still supply a client key at install time).
-- **Not verified:** installing either setup or a real two-PC LAN/hotspot/Tailscale test; release v1.6.15 not published. Version bump and docs are uncommitted.
+- **Published:** GitHub release `v1.6.15` (Latest, tag on `backend` commit `50858742`) — https://github.com/JOhnKien01/hr-system/releases/tag/v1.6.15 — with both assets uploaded (digests match) and plain-language notes (client Server connection section, Test connection, install server first).
+- **Not verified:** installing either setup or a real two-PC LAN/hotspot/Tailscale test.
 
 ## 2026-12-20 - Client Server connection diagnostics (path + independent path tests)
 
