@@ -10,7 +10,7 @@ import {
   buildPositionEditPayload,
   validatePositionEdit,
 } from "../../utils/positionEdit";
-import { showSuccess } from "../../utils/toast";
+import { showError, showSuccess } from "../../utils/toast";
 
 import "../../styles/components/ConfirmDialog.css";
 import "../../styles/pages/PositionHistoryDetail.css";
@@ -142,6 +142,9 @@ export default function PositionEditDrawer({ position, onClose, onSaved }) {
       onClose();
     } catch (err) {
       if (err.fields) setErrors(err.fields);
+      showError(err.message || "Could not update this position. Please try again.", {
+        key: "position-edit",
+      });
       throw err;
     } finally {
       setSaving(false);

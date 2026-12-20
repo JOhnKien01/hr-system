@@ -86,11 +86,14 @@ export async function exportPositionHistoryXLSX(holders = [], position = {}) {
 }
 
 // Returns the written PDF Blob, or null when the save dialog was cancelled.
-export async function exportPositionHistoryPDF(holders = [], position = {}) {
+// Pass `{ save: false }` to get the Blob without writing a file (used by the
+// export preview).
+export async function exportPositionHistoryPDF(holders = [], position = {}, { save = true } = {}) {
   return exportRecordListPDF(POSITION_HISTORY_COLUMNS, holders, {
     title: "Position Title History",
     subject: [position?.positionTitle, position?.itemNumber].filter(Boolean).join(" — "),
     fileName: positionHistoryFileName(position, "pdf"),
     stem: positionHistoryFileStem(position),
+    save,
   });
 }
