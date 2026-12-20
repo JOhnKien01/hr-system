@@ -26,23 +26,28 @@ check(
   'the OAuth state carries the flag, and only in login mode',
 );
 
-// The callback refuses by default and revokes only on the recorded flag.
+// The callback refuses a live session by default and revokes only on the
+// recorded flag; an abandoned session (no live socket) needs no flag.
 check(
-  /if \(!saved\?\.takeOver\) return redirectFail\('already_logged_in'\);/.test(source),
-  'the callback still answers already_logged_in without the flag',
+  /if \(!abandoned && !saved\?\.takeOver\) return redirectFail\('already_logged_in'\);/.test(source),
+  'the callback still answers already_logged_in for a live session without the flag',
 );
 check(
-  /if \(!saved\?\.takeOver\) return redirectFail\('already_logged_in'\);\s*\n\s*await destroyUserSessions\(user\.id\);\s*\n\s*await clearUserCurrentSession\(user\.id\);/m.test(source),
+  /if \(!abandoned && !saved\?\.takeOver\) return redirectFail\('already_logged_in'\);\s*\n\s*await destroyUserSessions\(user\.id\);\s*\n\s*await clearUserCurrentSession\(user\.id\);/m.test(source),
   'the flag revokes the tracked session before signing in',
 );
 check(
   /google_login_takeover/.test(source),
   'the takeover is logged',
 );
+check(
+  /google_login_released_abandoned_session/.test(source),
+  'the abandoned-session release is logged',
+);
 
 // The Google path already verified the address before reaching this branch.
 const verification = source.indexOf("if (!profile.emailVerified) return redirectFail('email_unverified');");
-const takeover = source.indexOf("if (!saved?.takeOver) return redirectFail('already_logged_in');");
+const takeover = source.indexOf("if (!abandoned && !saved?.takeOver) return redirectFail('already_logged_in');");
 check(
   verification !== -1 && takeover !== -1 && verification < takeover,
   'email verification happens before the takeover branch',

@@ -88,6 +88,7 @@ test('subscriptions can only narrow the server-approved channel set', () => {
 
 test('publish before a hub is attached is a harmless no-op', () => {
   assert.equal(realtime.publish('employee.updated', { id: 1 }), 0);
+  assert.equal(realtime.getSessionConnectionState('session-91'), 'unknown', 'no hub means inspectable state is unknown');
 });
 
 test('every required event type is registered, with no ad-hoc types accepted', () => {
@@ -152,6 +153,9 @@ test('integration: one hub authenticates, broadcasts and scopes events', async (
   const b = new WebSocket(`ws://127.0.0.1:${port}/ws`, opts);
   clients.push(a, b);
   await Promise.all([opened(a), opened(b)]);
+  await new Promise((resolve) => setTimeout(resolve, 50)); // let the hub register both clients
+  assert.equal(realtime.getSessionConnectionState('session-91'), 'connected');
+  assert.equal(realtime.getSessionConnectionState('session-99'), 'disconnected');
 
   const gotA = nextMessage(a);
   const gotB = nextMessage(b);
@@ -177,6 +181,15 @@ test('integration: one hub authenticates, broadcasts and scopes events', async (
   const note = nextMessage(a);
   realtime.publish('notification.created', { id: 7 });
   assert.equal((await note).type, 'notification.created');
+
+  a.close();
+  b.close();
+  await Promise.all([
+    new Promise((resolve) => a.once('close', resolve)),
+    new Promise((resolve) => b.once('close', resolve)),
+  ]);
+  await new Promise((resolve) => setTimeout(resolve, 50)); // let the hub drop the server-side clients
+  assert.equal(realtime.getSessionConnectionState('session-91'), 'disconnected', 'a closed app leaves no live connection');
 });
 
 test('admin permission and role changes publish the targeted account event', () => {

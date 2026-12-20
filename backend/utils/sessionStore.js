@@ -148,19 +148,19 @@ async function destroyUserSessions(userId, { exceptSessionId = null } = {}) {
   return doomed.length;
 }
 
-// Reports whether the account currently has an active session. Uses the
-// tracked current_session_id column instead of scanning every session row, so
+// Returns the account's tracked session id, or null when there is none. Uses
+// the current_session_id column instead of scanning every session row, so
 // legacy/pre-migration rows and stale ids never lock a user out. A tracked id
 // that no longer has a live row is treated as stale and cleared.
-async function hasActiveSession(userId) {
+async function getActiveSessionId(userId) {
   const id = Number(userId);
-  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
   const [userRows] = await pool.query(
     'SELECT current_session_id FROM users WHERE id = ?',
     [id],
   );
   const sid = userRows.length ? userRows[0].current_session_id : null;
-  if (!sid) return false;
+  if (!sid) return null;
   const [rows] = await pool.query(
     `SELECT session_id FROM ${STORE_TABLE} WHERE session_id = ? AND expires > NOW()`,
     [sid],
@@ -168,9 +168,14 @@ async function hasActiveSession(userId) {
   if (rows.length === 0) {
     // Stale tracked id — clear it so the user can sign in again.
     await pool.execute('UPDATE users SET current_session_id = NULL WHERE id = ? AND current_session_id = ?', [id, sid]);
-    return false;
+    return null;
   }
-  return true;
+  return sid;
+}
+
+// Backwards-compatible boolean form used by callers that only need the answer.
+async function hasActiveSession(userId) {
+  return Boolean(await getActiveSessionId(userId));
 }
 
 async function setUserCurrentSession(userId, sessionId) {
@@ -198,6 +203,7 @@ async function clearUserCurrentSession(userId, sessionId = null) {
 module.exports = MySqlSessionStore;
 module.exports.STORE_TABLE = STORE_TABLE;
 module.exports.destroyUserSessions = destroyUserSessions;
+module.exports.getActiveSessionId = getActiveSessionId;
 module.exports.hasActiveSession = hasActiveSession;
 module.exports.setUserCurrentSession = setUserCurrentSession;
 module.exports.clearUserCurrentSession = clearUserCurrentSession;

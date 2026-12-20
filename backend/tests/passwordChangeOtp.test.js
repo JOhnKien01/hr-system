@@ -182,6 +182,7 @@ Module._load = function patchedLoad(request, parent, isMain) {
         revoked.push(options);
         return 2;
       },
+      getActiveSessionId: async () => null,
       hasActiveSession: async () => false,
       setUserCurrentSession: async () => {},
       clearUserCurrentSession: async () => {},
