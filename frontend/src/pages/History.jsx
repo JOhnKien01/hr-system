@@ -172,6 +172,37 @@ function formatMethodLabel(method, action) {
   }
 }
 
+// "What happened" text for the expanded record. The stored detail value is
+// often just the employee name, a field list, or text already in the summary,
+// so show the full sentence from the event description instead. Keep a stored
+// note only when it adds context the summary does not have.
+function getWhatHappened(log) {
+  const description = String(log.description || "").trim();
+  const raw = String(log.details?.detail || "").trim();
+  if (!raw || !description) return description || raw;
+
+  const lowerDescription = description.toLowerCase();
+  const lowerRaw = raw.toLowerCase();
+  const employee = String(log.employee || "").trim().toLowerCase();
+
+  if (
+    lowerRaw === lowerDescription ||
+    lowerDescription.includes(lowerRaw) ||
+    (employee && lowerRaw === employee)
+  ) {
+    return description;
+  }
+
+  if (/^removal reason:/i.test(raw)) {
+    return `${description.replace(/\.$/, "")} ${raw}.`;
+  }
+  if (raw.includes("→")) {
+    return `${description.replace(/\.$/, "")} Period covered: ${raw}.`;
+  }
+
+  return description;
+}
+
 function formatSeverityLabel(severity) {
   if (!severity) return "Unknown";
   switch (severity) {
@@ -496,7 +527,7 @@ function LogEntry({ log }) {
           <div className="history-detail-section">
             <h4 className="history-detail-section-title">What happened</h4>
             <p className="history-detail-narrative">
-              {log.details?.detail || log.description}
+              {getWhatHappened(log)}
             </p>
           </div>
 

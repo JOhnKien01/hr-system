@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - History "What happened" shows a full sentence
+
+- **Module:** `frontend/src/pages/History.jsx`.
+- **Summary:** The expanded record's "What happened" text used the raw stored detail value. For created records that value is only the employee name, so the panel repeated "DEMO DEMO". It now shows the event's full description when the stored value is just the name, the field list, or text already in the description. Useful stored notes (removal reason, suspension period) stay.
+- **Checks:** `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser.
+
 ## 2026-12-20 - Google sign-in window cannot minimize on the desktop
 
 - **Module:** `desktop/main.js`.
