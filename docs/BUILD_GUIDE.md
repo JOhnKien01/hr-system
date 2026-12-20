@@ -24,8 +24,8 @@
   - `installer/tools/vc_redist.x64.exe`
   - `installer/mysql/mysql-8.4.13.1-winx64.msi`, `schema.sql`, `seed.sql`
   - `installer/tailscale/tailscale-setup-1.106.6-amd64.msi`
-  - `installer/config/tailscale.json` (optional, untracked — server auth key for unattended tailnet join; see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md) § 4.2)
-  - `installer/config/tailscale-client.json` (optional, untracked — client auth key; do not distribute a client setup built with it)
+  - `installer/config/tailscale-client.json` (optional, untracked — embedded client auth key for a private build; keep device approval on and the key tagged/short-lived; never commit)
+  - `tailscale.json` beside the client setup exe (optional, added at install time for client auto-join; never commit)
   - `installer/certs-public/dotr-hris-codesign.cer`
   - `installer/scripts/*.ps1`, `*.js`, `*.cmd` — including `check-install.ps1`
     and `check-install.cmd`
@@ -98,7 +98,7 @@ The setup also ships (checked by `verify-build.js pre` and ISCC compile guards):
 
 - `tools/nssm.exe`, `tools/vc_redist.x64.exe`
 - `mysql/mysql-8.4.13.1-winx64.msi`, `schema.sql`, `seed.sql`
-- `tailscale/tailscale-setup-1.106.6-amd64.msi` (and `config/tailscale.json` when present)
+- `tailscale/tailscale-setup-1.106.6-amd64.msi` (server setup ships no Tailscale auth key)
 - `scripts/check-install.ps1`, `check-install.cmd`, `setup-database.ps1`,
   `init-config.ps1`, `install-service.ps1`, `uninstall-service.ps1`,
   `uninstall-database.ps1`, `setup-tailscale.ps1`, `uninstall-tailscale.ps1`,
@@ -164,8 +164,10 @@ The client setup is built separately and is a thin Electron shell: no backend,
 no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcast
 (port 41234), or asks for the server address at first run. It also bundles the
 Tailscale MSI and `scripts/setup-tailscale.ps1` / `uninstall-tailscale.ps1`
-(optional `config/tailscale-client.json` for an unattended join; never
-publish a build with that key inside).
+(optional Tailscale auto-join: `installer/config/tailscale-client.json` embedded
+for a private build, or `tailscale.json` placed next to the setup exe at install
+time; turn on tailnet device approval and do not mark the client key
+Pre-approved).
 
 - Build: `npm run installer:build:client` (checks both ISS versions, cleans
   `release-client`, packages with `electron-builder.client.json`, verifies the

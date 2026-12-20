@@ -1451,6 +1451,49 @@
   }
 }
 
+/* Setup Application Lock card: the shared PinInput eye is absolutely positioned
+   at right: 16px, so it sat on top of the last digit box. Give the lock and the
+   eye their own flex space and let the six boxes shrink inside the card. */
+.security-passcode-card .pin-input-group {
+  position: relative;
+  min-width: 0;
+  gap: 8px;
+}
+
+.security-passcode-card .pin-input-group .security-passcode-input-icon {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: none;
+}
+
+.security-passcode-card .pin-boxes {
+  min-width: 0;
+  width: 100%;
+  gap: clamp(5px, 2vw, 8px);
+  justify-content: center;
+}
+
+.security-passcode-card .pin-box {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: 44px;
+}
+
+.security-passcode-card .pin-input-group .security-passcode-toggle {
+  position: relative;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+}
+
 /* Unlock HRIS screen: the shared PinInput icons are absolutely positioned, but
    this card has no positioned ancestor, so they anchored to the viewport. Scope
    every override to the unlock card so the modal and other screens keep theirs. */

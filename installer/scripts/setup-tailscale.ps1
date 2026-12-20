@@ -12,7 +12,11 @@ param(
     [Parameter(Mandatory = $true)][string]$MsiPath,
     [Parameter(Mandatory = $true)][string]$ConfigDir,
     [string]$LogsDir = '',
-    [string]$AppDir = ''
+    [string]$AppDir = '',
+    # Server setup: lock Unattended Mode on with the Tailscale system policy so
+    # the server stays on the tailnet with no Windows user signed in. No auth
+    # key is shipped; the operator signs in once from the tray icon.
+    [switch]$ForceUnattended
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,12 +86,85 @@ function Remove-AuthKeyConfig {
     }
 }
 
+# Keep Tailscale reachable without a signed-in Windows user: the Tailscale
+# service starts at boot (Automatic), Unattended Mode is on, and on the server
+# (-ForceUnattended) the Tailscale system policy locks Unattended Mode on. The
+# Tailscale sign-in itself stays manual.
+function Enable-TailscaleBackgroundMode {
+    param(
+        [string]$TailscaleExe,
+        [switch]$ForcePolicy
+    )
+    try {
+        $svc = Get-Service -Name 'Tailscale' -ErrorAction SilentlyContinue
+        if ($svc) {
+            if ($svc.StartType -ne 'Automatic') {
+                Set-Service -Name 'Tailscale' -StartupType Automatic
+                Write-SetupLog 'Tailscale service startup set to Automatic.'
+            }
+            if ($svc.Status -ne 'Running') {
+                Start-Service -Name 'Tailscale'
+                Write-SetupLog 'Tailscale service started.'
+            }
+        } else {
+            Write-SetupLog 'WARNING: Tailscale service not found; automatic startup was not set.'
+        }
+    } catch {
+        Write-SetupLog "WARNING: Could not set the Tailscale service to start at boot: $($_.Exception.Message)"
+    }
+
+    if ($ForcePolicy) {
+        try {
+            $policyKey = 'HKLM:\SOFTWARE\Policies\Tailscale'
+            if (-not (Test-Path -LiteralPath $policyKey)) {
+                New-Item -Path $policyKey -Force | Out-Null
+            }
+            New-ItemProperty -Path $policyKey -Name 'UnattendedMode' -Value 'always' -PropertyType String -Force | Out-Null
+            Write-SetupLog 'Tailscale Unattended Mode policy is set to always.'
+        } catch {
+            Write-SetupLog "WARNING: Could not set the Tailscale Unattended Mode policy: $($_.Exception.Message)"
+        }
+    }
+
+    if (-not $TailscaleExe) {
+        Write-SetupLog 'WARNING: tailscale.exe not found; Unattended Mode was not applied.'
+        return $false
+    }
+
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $out = @()
+    $code = 0
+    try {
+        if ($ForcePolicy) {
+            $out = @(& $TailscaleExe syspolicy reload 2>&1)
+            # The policy is applied by the daemon at boot. Also ask the running
+            # daemon directly; this can fail while signed out, which is fine.
+            $null = @(& $TailscaleExe set --unattended 2>&1)
+        } else {
+            $out = @(& $TailscaleExe set --unattended 2>&1)
+            $code = $LASTEXITCODE
+        }
+    } finally {
+        $ErrorActionPreference = $prevPreference
+    }
+    if ($code -ne 0) {
+        $text = (($out | ForEach-Object { [string]$_ }) -join ' ').Trim()
+        Write-SetupLog "WARNING: Tailscale Unattended Mode could not be turned on (exit code $code). $text"
+        return $false
+    }
+    Write-SetupLog 'Tailscale background mode is configured (Unattended Mode).'
+    return $true
+}
+
 $configFile = Join-Path $AppDir 'config\tailscale.json'
 $authKeyFile = Join-Path $ConfigDir 'tailscale-authkey.txt'
 
 if (Test-TailscaleInstalled) {
-    Write-SetupLog 'Tailscale is already installed on this computer; leaving it untouched.'
+    Write-SetupLog 'Tailscale is already installed on this computer; leaving its sign-in and profile unchanged.'
     Remove-AuthKeyConfig
+    $null = Enable-TailscaleBackgroundMode -TailscaleExe (Get-TailscaleExe) -ForcePolicy:$ForceUnattended
+    Write-SetupLog 'If this PC is not signed in to Tailscale yet, sign in once from the Tailscale tray icon. Background mode keeps it connected after logout and reboot.'
     exit 0
 }
 
@@ -171,10 +248,9 @@ try {
         $tsCode = $LASTEXITCODE
         $joined = ($tsCode -eq 0)
     } else {
-        # No auth key: still turn on Unattended Mode so a later sign-in survives
-        # sign-out and reboot.
-        $output = @(& $tailscaleExe set --unattended 2>&1)
-        $tsCode = $LASTEXITCODE
+        # No auth key (the server setup never ships one): configure background
+        # mode and let the operator sign in once from the tray icon.
+        $null = Enable-TailscaleBackgroundMode -TailscaleExe $tailscaleExe -ForcePolicy:$ForceUnattended
     }
     $tailscaleIp = ''
     if ($joined) {
@@ -193,15 +269,12 @@ if ($authKey -and -not $joined) {
     Write-SetupLog "This PC is not on the tailnet yet. $configFile was kept; fix the auth key and run setup again, or sign in from the Tailscale tray icon. Clients can still connect on the same LAN or hotspot."
     exit 0
 }
-if (-not $authKey -and $tsCode -ne 0) {
-    Write-SetupLog "WARNING: Tailscale Unattended Mode could not be turned on (exit code $tsCode). $outputText"
-}
 if ($authKey) {
     $addressText = if ($tailscaleIp) { $tailscaleIp } else { '(address not reported yet)' }
     Write-SetupLog "Joined the tailnet. Tailscale address: $addressText"
     Remove-AuthKeyConfig
 } else {
-    Write-SetupLog "No Tailscale auth key was configured ($configFile was not shipped). Tailscale is installed but not signed in; sign in from the Tailscale tray icon."
+    Write-SetupLog "No Tailscale auth key was configured. Tailscale is installed but may not be signed in yet; sign in once from the Tailscale tray icon. Background mode keeps it connected after logout and reboot."
 }
 Write-SetupLog 'Tailscale setup finished.'
 exit 0

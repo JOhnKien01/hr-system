@@ -16,7 +16,7 @@
 #endif
 
 #define AppName "DOTr HRIS Client"
-#define AppVersion "1.6.13"
+#define AppVersion "1.6.14"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS Client.exe"
 
@@ -52,9 +52,13 @@ Source: "..\release-client\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversi
 Source: "tailscale\tailscale-setup-1.106.6-amd64.msi"; DestDir: "{app}\tailscale"; Flags: ignoreversion
 Source: "scripts\setup-tailscale.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "scripts\uninstall-tailscale.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
-; Optional Tailscale auth key for client PCs (untracked, never commit). The
-; server keeps its own file; this one is shipped as {app}\config\tailscale.json
-; and deleted by setup-tailscale.ps1 after a successful join.
+; Two optional Tailscale auth key sources, both deleted from {app}\config by
+; setup-tailscale.ps1 after a join:
+; 1. installer/config/tailscale-client.json (untracked) is embedded in this
+;    setup. Treat such a build as private; a leaked key can only create a
+;    pending device when tailnet device approval is on.
+; 2. tailscale.json placed next to the setup exe is copied at install time
+;    (see StageTailscaleConfig), so a public exe can join without a rebuild.
 #if FileExists("config\tailscale-client.json")
 Source: "config\tailscale-client.json"; DestDir: "{app}\config"; DestName: "tailscale.json"; Flags: ignoreversion
 #endif
@@ -260,9 +264,35 @@ begin
   end;
 end;
 
-// Installs the shipped Tailscale MSI and joins the tailnet when the optional
-// config\tailscale-client.json was shipped. Optional: a missing key or a
-// failure is logged and does not stop the client install, because the client
+// Copies an optional tailscale.json from the folder that holds this setup exe
+// into {app}\config, where setup-tailscale.ps1 reads it. The key is never
+// compiled into the exe. The script deletes this copy after a successful join.
+procedure StageTailscaleConfig();
+var
+  SrcConfig, DstDir, DstConfig: String;
+begin
+  SrcConfig := ExpandConstant('{src}\tailscale.json');
+  if not FileExists(SrcConfig) then
+  begin
+    Log('No optional Tailscale config next to the setup exe.');
+    Exit;
+  end;
+  DstDir := ExpandConstant('{app}\config');
+  DstConfig := DstDir + '\tailscale.json';
+  if not ForceDirectories(DstDir) then
+  begin
+    Log('Could not create folder: ' + DstDir);
+    Exit;
+  end;
+  if FileCopy(SrcConfig, DstConfig, True) then
+    Log('Copied optional Tailscale config from the setup folder.')
+  else
+    Log('Could not copy Tailscale config to ' + DstConfig + '.');
+end;
+
+// Installs the shipped Tailscale MSI and joins the tailnet when StageTailscaleConfig
+// found an optional tailscale.json next to the setup exe. Optional: a missing key
+// or a failure is logged and does not stop the client install, because the client
 // can still connect by LAN/hotspot discovery or a typed server address.
 procedure EnsureTailscale();
 var
@@ -278,6 +308,7 @@ begin
   AppPath := ExpandConstant('{app}');
   ConfigDir := ExpandConstant('{commonappdata}\HRIS Client\config');
   LogsDir := ExpandConstant('{commonappdata}\HRIS Client\Logs');
+  StageTailscaleConfig();
   if Exec('powershell.exe',
     '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"' +
     ' -MsiPath "' + AppPath + '\tailscale\tailscale-setup-1.106.6-amd64.msi"' +

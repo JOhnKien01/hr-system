@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   })(),
   appReady: () => ipcRenderer.send('app:ready'),
   getVersion: () => ipcRenderer.invoke('app:version'),
+  getConnectionInfo: () => ipcRenderer.invoke('hris:connectionInfo'),
+  testConnection: () => ipcRenderer.invoke('hris:connectionTest'),
   openGoogleAuth: (url) => ipcRenderer.invoke('auth:google-open', url),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   getUpdateSpace: (downloadSize) => ipcRenderer.invoke('updates:space', downloadSize),
