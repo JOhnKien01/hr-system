@@ -24,7 +24,8 @@
   - `installer/tools/vc_redist.x64.exe`
   - `installer/mysql/mysql-8.4.13.1-winx64.msi`, `schema.sql`, `seed.sql`
   - `installer/tailscale/tailscale-setup-1.106.6-amd64.msi`
-  - `installer/config/tailscale.json` (optional, untracked — auth key for unattended tailnet join; see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md) § 4.2)
+  - `installer/config/tailscale.json` (optional, untracked — server auth key for unattended tailnet join; see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md) § 4.2)
+  - `installer/config/tailscale-client.json` (optional, untracked — client auth key; do not distribute a client setup built with it)
   - `installer/certs-public/dotr-hris-codesign.cer`
   - `installer/scripts/*.ps1`, `*.js`, `*.cmd` — including `check-install.ps1`
     and `check-install.cmd`
@@ -161,14 +162,17 @@ Setup log) in `C:\ProgramData\HRIS\Logs`.
 
 The client setup is built separately and is a thin Electron shell: no backend,
 no database, no local UI. It finds the server on the LAN/hotspot by UDP broadcast
-(port 41234), or asks for the server address at first run.
+(port 41234), or asks for the server address at first run. It also bundles the
+Tailscale MSI and `scripts/setup-tailscale.ps1` / `uninstall-tailscale.ps1`
+(optional `config/tailscale-client.json` for an unattended join; never
+publish a build with that key inside).
 
 - Build: `npm run installer:build:client` (checks both ISS versions, cleans
   `release-client`, packages with `electron-builder.client.json`, verifies the
   payload, signs the client exe and setup, compiles `installer/hris-client.iss`,
   verifies the setup). `npm run installer:client` is an alias.
 - Build both: `npm run installer:build:all`.
-- Output: `installer/output/client/DOTr-HRIS-Client-Setup-<version>.exe` (about 120 MB).
+- Output: `installer/output/client/DOTr-HRIS-Client-Setup-<version>.exe` (about 290 MB with the Tailscale MSI).
 - Images: the client has no local UI, but its splash window needs pictures. The
   build copies the frontend images (`Dotr_logo.png`, `Banner.png`, agency seals,
   `assets/themes/**`) into `resources/client-assets`. The splash uses that folder

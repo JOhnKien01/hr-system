@@ -254,6 +254,9 @@ function checkClientSources() {
     ['electron-builder.client.json', 'client builder config'],
     ['installer/hris-client.iss', 'client setup script'],
     ['installer/certs-public/dotr-hris-codesign.cer', 'installer public certificate'],
+    ['installer/tailscale/tailscale-setup-1.106.6-amd64.msi', 'installer Tailscale MSI'],
+    ['installer/scripts/setup-tailscale.ps1', 'installer setup-tailscale.ps1'],
+    ['installer/scripts/uninstall-tailscale.ps1', 'installer uninstall-tailscale.ps1'],
   ];
   for (const [rel, label] of requiredSources) requireFile(rel, label);
 
@@ -270,6 +273,11 @@ function checkClientSources() {
     }
     if (!/release-client\\win-unpacked/.test(iss)) {
       fail('installer/hris-client.iss does not reference release-client\\win-unpacked.');
+    }
+    if (!/setup-tailscale\.ps1/.test(iss)) {
+      fail('installer/hris-client.iss does not run setup-tailscale.ps1; the bundled Tailscale MSI would not be installed.');
+    } else {
+      ok('hris-client.iss runs the Tailscale setup step');
     }
   }
 }

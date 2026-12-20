@@ -139,6 +139,7 @@ export default function EmployeeLogin() {
       account_exists: { tone: TONE.warning, title: "Account already exists", message: "An account with this email address already exists. Sign in with your password, then link Google from Account Settings." },
       google_account_conflict: { tone: TONE.warning, title: "Google account not linked", message: "This email already has a different Google account linked. Sign in with your password and manage the linked Google account in Account Settings." },
       account_disabled: { tone: TONE.error, title: "Account unavailable", message: "This account has been deactivated. Contact an administrator." },
+      pending_approval: { tone: TONE.pending, title: "Account pending approval", message: "Your email is verified. An administrator must approve this account before you can sign in." },
       email_unverified: { tone: TONE.error, title: "Google email not verified", message: "Your Google account email must be verified before it can be used to sign in or create an account." },
       already_linked: { tone: TONE.error, title: "Google account already linked", message: "That Google account is already linked to another application account." },
       already_logged_in: { tone: TONE.warning, title: "Already signed in elsewhere", message: "This account is currently signed in on another device. Sign out there first, then sign in here." },
@@ -272,6 +273,15 @@ export default function EmployeeLogin() {
           ...registrationOutcome({ emailSent: true, pending: true, email: address }),
           message: err.message,
         });
+      } else if (err.code === "PENDING_APPROVAL") {
+        // Email verified but an administrator has not approved the account yet.
+        setStatus({
+          tone: TONE.pending,
+          title: "Account pending approval",
+          message: err.message,
+        });
+        setCooldownUntil(Date.now() + 5 * 1000);
+        setNow(Date.now());
       } else if (err.status === 403 || err.code === "ACCOUNT_DISABLED") {
         // Account restrictions get one dedicated explanatory alert.
         setStatus({ tone: TONE.error, title: "Account unavailable", message: err.message });

@@ -83,7 +83,7 @@ async function api(path, { method = 'GET', body } = {}) {
     r = await api('/verify-email', { method: 'POST', body: { email: EMAIL, code: pin } });
     check('the pending account can be verified once a code exists', r.status === 200, `got ${r.status} ${JSON.stringify(r.data)}`);
     const [after] = await pool.execute('SELECT email_verified, status FROM users WHERE email = ?', [EMAIL]);
-    check('the account becomes active after verification', after[0].email_verified === 1 && after[0].status === 'active');
+    check('the verified account waits for admin approval', after[0].email_verified === 1 && after[0].status === 'pending_approval', `got ${after[0].status}`);
 
     // cleanup
     await pool.execute('DELETE FROM users WHERE email LIKE "e2e-mailfail%"');

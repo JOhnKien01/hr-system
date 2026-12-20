@@ -45,12 +45,12 @@ export function registrationOutcome(result = {}) {
   };
 }
 
-/** The account passed PIN verification - sign-in is unlocked. */
+/** The account passed PIN verification - it waits for admin approval. */
 export function verificationOutcome(email = "") {
   return {
-    tone: TONE.success,
+    tone: TONE.pending,
     title: "Email verified",
-    message: "Your account is active. You can sign in now.",
+    message: "Your email is verified. You can sign in once an administrator approves your account.",
     email,
     needsVerification: false,
   };

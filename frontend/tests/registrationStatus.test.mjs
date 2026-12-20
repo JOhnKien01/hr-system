@@ -26,11 +26,12 @@ test("a registration whose mail failed is a WARNING with a retry path", () => {
   assert.match(status.message, /resend/i);
 });
 
-test("verification success is a SUCCESS that no longer needs a code", () => {
+test("verification success still waits for admin approval", () => {
   const status = verificationOutcome("a@b.com");
-  assert.equal(status.tone, TONE.success);
+  assert.equal(status.tone, TONE.pending);
   assert.equal(status.needsVerification, false);
   assert.match(status.message, /sign in/i);
+  assert.match(status.message, /administrator/i);
 });
 
 test("a resend confirms the new code was sent", () => {
