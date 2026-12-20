@@ -194,6 +194,23 @@ function attachRealtime(httpServer) {
   return wss;
 }
 
+// A signed-in device keeps one WebSocket open. When the desktop app is closed
+// (including a forced close during an update), that socket goes away while the
+// session row and users.current_session_id survive. Login uses this to tell a
+// live device apart from an abandoned session.
+//
+// 'unknown' means the hub was never attached (unit tests, or startup failure):
+// callers keep the previous single-session behaviour instead of releasing a
+// session they cannot inspect.
+function getSessionConnectionState(sessionId) {
+  if (!wss) return 'unknown';
+  if (!sessionId) return 'disconnected';
+  for (const ws of wss.clients) {
+    if (ws.readyState === WebSocket.OPEN && ws.identity?.sessionId === sessionId) return 'connected';
+  }
+  return 'disconnected';
+}
+
 function closeRealtime() {
   if (heartbeat) clearInterval(heartbeat);
   heartbeat = null;
@@ -225,7 +242,7 @@ function publish(type, payload) {
 }
 
 module.exports = {
-  attachRealtime, closeRealtime, publish,
+  attachRealtime, closeRealtime, publish, getSessionConnectionState,
   // exported for unit tests
   WS_PATH, EVENT_CHANNELS, ALL_CHANNELS, readCookie, sessionIdFromCookie,
   buildEvent, sanitizeChannels, canReceiveEvent,

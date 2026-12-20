@@ -1574,6 +1574,9 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
     parent,
     modal: false,
     show: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
     autoHideMenuBar: true,
     title: 'Sign in with Google',
     webPreferences: {
@@ -1581,6 +1584,13 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
       nodeIntegration: false,
       sandbox: false,
     },
+  });
+
+  // The sign-in window is a short-lived child of the app. Keep it on screen
+  // until Google finishes: minimizing it left a small stray window bar on
+  // Windows instead of a normal taskbar entry.
+  authWin.on('minimize', () => {
+    if (!authWin.isDestroyed()) authWin.restore();
   });
 
   authWin.webContents.setWindowOpenHandler(({ url }) => {
