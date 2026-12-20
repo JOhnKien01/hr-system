@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Backup actions require the Application Lock
+
+- **Module:** `frontend/src/pages/BackupRecoveryPage.jsx`, `frontend/src/api/backupApi.js`, `backend/routes/backupRoutes.js`, `backend/middleware/requirePasscode.js`; tests — `backend/tests/backupPasscodeGuard.test.js` (new); docs — `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Local Restore, Save file, Delete (single/bulk), Restore from file, and cloud Retrieve/Delete (single/bulk) now confirm the configured Application Lock (PIN or Security Passcode) with `SecurityPasscodeConfirmDialog`. The same endpoints re-verify the passcode server-side behind a per-user limiter, matching the trash/service-record pattern; the raw import upload sends it in `X-Security-Passcode`. Upload to cloud stays unflagged because the automatic daily upload already sends backups to Drive. A wrong passcode or a lockout shows in the dialog; Google reconnect errors still clear the connection state.
+- **Checks:** `node --check` on the changed backend files; `node backend/tests/backupPasscodeGuard.test.js` passed; `npm run build --prefix frontend` passed. **Not verified:** not clicked through in a browser; not tested against a live backend/database.
+
 ## 2026-12-20 - Live updates work again over Tailscale addresses
 
 - **Module:** `backend/utils/origins.js`; tests — `backend/tests/realtime.test.js`; docs — `SECURITY_RULES.md`, `ARCHITECTURE.md`, `PROJECT_KNOWLEDGE.md`.

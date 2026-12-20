@@ -1,6 +1,9 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const { rateLimit } = require('express-rate-limit');
 const { requireSession } = require('../middleware/auth');
+const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+const { passcodeRateLimitMessage } = require('../utils/passcodeLockout');
 const backupService = require('../utils/backupService');
 const driveService = require('../utils/driveService');
 const backupSchedule = require('../utils/backupScheduleJob');
@@ -15,6 +18,21 @@ function requireAdmin(req, res, next) {
 }
 
 router.use(requireSession, requireAdmin);
+
+// Restore, delete, export, import and cloud retrieve/delete re-verify the
+// user's Application Lock (Security Passcode) server-side. The confirmation
+// dialog's verify call is only feedback — this guard is the trust boundary.
+// Per-user bucket: the office LAN shares one IP, and wrong attempts must hit
+// the shared passcode lockout instead of throttling other admins.
+const backupPasscodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
+  message: passcodeRateLimitMessage,
+});
+const requireBackupPasscode = [backupPasscodeLimiter, requirePasscodeForDestructiveAction];
 
 // A backup file (.sql) is uploaded as raw bytes. Parsing happens after the
 // admin guard above, so an unauthenticated request cannot make the server
@@ -83,7 +101,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', ...requireBackupPasscode, async (req, res, next) => {
   try {
     backupService.deleteBackup(req.params.id);
     return res.json({ ok: true });
@@ -92,7 +110,7 @@ router.delete('/:id', async (req, res, next) => {
   }
 });
 
-router.post('/bulk-delete', async (req, res, next) => {
+router.post('/bulk-delete', ...requireBackupPasscode, async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     if (ids.length === 0) return res.status(400).json({ error: 'No backup ids provided.' });
@@ -112,7 +130,7 @@ router.post('/bulk-delete', async (req, res, next) => {
 });
 
 // Save a local backup as a plain MySQL dump file (.sql). No File key is used.
-router.post('/:id/export', async (req, res) => {
+router.post('/:id/export', ...requireBackupPasscode, async (req, res) => {
   try {
     const buffer = backupService.exportBackupSql(req.params.id);
     res.setHeader('Content-Type', 'application/sql; charset=utf-8');
@@ -127,7 +145,9 @@ router.post('/:id/export', async (req, res) => {
 // Import a plain .sql backup as a new local backup. The administrator then
 // restores it with the normal restore action, so the existing confirmation and
 // safety backup still apply.
-router.post('/import', rawBackupBody, async (req, res) => {
+// The raw upload cannot carry JSON, so the passcode arrives in the
+// `X-Security-Passcode` header. The guard runs before the raw parser.
+router.post('/import', ...requireBackupPasscode, rawBackupBody, async (req, res) => {
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
       return res.status(400).json({ error: 'Choose a .sql backup file to import.' });
@@ -140,7 +160,7 @@ router.post('/import', rawBackupBody, async (req, res) => {
   }
 });
 
-router.post('/:id/restore', async (req, res, next) => {
+router.post('/:id/restore', ...requireBackupPasscode, async (req, res, next) => {
   try {
     const result = await backupService.restoreLocalBackup(req.params.id);
     return res.json({ ok: true, ...result });
@@ -262,7 +282,7 @@ router.post('/cloud/upload', async (req, res, next) => {
   }
 });
 
-router.post('/cloud/bulk-delete', async (req, res, next) => {
+router.post('/cloud/bulk-delete', ...requireBackupPasscode, async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
@@ -281,7 +301,7 @@ router.post('/cloud/bulk-delete', async (req, res, next) => {
   }
 });
 
-router.post('/cloud/bulk-retrieve', async (req, res, next) => {
+router.post('/cloud/bulk-retrieve', ...requireBackupPasscode, async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     if (ids.length === 0) return res.status(400).json({ error: 'No cloud backup ids provided.' });
@@ -300,7 +320,7 @@ router.post('/cloud/bulk-retrieve', async (req, res, next) => {
   }
 });
 
-router.delete('/cloud/:fileId', async (req, res, next) => {
+router.delete('/cloud/:fileId', ...requireBackupPasscode, async (req, res, next) => {
   try {
     await driveService.deleteCloudBackup(req.params.fileId);
     return res.json({ ok: true });
@@ -309,7 +329,7 @@ router.delete('/cloud/:fileId', async (req, res, next) => {
   }
 });
 
-router.post('/cloud/:fileId/retrieve', async (req, res, next) => {
+router.post('/cloud/:fileId/retrieve', ...requireBackupPasscode, async (req, res, next) => {
   try {
     const backup = await backupService.retrieveCloudBackup(req.params.fileId);
     return res.status(201).json({ backup });

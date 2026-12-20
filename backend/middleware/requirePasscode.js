@@ -14,7 +14,10 @@ const { resolveAuditActor } = require('../utils/auditActor');
 async function requirePasscodeForDestructiveAction(req, res, next) {
   try {
     const actor = resolveAuditActor(req.user);
-    const result = await verifySessionPasscode(req.user?.id, req.body?.passcode, undefined, actor);
+    // Raw-body routes (backup import) cannot carry a JSON body, so they send the
+    // passcode in `X-Security-Passcode` instead.
+    const passcode = req.body?.passcode ?? req.headers['x-security-passcode'];
+    const result = await verifySessionPasscode(req.user?.id, passcode, undefined, actor);
     if (result.ok) return next();
 
     const body = { error: result.error };

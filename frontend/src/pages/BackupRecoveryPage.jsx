@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
+import SecurityPasscodeConfirmDialog from "../components/auth/SecurityPasscodeConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { SettingsPageHeader } from "../components/settings/SettingsBlocks";
 import { showCreate, showDelete, showError, showInfo, showSuccess } from "../utils/toast";
@@ -107,7 +108,7 @@ export default function BackupRecoveryPage() {
   const contextMenuRef = useRef(null);
   const cancelButtonRef = useRef(null);
   const createAbortRef = useRef(null);
-  const [confirmState, setConfirmState] = useState(null);
+  const [passcodeState, setPasscodeState] = useState(null);
   const [transferDialog, setTransferDialog] = useState(null);
   const [transferFile, setTransferFile] = useState(null);
   const [transferError, setTransferError] = useState("");
@@ -342,22 +343,48 @@ export default function BackupRecoveryPage() {
 
   const handleUploadBackup = (id) => openCloudUploadDialog([id]);
 
-  const requestDeleteCloud = (file) =>
-    setConfirmState({
-      title: "Delete cloud backup?",
-      subject: file.id,
-      message: "This snapshot will be permanently removed from Google Drive.",
-      confirmLabel: "Delete",
+  // Every backup action except Upload to cloud first asks for the configured
+  // Application Lock (PIN or Security Passcode). The dialog verifies it on the
+  // server for feedback, then hands the same value to the request so the
+  // backup endpoint re-checks it before doing anything.
+  const openPasscodeDialog = (config) => {
+    setPasscodeState({
       danger: true,
-      onConfirm: async () => {
+      hideWarning: false,
+      busyLabel: "Working…",
+      ...config,
+    });
+  };
+
+  const rethrowPasscodeErrors = (err, fallback) => {
+    if (err?.status === 400 || err?.status === 401 || err?.status === 423) throw err;
+    showError(err?.message || fallback);
+    throw err;
+  };
+
+  const requestDeleteCloud = (file) =>
+    openPasscodeDialog({
+      title: "Delete cloud backup?",
+      bodyText: `Cloud backup ${file.label || file.id} will be permanently removed from Google Drive. This cannot be undone.`,
+      names: [file.label || file.id],
+      namesLabel: "Cloud backup",
+      confirmLabel: "Delete",
+      busyLabel: "Deleting…",
+      danger: true,
+      onConfirm: async (passcode) => {
         setConfirmBusy(true);
         try {
-          await deleteCloudBackup(file.id);
+          await deleteCloudBackup(file.id, passcode);
           setCloudBackups((prev) => prev.filter((b) => b.id !== file.id));
-          setConfirmState(null);
+          setPasscodeState(null);
           showDelete(`Cloud backup ${file.id} deleted.`, { key: "cloud-delete" });
         } catch (err) {
-          handleCloudError(err, "Could not delete cloud backup.");
+          if (err?.code === "google_reconnect_required") {
+            handleCloudError(err, "Could not delete cloud backup.");
+            setPasscodeState(null);
+            return;
+          }
+          rethrowPasscodeErrors(err, "Could not delete cloud backup.");
         } finally {
           setConfirmBusy(false);
         }
@@ -404,22 +431,24 @@ export default function BackupRecoveryPage() {
   const handleDeleteSelected = () => {
     if (!selectedIds.size) return;
     const ids = [...selectedIds];
-    setConfirmState({
+    openPasscodeDialog({
       title: "Delete selected backups?",
-      subject: `${ids.length} backup(s)`,
-      message: "These snapshots will be permanently removed. This cannot be undone.",
+      bodyText: `${ids.length} local backup(s) will be permanently removed. This cannot be undone.`,
+      names: ids,
+      namesLabel: "Selected backups",
       confirmLabel: "Delete",
+      busyLabel: "Deleting…",
       danger: true,
-      onConfirm: async () => {
+      onConfirm: async (passcode) => {
         setConfirmBusy(true);
         try {
-          await deleteBackups(ids);
-          setBackups((prev) => prev.filter((b) => !selectedIds.has(b.id)));
+          await deleteBackups(ids, passcode);
+          setBackups((prev) => prev.filter((b) => !ids.includes(b.id)));
           setSelectedIds(new Set());
-          setConfirmState(null);
+          setPasscodeState(null);
           showDelete(`${ids.length} backup(s) deleted.`, { key: "backup-bulk-delete" });
         } catch (err) {
-          showError(err.message || "Could not delete backups.");
+          rethrowPasscodeErrors(err, "Could not delete backups.");
         } finally {
           setConfirmBusy(false);
         }
@@ -430,22 +459,29 @@ export default function BackupRecoveryPage() {
   const handleDeleteSelectedCloud = () => {
     if (!selectedCloudIds.size) return;
     const ids = [...selectedCloudIds];
-    setConfirmState({
+    openPasscodeDialog({
       title: "Delete selected cloud backups?",
-      subject: `${ids.length} cloud backup(s)`,
-      message: "These snapshots will be permanently removed from Google Drive. This cannot be undone.",
+      bodyText: `${ids.length} cloud backup(s) will be permanently removed from Google Drive. This cannot be undone.`,
+      names: ids,
+      namesLabel: "Selected cloud backups",
       confirmLabel: "Delete",
+      busyLabel: "Deleting…",
       danger: true,
-      onConfirm: async () => {
+      onConfirm: async (passcode) => {
         setConfirmBusy(true);
         try {
-          await deleteCloudBackups(ids);
+          await deleteCloudBackups(ids, passcode);
           setCloudBackups((prev) => prev.filter((b) => !selectedCloudIds.has(b.id)));
           setSelectedCloudIds(new Set());
-          setConfirmState(null);
+          setPasscodeState(null);
           showDelete(`${ids.length} cloud backup(s) deleted.`, { key: "cloud-bulk-delete" });
         } catch (err) {
-          handleCloudError(err, "Could not delete cloud backups.");
+          if (err?.code === "google_reconnect_required") {
+            handleCloudError(err, "Could not delete cloud backups.");
+            setPasscodeState(null);
+            return;
+          }
+          rethrowPasscodeErrors(err, "Could not delete cloud backups.");
         } finally {
           setConfirmBusy(false);
         }
@@ -455,10 +491,45 @@ export default function BackupRecoveryPage() {
 
   const handleRetrieveSelectedCloud = () => {
     if (!selectedCloudIds.size) return;
-    openCloudRetrieveDialog(
-      [...selectedCloudIds],
-      `${selectedCloudIds.size} cloud backup(s)`
-    );
+    const ids = [...selectedCloudIds];
+    const selected = ids.map((id) => cloudBackups.find((b) => b.id === id)).filter(Boolean);
+    const legacyOnly =
+      ids.length > 0 && selected.length === ids.length && selected.every((b) => b.legacy);
+    openPasscodeDialog({
+      title: "Retrieve selected cloud backups?",
+      bodyText: legacyOnly
+        ? "These backups were uploaded by an older version and use this computer's key. They are saved as local backups; they do not change the current database yet."
+        : "These files are plain MySQL dumps. They are saved as local backups; they do not change the current database yet.",
+      names: ids,
+      namesLabel: "Selected cloud backups",
+      confirmLabel: "Retrieve",
+      busyLabel: "Retrieving…",
+      danger: false,
+      hideWarning: true,
+      onConfirm: async (passcode) => {
+        setRetrieving(true);
+        setConfirmBusy(true);
+        try {
+          const res = await retrieveCloudBackups(ids, passcode);
+          const okCount = (res?.results || []).filter((r) => r.ok).length;
+          setPasscodeState(null);
+          showSuccess(`Retrieved ${okCount} cloud backup(s) to local.`);
+          setSelectedCloudIds(new Set());
+          setActiveTab("local");
+          await loadBackups();
+        } catch (err) {
+          if (err?.code === "google_reconnect_required") {
+            handleCloudError(err, "Could not retrieve cloud backups.");
+            setPasscodeState(null);
+            return;
+          }
+          rethrowPasscodeErrors(err, "Could not retrieve cloud backups.");
+        } finally {
+          setRetrieving(false);
+          setConfirmBusy(false);
+        }
+      },
+    });
   };
 
   const openExportDialog = (backup) => {
@@ -482,16 +553,6 @@ export default function BackupRecoveryPage() {
     setTransferAck(false);
   };
 
-  const openCloudRetrieveDialog = (ids, label) => {
-    const selected = ids.map((id) => cloudBackups.find((b) => b.id === id)).filter(Boolean);
-    const allSelected = ids.length > 0 && selected.length === ids.length;
-    const legacyOnly = allSelected && selected.every((b) => b.legacy);
-    setTransferDialog({ mode: "cloud-retrieve", ids, label, legacyOnly });
-    setTransferFile(null);
-    setTransferError("");
-    setTransferAck(false);
-  };
-
   const closeTransferDialog = () => {
     if (transferBusy) return;
     setTransferDialog(null);
@@ -508,37 +569,82 @@ export default function BackupRecoveryPage() {
       return;
     }
 
+    // Export and import are confirmed here, then gated by the Application Lock
+    // dialog before any request is sent. Upload to cloud stays unflagged because
+    // the automatic upload already sends backups to Drive.
+    if (mode === "export") {
+      const backup = transferDialog.backup;
+      setTransferDialog(null);
+      openPasscodeDialog({
+        title: "Save backup file?",
+        bodyText: `Save ${backup.id} as a plain MySQL dump (.sql) transfer file. This file is not encrypted, so anyone who can open it can read all HR data.`,
+        names: [backup.id],
+        namesLabel: "Backup",
+        confirmLabel: "Create file",
+        busyLabel: "Creating file…",
+        danger: false,
+        hideWarning: true,
+        onConfirm: async (passcode) => {
+          setConfirmBusy(true);
+          try {
+            const blob = await exportBackupFile(backup.id, passcode);
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${backup.id}.sql`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setPasscodeState(null);
+            showSuccess(`Backup file for ${backup.id} saved.`);
+          } catch (err) {
+            rethrowPasscodeErrors(err, "Could not create the backup file.");
+          } finally {
+            setConfirmBusy(false);
+          }
+        },
+      });
+      return;
+    }
+
+    if (mode === "import") {
+      const file = transferFile;
+      setTransferDialog(null);
+      openPasscodeDialog({
+        title: "Restore from this file?",
+        bodyText:
+          "The current database is replaced after a safety backup is created. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
+        names: [file.name],
+        namesLabel: "Backup file",
+        confirmLabel: "Restore",
+        busyLabel: "Restoring…",
+        danger: true,
+        onConfirm: async (passcode) => {
+          setConfirmBusy(true);
+          try {
+            const imported = await importBackupFile(file, passcode);
+            const result = await restoreLocalBackup(imported.id, passcode);
+            setPasscodeState(null);
+            showSuccess(
+              `Restored from ${imported.id}. Safety backup ${result?.safetyBackup?.id || ""} created. Sign in again with the account from the backup.`.trim()
+            );
+            // The restored dump carries its own users and sessions, so the current
+            // session usually no longer exists. Return to the sign-in page.
+            setTimeout(() => window.location.assign("/"), 2500);
+          } catch (err) {
+            rethrowPasscodeErrors(err, "Restore failed.");
+          } finally {
+            setConfirmBusy(false);
+          }
+        },
+      });
+      return;
+    }
+
     setTransferBusy(true);
     setTransferError("");
     try {
-      if (mode === "export") {
-        const blob = await exportBackupFile(transferDialog.backup.id);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${transferDialog.backup.id}.sql`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        setTransferDialog(null);
-        showSuccess(`Backup file for ${transferDialog.backup.id} saved.`);
-        return;
-      }
-
-      if (mode === "import") {
-        const imported = await importBackupFile(transferFile);
-        const result = await restoreLocalBackup(imported.id);
-        setTransferDialog(null);
-        showSuccess(
-          `Restored from ${imported.id}. Safety backup ${result?.safetyBackup?.id || ""} created. Sign in again with the account from the backup.`.trim()
-        );
-        // The restored dump carries its own users and sessions, so the current
-        // session usually no longer exists. Return to the sign-in page.
-        setTimeout(() => window.location.assign("/"), 2500);
-        return;
-      }
-
       if (mode === "cloud-upload") {
         const ids = transferDialog.ids || [];
         setUploading(true);
@@ -566,26 +672,6 @@ export default function BackupRecoveryPage() {
         }
         return;
       }
-
-      if (mode === "cloud-retrieve") {
-        const ids = transferDialog.ids || [];
-        setRetrieving(true);
-        let okCount = 0;
-        if (ids.length === 1) {
-          const retrieved = await retrieveCloudBackup(ids[0]);
-          setTransferDialog(null);
-          showSuccess(`Retrieved cloud backup as local backup ${retrieved?.id || ""}.`.trim());
-        } else {
-          const res = await retrieveCloudBackups(ids);
-          okCount = (res?.results || []).filter((r) => r.ok).length;
-          setTransferDialog(null);
-          showSuccess(`Retrieved ${okCount} cloud backup(s) to local.`);
-          setSelectedCloudIds(new Set());
-        }
-        setActiveTab("local");
-        await loadBackups();
-        return;
-      }
     } catch (err) {
       if (err?.code === "google_reconnect_required") {
         handleCloudError(err);
@@ -601,19 +687,21 @@ export default function BackupRecoveryPage() {
   };
 
   const handleRestoreLocal = (backup) =>
-    setConfirmState({
+    openPasscodeDialog({
       title: "Restore from this backup?",
-      subject: backup.id,
-      message:
+      bodyText:
         "This will replace the current database with the selected snapshot. A safety backup of the current state will be created first. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
+      names: [backup.id],
+      namesLabel: "Backup",
       confirmLabel: "Restore",
+      busyLabel: "Restoring…",
       danger: true,
-      onConfirm: async () => {
+      onConfirm: async (passcode) => {
         if (restoring) return;
         setRestoring(true);
         setConfirmBusy(true);
         try {
-          const result = await restoreLocalBackup(backup.id);
+          const result = await restoreLocalBackup(backup.id, passcode);
           setRestoreLogs((prev) => [
             {
               id: `RS-${Date.now()}`,
@@ -623,7 +711,7 @@ export default function BackupRecoveryPage() {
             },
             ...prev,
           ]);
-          setConfirmState(null);
+          setPasscodeState(null);
           showSuccess(
             `Restored from ${backup.id}. Safety backup ${result?.safetyBackup?.id || ""} created. Sign in again with the account from the backup.`.trim()
           );
@@ -631,7 +719,7 @@ export default function BackupRecoveryPage() {
           // session usually disappears. Return to the sign-in page.
           setTimeout(() => window.location.assign("/"), 2500);
         } catch (err) {
-          showError(err.message || "Restore failed.");
+          rethrowPasscodeErrors(err, "Restore failed.");
         } finally {
           setRestoring(false);
           setConfirmBusy(false);
@@ -640,25 +728,59 @@ export default function BackupRecoveryPage() {
     });
 
   const handleRetrieveCloud = (file) =>
-    openCloudRetrieveDialog([file.id], file.label || file.id);
-
-  const requestDelete = (backup) =>
-    setConfirmState({
-      title: "Delete backup?",
-      subject: backup.id,
-      message:
-        "This snapshot will be permanently removed. You will no longer be able to restore this exact state.",
-      confirmLabel: "Delete",
-      danger: true,
-      onConfirm: async () => {
+    openPasscodeDialog({
+      title: "Retrieve from Google Drive?",
+      bodyText: file.legacy
+        ? "This backup was uploaded by an older version and uses this computer's key. The snapshot is saved as a local backup; it does not change the current database yet."
+        : "This file is a plain MySQL dump. The snapshot is saved as a local backup; it does not change the current database yet.",
+      names: [file.label || file.id],
+      namesLabel: "Cloud backup",
+      confirmLabel: "Retrieve",
+      busyLabel: "Retrieving…",
+      danger: false,
+      hideWarning: true,
+      onConfirm: async (passcode) => {
+        setRetrieving(true);
         setConfirmBusy(true);
         try {
-          await deleteBackup(backup.id);
+          const retrieved = await retrieveCloudBackup(file.id, passcode);
+          setPasscodeState(null);
+          showSuccess(`Retrieved cloud backup as local backup ${retrieved?.id || ""}.`.trim());
+          setActiveTab("local");
+          await loadBackups();
+        } catch (err) {
+          if (err?.code === "google_reconnect_required") {
+            handleCloudError(err, "Retrieve failed.");
+            setPasscodeState(null);
+            return;
+          }
+          rethrowPasscodeErrors(err, "Retrieve failed.");
+        } finally {
+          setRetrieving(false);
+          setConfirmBusy(false);
+        }
+      },
+    });
+
+  const requestDelete = (backup) =>
+    openPasscodeDialog({
+      title: "Delete backup?",
+      bodyText:
+        "This snapshot will be permanently removed. You will no longer be able to restore this exact state. This cannot be undone.",
+      names: [backup.id],
+      namesLabel: "Backup",
+      confirmLabel: "Delete",
+      busyLabel: "Deleting…",
+      danger: true,
+      onConfirm: async (passcode) => {
+        setConfirmBusy(true);
+        try {
+          await deleteBackup(backup.id, passcode);
           setBackups((prev) => prev.filter((b) => b.id !== backup.id));
-          setConfirmState(null);
+          setPasscodeState(null);
           showDelete(`Backup ${backup.id} deleted.`, { key: "backup-delete" });
         } catch (err) {
-          showError(err.message || "Could not delete backup.");
+          rethrowPasscodeErrors(err, "Could not delete backup.");
         } finally {
           setConfirmBusy(false);
         }
@@ -670,7 +792,6 @@ export default function BackupRecoveryPage() {
     export: "Save transfer file",
     import: "Restore from a file",
     "cloud-upload": "Upload to Google Drive",
-    "cloud-retrieve": "Retrieve from Google Drive",
   };
   const transferMessages = {
     export:
@@ -679,17 +800,12 @@ export default function BackupRecoveryPage() {
       "Choose a plain MySQL dump (.sql) file from your computer. The current database is replaced after a safety backup is created. The backup carries its own user accounts, so you will sign in again with the account from the backup. This cannot be undone.",
     "cloud-upload":
       "The backup is uploaded as a plain MySQL dump (.sql). It is not encrypted, so anyone with access to this Google Drive account can read it.",
-    "cloud-retrieve":
-      transferDialog?.legacyOnly
-        ? "This backup was uploaded by an older version and uses this computer's key. The snapshot is saved as a local backup; it does not change the current database yet."
-        : "This file is a plain MySQL dump. The snapshot is saved as a local backup; it does not change the current database yet.",
   };
   const transferMessage = transferMessages[transferMode] || "";
   const transferLabels = {
     export: "Create file",
     import: "Restore",
     "cloud-upload": "Upload",
-    "cloud-retrieve": "Retrieve",
   };
 
   return (
@@ -1416,16 +1532,21 @@ export default function BackupRecoveryPage() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={Boolean(confirmState)}
-        title={confirmState?.title}
-        subject={confirmState?.subject}
-        message={confirmState?.message}
-        confirmLabel={confirmState?.confirmLabel}
-        danger={confirmState?.danger}
+      <SecurityPasscodeConfirmDialog
+        open={Boolean(passcodeState)}
+        count={0}
+        hideCount
+        hideWarning={passcodeState?.hideWarning}
+        title={passcodeState?.title}
+        bodyText={passcodeState?.bodyText}
+        names={passcodeState?.names || []}
+        namesLabel={passcodeState?.namesLabel || "Selected backups"}
+        confirmLabel={passcodeState?.confirmLabel}
+        busyLabel={passcodeState?.busyLabel}
         busy={confirmBusy}
-        onConfirm={confirmState?.onConfirm}
-        onCancel={() => setConfirmState(null)}
+        danger={passcodeState?.danger}
+        onConfirm={passcodeState?.onConfirm}
+        onCancel={() => !confirmBusy && setPasscodeState(null)}
       />
 
       <ConfirmDialog
