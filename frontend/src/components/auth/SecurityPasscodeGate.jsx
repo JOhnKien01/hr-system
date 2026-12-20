@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useBlocker } from "react-router-dom";
 import { useSecurityPasscode } from "../../context/SecurityPasscodeContext";
 import SecurityPasscodeScreen from "./SecurityPasscodeScreen";
@@ -36,7 +37,17 @@ export default function SecurityPasscodeGate({ children }) {
         {children}
       </div>
 
-      {locked ? <SecurityPasscodeScreen /> : null}
+      {/* Portaled to <body> in a fixed layer above every app modal, so a
+          dialog that was open when the idle lock fired cannot cover the lock
+          screen or be clicked through it. */}
+      {locked
+        ? createPortal(
+            <div className="security-passcode-layer">
+              <SecurityPasscodeScreen />
+            </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }
