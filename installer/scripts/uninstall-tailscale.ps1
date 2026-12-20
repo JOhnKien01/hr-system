@@ -83,6 +83,16 @@ foreach ($product in $products) {
 }
 
 if ($allRemoved) {
+    # Remove Tailscale policies this setup wrote (client hidden windowed UI and
+    # pinned tailnet, server UnattendedMode) so a later manual Tailscale install
+    # is not locked to these settings.
+    $policyKey = 'HKLM:\SOFTWARE\Policies\Tailscale'
+    if (Test-Path -LiteralPath $policyKey) {
+        foreach ($name in @('HideWindowedUI', 'OnboardingFlow', 'Tailnet', 'UnattendedMode')) {
+            Remove-ItemProperty -Path $policyKey -Name $name -ErrorAction SilentlyContinue
+        }
+        Write-Log 'Removed Tailscale policies written by the DOTr HRIS setup.'
+    }
     Remove-Item -LiteralPath $marker -Force
 } else {
     Write-Log 'Tailscale ownership marker kept so a later uninstall can try again.'
