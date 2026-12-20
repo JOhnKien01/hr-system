@@ -150,6 +150,10 @@ The client setup bundles the same Tailscale MSI and both scripts. Its `CurStepCh
 | Tailscale and LAN/hotspot both unavailable | Discovery times out → manual prompt asks for an address. |
 | Admin changes the server's address | Client health check fails → discovery or prompt picks up the new address. |
 
+### Checking the path in the client (Settings → About → Server connection)
+
+In a client install, **Settings → About** shows a **Server connection** section: the path in use (Tailscale private network, same network/LAN router, server hotspot when the server is this PC's default gateway, or another route), the local interface/address, the address source (env, saved address, LAN discovery, Tailscale discovery, entered by hand) and the server address. **Test connection** checks the current address (`/api/health`), LAN UDP broadcast (41234) and Tailscale (`tailscale status --json` + tailnet `/api/health` probes) side by side without switching or disabling any path — so Tailscale can be verified while the client is still connected over LAN/hotspot. If the current address answers but no LAN broadcast arrives, the section notes AP isolation or a stopped broadcast. The startup splash also names the method that found the server.
+
 ## 6. When the fallback may be removed later
 
 Remove UDP broadcast and discovery **only after an explicit product decision** that hotspot and same-LAN access are no longer supported, and after Tailscale has been tested on real client PCs on different networks.
@@ -171,6 +175,7 @@ Keep: the manual address prompt, saved `client.json`, `HRIS_SERVER_URL`, the `/a
 - [ ] Client on a different network (not the server's Wi-Fi/hotspot) connects over Tailscale.
 - [ ] With Tailscale disconnected and the server on the same LAN/hotspot, the client still connects by UDP discovery (fallback works).
 - [ ] With neither path available, the manual prompt opens and a saved address connects after Tailscale is restored.
+- [ ] Settings → About → Server connection reports the expected path (Tailscale vs LAN/hotspot) and **Test connection** shows Tailscale reachable while connected over LAN (and vice versa).
 - [ ] Login, WebSocket live updates, file exports and PDFs work over the Tailscale address.
 - [ ] Google sign-in works from a client over the Tailscale address (after the redirect host is set).
 - [ ] Password-reset link behavior over Tailscale is checked and accepted.

@@ -8,6 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const os = require('node:os');
 const dgram = require('node:dgram');
 const { pathToFileURL } = require('node:url');
+const { classifyServerPath, isTailscaleHost } = require('./connectionPath');
 
 // Windows/Electron can render a white cursor (losing its dark outline) over
 // GPU-composited surfaces, making it blend into light UI. Disable Direct
@@ -145,6 +146,19 @@ const CLIENT_CONFIG_SERVER_URL = normalizeServerUrl(CLIENT_CONFIG && CLIENT_CONF
 const isClientBuild = process.env.HRIS_CLIENT === '1' || (!isDev && !backendEntryExists());
 let resolvedServerUrl = (CLIENT_SERVER_URL || CLIENT_CONFIG_SERVER_URL) || null;
 const isClientMode = isClientBuild || Boolean(CLIENT_SERVER_URL) || Boolean(CLIENT_CONFIG_SERVER_URL);
+// How the current server address was obtained, shown in Settings > About so an
+// operator can see whether the client is on Tailscale or the LAN/hotspot.
+let connectionMethod = CLIENT_SERVER_URL ? 'env' : CLIENT_CONFIG_SERVER_URL ? 'saved' : null;
+const CONNECTION_METHOD_LABELS = {
+  env: 'set on this PC',
+  saved: 'saved address',
+  lan: 'LAN discovery',
+  tailscale: 'Tailscale discovery',
+  manual: 'entered by hand',
+};
+function connectionMethodLabel(method) {
+  return CONNECTION_METHOD_LABELS[method] || 'unknown';
+}
 // Resolved server URL in client mode (env var or auto-discovered). Exposed to
 // the renderer via the sync IPC 'hris:getServerUrl'.
 
@@ -182,7 +196,7 @@ function getLocalIPv4Entries() {
           broadcast = ip.map((part, i) => (part | (~mask[i] & 255)) & 255).join('.');
         }
       } catch {}
-      entries.push({ name, address: net.address, broadcast });
+      entries.push({ name, address: net.address, netmask: net.netmask, broadcast });
     }
   }
   return entries;
@@ -1065,18 +1079,38 @@ async function probeHrisServer(url, timeoutMs) {
   }
 }
 
-async function discoverServerViaTailscale(timeoutMs) {
+async function discoverServerViaTailscale(timeoutMs, statusJson) {
   if (!isClientMode) return null;
-  const statusJson = await runTailscale(['status', '--json'], Math.min(TAILSCALE_STATUS_TIMEOUT_MS, timeoutMs));
-  if (!statusJson) return null;
-  const candidates = getTailscalePeerUrls(statusJson);
+  const status = statusJson || await runTailscale(['status', '--json'], Math.min(TAILSCALE_STATUS_TIMEOUT_MS, timeoutMs));
+  if (!status) return null;
+  const candidates = getTailscalePeerUrls(status);
   if (candidates.length === 0) return null;
   const results = await Promise.all(candidates.map((url) => probeHrisServer(url, TAILSCALE_PROBE_TIMEOUT_MS).then((ok) => (ok ? url : null))));
   return results.find(Boolean) || null;
 }
 
+// Reports the local Tailscale state and whether the HRIS server answers on the
+// tailnet, without touching the current connection (settings test button).
+async function getTailscaleReport(timeoutMs) {
+  const exe = getTailscaleExe();
+  if (!exe) return { installed: false, state: '', selfAddress: '', peersOnline: 0, foundUrl: null };
+  const statusJson = await runTailscale(['status', '--json'], Math.min(TAILSCALE_STATUS_TIMEOUT_MS, timeoutMs));
+  let state = '';
+  let selfAddress = '';
+  let peersOnline = 0;
+  try {
+    const data = JSON.parse(statusJson);
+    state = String(data?.BackendState || '');
+    const selfIps = Array.isArray(data?.Self?.TailscaleIPs) ? data.Self.TailscaleIPs : [];
+    selfAddress = String(selfIps.find((ip) => /^100\./.test(String(ip))) || '');
+    peersOnline = Object.values(data?.Peer || {}).filter((peer) => peer && peer.Online !== false).length;
+  } catch {}
+  const foundUrl = state === 'Running' ? await discoverServerViaTailscale(timeoutMs, statusJson) : null;
+  return { installed: true, state, selfAddress, peersOnline, foundUrl };
+}
+
 // Runs the LAN UDP search and the Tailscale search together; the first server
-// that answers wins. Resolves null when neither finds one before the timeout.
+// that answers wins. Resolves { url, method } or null before the timeout.
 function discoverAnyServer(timeoutMs) {
   return new Promise((resolve) => {
     let settled = false;
@@ -1086,12 +1120,12 @@ function discoverAnyServer(timeoutMs) {
       settled = true;
       resolve(null);
     }, timeoutMs);
-    const onResult = (url) => {
+    const onResult = (result) => {
       if (settled) return;
-      if (url) {
+      if (result && result.url) {
         settled = true;
         clearTimeout(timer);
-        resolve(url);
+        resolve(result);
         return;
       }
       remaining -= 1;
@@ -1101,15 +1135,77 @@ function discoverAnyServer(timeoutMs) {
         resolve(null);
       }
     };
-    discoverServer(timeoutMs).then(onResult, () => onResult(null));
-    discoverServerViaTailscale(timeoutMs).then(onResult, () => onResult(null));
+    discoverServer(timeoutMs).then((url) => onResult(url ? { url, method: 'lan' } : null), () => onResult(null));
+    discoverServerViaTailscale(timeoutMs).then((url) => onResult(url ? { url, method: 'tailscale' } : null), () => onResult(null));
   });
+}
+
+// Default IPv4 gateway of this PC, used to tell a server hotspot (the server
+// is the gateway) from an ordinary router. Cached briefly; PowerShell is only
+// queried on Windows.
+let gatewayCache = { value: '', at: 0 };
+function getDefaultGateway() {
+  if (process.platform !== 'win32') return Promise.resolve('');
+  if (Date.now() - gatewayCache.at < 30000) return Promise.resolve(gatewayCache.value);
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', "Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1 -ExpandProperty NextHop"],
+      { timeout: 4000, windowsHide: true },
+      (err, stdout) => {
+        const value = err ? '' : String(stdout || '').trim().split(/\r?\n/)[0].trim();
+        gatewayCache = { value, at: Date.now() };
+        resolve(value);
+      },
+    );
+  });
+}
+
+function serverHostOf(url) {
+  try { return url ? new URL(url).hostname : ''; } catch { return ''; }
+}
+
+async function getConnectionInfo() {
+  const entries = getLocalIPv4Entries();
+  const host = serverHostOf(resolvedServerUrl);
+  const gateway = resolvedServerUrl && !isTailscaleHost(host) ? await getDefaultGateway() : '';
+  return {
+    isClientMode,
+    serverUrl: resolvedServerUrl,
+    method: connectionMethod,
+    methodLabel: connectionMethodLabel(connectionMethod),
+    path: resolvedServerUrl ? classifyServerPath(host, entries, gateway) : null,
+    localAddresses: entries.map((entry) => `${entry.name}: ${entry.address}`),
+  };
+}
+
+// Tests every path at once (current address, LAN broadcast, Tailscale) without
+// changing or disabling the connection in use.
+async function testConnectionPaths() {
+  const entries = getLocalIPv4Entries();
+  const host = serverHostOf(resolvedServerUrl);
+  const [reachable, lanUrl, tailscale, gateway] = await Promise.all([
+    resolvedServerUrl ? probeHrisServer(resolvedServerUrl, 4000) : Promise.resolve(false),
+    discoverServer(4000),
+    getTailscaleReport(4000),
+    resolvedServerUrl && !isTailscaleHost(host) ? getDefaultGateway() : Promise.resolve(''),
+  ]);
+  return {
+    checkedAt: new Date().toISOString(),
+    serverUrl: resolvedServerUrl,
+    path: resolvedServerUrl ? classifyServerPath(host, entries, gateway) : null,
+    address: { url: resolvedServerUrl, reachable },
+    lan: { foundUrl: lanUrl || null },
+    tailscale,
+  };
 }
 
 // Sync IPC so the renderer can read the resolved server URL at module load time.
 ipcMain.on('hris:getServerUrl', (event) => {
   event.returnValue = resolvedServerUrl;
 });
+ipcMain.handle('hris:connectionInfo', () => getConnectionInfo());
+ipcMain.handle('hris:connectionTest', () => testConnectionPaths());
 
 ipcMain.handle('app:version', () => app.getVersion());
 
@@ -1456,6 +1552,7 @@ async function runStartupAttempt() {
       if (!reachable) {
         sendSplashStatus({ message: 'Saved server is not reachable. Searching for HRIS server on the network…' });
         resolvedServerUrl = null;
+        connectionMethod = null;
         if (!CLIENT_SERVER_URL) saveClientConfig({});
       }
     }
@@ -1464,9 +1561,10 @@ async function runStartupAttempt() {
       const found = await discoverAnyServer(DISCOVERY_TIMEOUT_MS);
       if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
       if (found) {
-        resolvedServerUrl = found;
-        saveClientConfig({ serverUrl: found });
-        sendSplashStatus({ message: `Found server at ${found}` });
+        resolvedServerUrl = found.url;
+        connectionMethod = found.method;
+        saveClientConfig({ serverUrl: found.url });
+        sendSplashStatus({ message: `Found server at ${found.url} (${connectionMethodLabel(found.method)})` });
       } else {
         sendSplashStatus({ message: 'No server found. Please enter the server address.' });
         const entered = await promptForServerUrl();
@@ -1476,6 +1574,7 @@ async function runStartupAttempt() {
           return { ok: false, reason: 'No valid HRIS server address provided. Example: http://192.168.137.1:5000' };
         }
         resolvedServerUrl = cleaned;
+        connectionMethod = 'manual';
         saveClientConfig({ serverUrl: cleaned });
         sendSplashStatus({ message: `Connecting to ${cleaned}…` });
       }

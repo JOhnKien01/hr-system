@@ -89,6 +89,7 @@ function checkInstallerSources() {
     ['backend/node_modules/express/package.json', 'backend node_modules (express)'],
     ['shared/tableIII.json', 'shared tableIII.json'],
     ['desktop/main.js', 'desktop main process'],
+    ['desktop/connectionPath.js', 'desktop connection classifier'],
     ['frontend/package.json', 'frontend package.json'],
     ['installer/tools/nssm.exe', 'installer nssm.exe'],
     ['installer/tools/vc_redist.x64.exe', 'installer vc_redist.x64.exe'],
@@ -258,6 +259,7 @@ function checkPayload() {
 function checkClientSources() {
   const requiredSources = [
     ['desktop/main.js', 'desktop main process'],
+    ['desktop/connectionPath.js', 'desktop connection classifier'],
     ['desktop/preload.js', 'desktop preload'],
     ['desktop/connect.html', 'server connect prompt'],
     ['desktop/connect-preload.js', 'server connect preload'],

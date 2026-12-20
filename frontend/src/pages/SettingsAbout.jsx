@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle, AppWindow, CheckCircle2, HardDrive, Info, RefreshCw } from "lucide-react";
+import { AlertCircle, AppWindow, CheckCircle2, HardDrive, Info, Network, RefreshCw } from "lucide-react";
 import {
   SettingsNotice,
   SettingsPageHeader,
@@ -144,6 +144,29 @@ function formatDate(value) {
   }
 }
 
+function ConnectionRow({ label, children }) {
+  return (
+    <div className="settings-detail-row">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function describeTailscale(ts) {
+  if (!ts) return "";
+  if (!ts.installed) return "Not installed on this PC.";
+  if (ts.state === "Running") {
+    const self = ts.selfAddress ? ` (${ts.selfAddress})` : "";
+    return ts.foundUrl
+      ? `Connected${self}; HRIS server found at ${ts.foundUrl}.`
+      : `Connected${self}; no HRIS server answered on the tailnet (${ts.peersOnline} online peer(s)).`;
+  }
+  return ts.state
+    ? `Installed but not connected (${ts.state}). Sign in from the Tailscale tray icon.`
+    : "Installed, but Tailscale did not report a status. Check that the Tailscale service is running.";
+}
+
 export default function SettingsAbout() {
   const isDesktop =
     typeof window !== "undefined" &&
@@ -166,6 +189,15 @@ export default function SettingsAbout() {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState("");
   const [checkedAt, setCheckedAt] = useState("");
+  const [connection, setConnection] = useState(null);
+  const [connectionTest, setConnectionTest] = useState(null);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionError, setConnectionError] = useState("");
+  const isClientDesktop = Boolean(
+    typeof window !== "undefined" &&
+    window.desktopAPI?.isElectron &&
+    window.desktopAPI?.serverUrl,
+  );
   const location = useLocation();
   const navigate = useNavigate();
   const autoOpenedRef = useRef(false);
@@ -178,6 +210,39 @@ export default function SettingsAbout() {
       }).catch(() => {});
     }
   }, []);
+
+  useEffect(() => {
+    const api = window.desktopAPI;
+    if (!isClientDesktop || typeof api?.getConnectionInfo !== "function") return;
+    let cancelled = false;
+    api.getConnectionInfo().then((info) => {
+      if (!cancelled) setConnection(info);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isClientDesktop]);
+
+  const handleTestConnection = async () => {
+    const api = window.desktopAPI;
+    if (!api || typeof api.testConnection !== "function") return;
+    setTestingConnection(true);
+    setConnectionError("");
+    try {
+      setConnectionTest(await api.testConnection());
+    } catch (e) {
+      setConnectionError(e?.message || "The connection test did not run.");
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
+  const showLanIsolationHint = Boolean(
+    connectionTest?.address?.reachable &&
+    !connectionTest?.lan?.foundUrl &&
+    (connectionTest?.path?.kind === "lan" || connectionTest?.path?.kind === "hotspot"),
+  );
+  const showTailscaleHint = Boolean(
+    connectionTest?.tailscale?.foundUrl && connectionTest?.path?.kind !== "tailscale",
+  );
 
   const handleCheckUpdates = async () => {
     const api = window.desktopAPI;
@@ -405,6 +470,76 @@ export default function SettingsAbout() {
           </div>
         )}
       </SettingsSection>
+
+      {isClientDesktop && (
+        <SettingsSection
+          icon={<Network size={16} />}
+          title="Server connection"
+          description="How this PC reaches the HRIS server. The test checks every path without switching or disabling the connection in use."
+          actions={
+            <button
+              type="button"
+              className="settings-save-btn settings-save-btn--ghost"
+              onClick={handleTestConnection}
+              disabled={testingConnection}
+            >
+              {testingConnection ? "Testing…" : "Test connection"}
+            </button>
+          }
+          flush
+        >
+          <dl className="settings-detail-list">
+            <ConnectionRow label="Connected via">
+              {connection?.path?.label || "Checking…"}
+            </ConnectionRow>
+            <ConnectionRow label="Network interface">
+              {connection?.path?.detail || "—"}
+            </ConnectionRow>
+            <ConnectionRow label="Address source">
+              {connection
+                ? `${connection.methodLabel} · ${connection.serverUrl || "no address"}`
+                : "Checking…"}
+            </ConnectionRow>
+            {connection?.localAddresses?.length > 0 && (
+              <ConnectionRow label="This PC">
+                {connection.localAddresses.join(", ")}
+              </ConnectionRow>
+            )}
+          </dl>
+
+          {connectionError && <SettingsNotice tone="error">{connectionError}</SettingsNotice>}
+
+          {connectionTest && (
+            <>
+              <dl className="settings-detail-list" style={{ marginTop: "12px" }}>
+                <ConnectionRow label="Current address">
+                  {connectionTest.address?.reachable
+                    ? `Reachable (${connectionTest.address.url}).`
+                    : "No answer from /api/health."}
+                </ConnectionRow>
+                <ConnectionRow label="LAN broadcast">
+                  {connectionTest.lan?.foundUrl
+                    ? `Server found at ${connectionTest.lan.foundUrl}.`
+                    : "No broadcast received on UDP 41234."}
+                </ConnectionRow>
+                <ConnectionRow label="Tailscale">
+                  {describeTailscale(connectionTest.tailscale)}
+                </ConnectionRow>
+              </dl>
+              {showLanIsolationHint && (
+                <SettingsNotice tone="info">
+                  The address answers but its LAN broadcast was not received: the Wi-Fi access point may block broadcast (AP isolation), or the server&apos;s broadcast is off. The saved address still works.
+                </SettingsNotice>
+              )}
+              {showTailscaleHint && (
+                <SettingsNotice tone="info">
+                  Tailscale can reach the HRIS server too. You can use its Tailscale address from any network; LAN and hotspot stay available as fallback.
+                </SettingsNotice>
+              )}
+            </>
+          )}
+        </SettingsSection>
+      )}
 
       <BugReportSection />
     </div>
