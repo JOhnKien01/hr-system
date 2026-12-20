@@ -17,6 +17,17 @@
 - **Published:** GitHub release `v1.6.15` (Latest, tag on `backend` commit `50858742`) — https://github.com/JOhnKien01/hr-system/releases/tag/v1.6.15 — with both assets uploaded (digests match) and plain-language notes (client Server connection section, Test connection, install server first).
 - **Not verified:** installing either setup or a real two-PC LAN/hotspot/Tailscale test.
 
+## 2026-12-20 - Live updates work again over Tailscale addresses
+
+- **Module:** `backend/utils/origins.js`; tests — `backend/tests/realtime.test.js`; docs — `SECURITY_RULES.md`, `ARCHITECTURE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Clients that load the app from a Tailscale address (`http://100.x.y.z:5000` or `http://<name>.ts.net:5000`) were refused the WebSocket upgrade with 403, because the origin policy allowed only localhost/LAN ranges. REST kept working, so login and pages loaded, but live permission updates (and all other realtime events) stopped arriving. `isAllowedOrigin` now also accepts Tailscale IPs in `100.64.0.0/10` and `*.ts.net` hostnames on any port, matching the LAN rule. `CORS_ORIGINS` remains the strict allow-list override when set. No API, schema or frontend change.
+- **Checks:** `node --test backend/tests/realtime.test.js` (11/11 pass, including the new origin matrix and a Tailscale-origin upgrade). **Not verified:** an installed client connecting over a real Tailscale address.
+
+## 2026-12-20 - Roles & Permissions item hovers like the other sidebar items
+
+- **Module:** `frontend/src/components/Sidebar.jsx`.
+- **Summary:** The admin link was rendered outside the shared item loop, so it did not set `data-hover-active` and did not move the sliding highlight. It now uses the same hover, pointer-enter on the icon, and focus handlers as the other items, so the collapsed rail shows the same expanding pill.
+- **Checks:** `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser.
 ## 2026-12-20 - Client Server connection diagnostics (path + independent path tests)
 
 - **Module:** `desktop/main.js`, `desktop/preload.js`, `desktop/connectionPath.js` (new), `desktop/tests/connectionPath.test.js` (new), `frontend/src/pages/SettingsAbout.jsx`, `frontend/tests/updateFlow.test.mjs`, `installer/verify-build.js`, `package.json` (`test:desktop`); docs - `TAILSCALE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`. No schema, API route or dependency change.

@@ -5,7 +5,7 @@
 ## WebSocket security (2026-11-19)
 
 - 🔴 An upgrade is accepted only with a valid signed `connect.sid` whose session row is unexpired and whose user is still `active`; otherwise the socket gets 401/403/503 before `handleUpgrade`. There is no guest, token or anonymous socket.
-- Origin checks reuse `utils/origins.js`: when `CORS_ORIGINS` is set, only those origins may connect; otherwise localhost/LAN origins are allowed. Global and per-user connection caps limit resource abuse, and `maxPayload` is 2 KB.
+- Origin checks reuse `utils/origins.js`: when `CORS_ORIGINS` is set, only those origins may connect; otherwise localhost/LAN origins plus Tailscale origins (`100.64.0.0/10` and `*.ts.net` hostnames) are allowed. Global and per-user connection caps limit resource abuse, and `maxPayload` is 2 KB.
 - Events carry **ids only** (payload keys are allow-listed) and are broadcast only after commit. Because REST reads are guarded solely by `requireSession` (there is no role system in this app), any signed-in session may receive any registered event — tightening a REST module later must be mirrored in `canReceiveEvent`. Subscriptions cannot widen access.
 - Heartbeat revalidates session and account status every 30 s; expired/revoked sessions are closed (4001). Delivery is at-most-once with no durable outbox — clients re-fetch authoritative REST data on reconnect, so no sensitive record is ever cached in the socket layer.
 

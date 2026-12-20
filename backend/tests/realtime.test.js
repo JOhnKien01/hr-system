@@ -197,6 +197,45 @@ test('admin permission and role changes publish the targeted account event', () 
   assert.equal((src.match(/publish\('account\.permissions_changed', \{ userId \}\)/g) || []).length, 3);
 });
 
+test('origin policy accepts Tailscale origins for CORS and the WebSocket handshake', () => {
+  const { isAllowedOrigin } = require('../utils/origins');
+  for (const origin of [
+    'http://192.168.1.10:5000',
+    'http://100.64.0.1:5000',
+    'http://100.101.102.103:5000',
+    'http://100.127.255.254',
+    'http://hris-server.tailabc.ts.net:5000',
+    'https://hris-server.tailabc.ts.net',
+  ]) assert.equal(isAllowedOrigin(origin), true, origin);
+  for (const origin of [
+    'http://100.63.255.255:5000',
+    'http://100.128.0.1:5000',
+    'http://8.8.8.8:5000',
+    'http://ts.net.evil.com',
+    'http://evil.ts.net.attacker.com',
+    '',
+  ]) assert.equal(isAllowedOrigin(origin), false, origin);
+});
+
+test('a client loaded from a Tailscale address can open the WebSocket', async (t) => {
+  const server = http.createServer((_req, res) => res.end('ok'));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  realtime.attachRealtime(server);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+    headers: { Cookie: signedCookie, Origin: 'http://100.101.102.103:5000' },
+  });
+
+  t.after(async () => {
+    try { ws.close(); } catch { /* gone */ }
+    realtime.closeRealtime();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  await opened(ws);
+  assert.equal(ws.readyState, WebSocket.OPEN);
+});
+
 test('account permission changes reach only the target user', async (t) => {
   const server = http.createServer((_req, res) => res.end('ok'));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
