@@ -174,14 +174,15 @@ Pre-approved).
   payload, signs the client exe and setup, compiles `installer/hris-client.iss`,
   verifies the setup). `npm run installer:client` is an alias.
 - Build both: `npm run installer:build:all`.
-- Output: `installer/output/client/DOTr-HRIS-Client-Setup-<version>.exe` (about 290 MB with the Tailscale MSI).
+- Output: `installer/output/client/public/DOTr-HRIS-Client-Setup-<version>.exe` (key-free, about 290 MB with the Tailscale MSI). A private build with embedded Tailscale key (`installer/config/tailscale-client.json` present) goes to `installer/output/client/private/DOTr-HRIS-Client-Setup-<version>-private-keyed.exe`. Never upload the private setup; treat it as private.
+- The `hris-client.iss` preprocessor picks the folder and file name from whether `installer/config/tailscale-client.json` exists, and `sign-artifacts.js` / `verify-build.js` use the same rule.
 - Images: the client has no local UI, but its splash window needs pictures. The
   build copies the frontend images (`Dotr_logo.png`, `Banner.png`, agency seals,
   `assets/themes/**`) into `resources/client-assets`. The splash uses that folder
   on the client and `resources/frontend/dist` on the server. `verify-build.js
   client-payload` fails if the logo or a theme wallpaper is missing.
-- Release assets: upload both `DOTr-HRIS-Setup-Server-<version>.exe` and
-  `DOTr-HRIS-Client-Setup-<version>.exe` to the same GitHub release. The server
+- Release assets: upload both `installer/output/server/DOTr-HRIS-Setup-Server-<version>.exe` and
+  `installer/output/client/public/DOTr-HRIS-Client-Setup-<version>.exe` to the same GitHub release. The server
   updater picks only the `DOTr-HRIS-Setup-Server-*` asset; the client updater
   picks only `DOTr-HRIS-Client-Setup-*`. Never rename one to the other. Write the
   release message for end users following

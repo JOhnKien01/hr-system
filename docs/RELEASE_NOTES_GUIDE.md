@@ -119,7 +119,7 @@ Keep the notes in a file so line breaks and formatting survive:
 ```powershell
 gh release create vX.Y.Z `
   installer/output/server/DOTr-HRIS-Setup-Server-X.Y.Z.exe `
-  installer/output/client/DOTr-HRIS-Client-Setup-X.Y.Z.exe `
+  installer/output/client/public/DOTr-HRIS-Client-Setup-X.Y.Z.exe `
   --title "DOTr HRIS X.Y.Z" `
   --notes-file release-notes-X.Y.Z.md
 ```

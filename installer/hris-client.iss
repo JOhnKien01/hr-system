@@ -31,8 +31,14 @@ AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 DefaultDirName={commonpf}\DOTr HRIS Client
 DefaultGroupName={#AppName}
-OutputDir=output\client
+; Keep keyed (private) and key-free (public) setups in separate folders.
+#if FileExists("config\tailscale-client.json")
+OutputDir=output\client\private
+OutputBaseFilename=DOTr-HRIS-Client-Setup-{#AppVersion}-private-keyed
+#else
+OutputDir=output\client\public
 OutputBaseFilename=DOTr-HRIS-Client-Setup-{#AppVersion}
+#endif
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=admin

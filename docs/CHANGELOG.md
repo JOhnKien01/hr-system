@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-21 - Client setup output split into public and private folders
+
+- **Module:** `installer/hris-client.iss`, `installer/sign-artifacts.js`, `installer/verify-build.js`, `installer/output/client/` (gitignored build output); docs - `BUILD_GUIDE.md`, `ENVIRONMENT_GUIDE.md`, `RELEASE_NOTES_GUIDE.md`, `TAILSCALE_GUIDE.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Client setup builds now go to `installer/output/client/public/` for key-free builds and `installer/output/client/private/` for builds with embedded Tailscale key (`installer/config/tailscale-client.json` present, file name ends `-private-keyed`). `hris-client.iss` picks the folder and name with a preprocessor check; `sign-artifacts.js` and `verify-build.js` use the same check. Existing setups were moved: key-free `1.6.10`-`1.6.15` to `public/`, `1.6.15-private-keyed` to `private/`.
+- **Checks:** `node installer/verify-build.js client-setup` passed against the private build (the key file is present). Full client build and ISCC compile were not run. **Not verified:** compiling `hris-client.iss` with and without the key file; installing a setup.
+
 ## 2026-12-20 - Backup actions require the Application Lock
 
 - **Module:** `frontend/src/pages/BackupRecoveryPage.jsx`, `frontend/src/api/backupApi.js`, `backend/routes/backupRoutes.js`, `backend/middleware/requirePasscode.js`; tests — `backend/tests/backupPasscodeGuard.test.js` (new); docs — `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`.

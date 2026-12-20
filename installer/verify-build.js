@@ -14,7 +14,7 @@
 // Modes (client setup):
 //   node installer/verify-build.js client-pre      check sources, remove stale release-client/win-unpacked
 //   node installer/verify-build.js client-payload  check release-client/win-unpacked before ISCC
-//   node installer/verify-build.js client-setup    check installer/output/client setup file after ISCC
+//   node installer/verify-build.js client-setup    check installer/output/client/{public,private} setup file after ISCC
 
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,7 @@ const releaseClientDir = path.join(root, 'release-client', 'win-unpacked');
 const resourcesDir = path.join(releaseDir, 'resources');
 const installerDir = path.join(root, 'installer');
 const outputDir = path.join(installerDir, 'output', 'server');
-const outputClientDir = path.join(installerDir, 'output', 'client');
+const outputClientRoot = path.join(installerDir, 'output', 'client');
 
 const failures = [];
 function fail(message) { failures.push(message); }
@@ -394,10 +394,15 @@ function checkClientSetup() {
   } else {
     ok(`hris-client.iss AppVersion matches package.json (${pkg.version})`);
   }
-  const outputMatch = iss.match(/OutputBaseFilename\s*=\s*([^\r\n]+)/);
-  const baseName = (outputMatch ? outputMatch[1] : 'DOTr-HRIS-Client-Setup-{#AppVersion}').trim();
-  const fileName = `${baseName.replace('{#AppVersion}', issVersion || pkg.version)}.exe`;
-  const setupPath = path.join(outputClientDir, fileName);
+  // The build is private (embedded Tailscale key) when installer/config/tailscale-client.json
+  // exists, and public (key-free) otherwise. The ISS file uses the same rule.
+  const keyed = fs.existsSync(path.join(installerDir, 'config', 'tailscale-client.json'));
+  const kindDir = keyed ? 'private' : 'public';
+  const version = issVersion || pkg.version;
+  const fileName = keyed
+    ? `DOTr-HRIS-Client-Setup-${version}-private-keyed.exe`
+    : `DOTr-HRIS-Client-Setup-${version}.exe`;
+  const setupPath = path.join(outputClientRoot, kindDir, fileName);
   if (!fs.existsSync(setupPath)) {
     fail(`Client setup file was not produced: ${setupPath}`);
     return;
