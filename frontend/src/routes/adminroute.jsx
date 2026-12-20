@@ -1,45 +1,16 @@
-import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 
-import { getMe } from "../api/authApi";
-import { setActor } from "../api/historyApi";
-import OfflineSessionGuard from "../components/ui/OfflineSessionGuard";
+import { useAccount } from "../context/account";
 
-function signalDesktopReady() {
-  if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
-    try { window.desktopAPI.appReady(); } catch { /* desktop bridge unavailable */ }
-  }
-}
-
+// Admin-only gate for routes that must not be shown to non-admins. It reads
+// the live account from AccountContext, which reloads /auth/me on sign-in and
+// on live permission or role changes, so a demoted admin is redirected without
+// a page reload. The session itself is already verified by ProtectedRoute.
 export default function AdminRoute() {
-  const [status, setStatus] = useState("checking"); // checking | ok | guest | forbidden | offline
+  const { account, loading } = useAccount();
 
-  useEffect(() => {
-    let active = true;
-    getMe()
-      .then((account) => {
-        if (!active) return;
-        if (account && account.email) {
-          setActor(account.email);
-          setStatus(account.role === "admin" ? "ok" : "forbidden");
-        } else {
-          setActor(null);
-          setStatus("guest");
-        }
-      })
-      .catch(() => {
-        if (active) setStatus("offline");
-      });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (status !== "checking") signalDesktopReady();
-  }, [status]);
-
-  if (status === "checking") return null;
-  if (status === "guest") return <Navigate to="/" replace />;
-  if (status === "forbidden") return <Navigate to="/dashboard" replace />;
-  if (status === "offline") return <OfflineSessionGuard />;
+  if (loading && !account) return null;
+  if (!account?.email) return <Navigate to="/" replace />;
+  if (account.role !== "admin") return <Navigate to="/dashboard" replace />;
   return <Outlet />;
 }
