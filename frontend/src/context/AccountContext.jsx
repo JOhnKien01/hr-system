@@ -15,29 +15,41 @@ export function AccountProvider({ children }) {
   const [account, setAccount] = useState(cached);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
-  const inFlightRef = useRef(false);
+  const chainRef = useRef(Promise.resolve(null));
+  const queuedRef = useRef(false);
+  const lastDataRef = useRef(cached);
 
-  const reload = useCallback(async () => {
-    // One request at a time: the retry timer and the "online" listener can
-    // both fire around a network change.
-    if (inFlightRef.current) return null;
-    inFlightRef.current = true;
-    try {
-      const data = await getAccount();
-      setAccount(data);
-      setError("");
-      return data;
-    } catch (err) {
-      setError(err.message || "Couldn't load account information.");
-      return null;
-    } finally {
-      inFlightRef.current = false;
-      setLoading(false);
-    }
+  // Requests are chained, never dropped or overlapped. A call made while a
+  // request is in flight queues exactly one follow-up run; all calls that
+  // arrive during the in-flight request share that follow-up result.
+  const reload = useCallback(() => {
+    queuedRef.current = true;
+
+    const run = async () => {
+      // An earlier queued run already processed every request made up to
+      // this point, so this call can reuse its result.
+      if (!queuedRef.current) return lastDataRef.current;
+      queuedRef.current = false;
+      try {
+        const data = await getAccount();
+        setAccount(data);
+        setError("");
+        lastDataRef.current = data;
+        return data;
+      } catch (err) {
+        setError(err.message || "Couldn't load account information.");
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const next = chainRef.current.then(run, run);
+    chainRef.current = next.catch(() => null);
+    return next;
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch, same pattern as Dashboard
     reload();
   }, [reload]);
 
@@ -74,6 +86,21 @@ export function AccountProvider({ children }) {
     };
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
+  }, [reload]);
+
+  // If the socket was down when an admin changed this user's permissions or
+  // role, reloading when the window regains focus catches the stale profile
+  // without a page refresh.
+  useEffect(() => {
+    const refreshOnVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    window.addEventListener("focus", refreshOnVisible);
+    document.addEventListener("visibilitychange", refreshOnVisible);
+    return () => {
+      window.removeEventListener("focus", refreshOnVisible);
+      document.removeEventListener("visibilitychange", refreshOnVisible);
+    };
   }, [reload]);
 
   return (

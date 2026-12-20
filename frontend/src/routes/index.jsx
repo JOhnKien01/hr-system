@@ -38,6 +38,7 @@ import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import AdminRoute from "../routes/adminroute";
 import MainLayout from "../layout/mainlayout";
+import RequirePermission from "../components/ui/RequirePermission";
 
 export const router = createBrowserRouter([
   {
@@ -98,45 +99,73 @@ export const router = createBrowserRouter([
           // DASHBOARD
           {
             path: "/dashboard",
-            element: <Dashboard />,
+            element: (
+              <RequirePermission module="employees" action="view" pageName="Dashboard">
+                <Dashboard />
+              </RequirePermission>
+            ),
           },
 
           // EMPLOYEES
           {
             path: "/employees",
-            element: <Employees />,
+            element: (
+              <RequirePermission module="employees" action="view" pageName="Employee Records">
+                <Employees />
+              </RequirePermission>
+            ),
           },
 
           // POSITION MANAGEMENT
           {
             path: "/positions",
-            element: <PositionManagement />,
+            element: (
+              <RequirePermission module="plantilla" action="view" pageName="Positions">
+                <PositionManagement />
+              </RequirePermission>
+            ),
           },
 
           // Dedicated full-page detail/edit view for one plantilla item.
           // Replaces the cramped editor modal in the Positions listing.
           {
             path: "/positions/detail/:plantillaId",
-            element: <PlantillaPositionDetail />,
+            element: (
+              <RequirePermission module="plantilla" action="view" pageName="Positions">
+                <PlantillaPositionDetail />
+              </RequirePermission>
+            ),
           },
 
           // Legacy URL retained: the original Position Title History listing.
           {
             path: "/position-history",
-            element: <PositionHistory />,
+            element: (
+              <RequirePermission module="plantilla" action="view" pageName="Position History">
+                <PositionHistory />
+              </RequirePermission>
+            ),
           },
 
           // One plantilla item's dedicated history page. Reachable from the
           // listing only — deliberately not a sidebar entry.
           {
             path: "/position-history/:plantillaId",
-            element: <PositionHistoryDetail />,
+            element: (
+              <RequirePermission module="plantilla" action="view" pageName="Position History">
+                <PositionHistoryDetail />
+              </RequirePermission>
+            ),
           },
 
           // EMPLOYEE PROFILE
           {
             path: "/employee/:id",
-            element: <EmployeeProfile />,
+            element: (
+              <RequirePermission module="employees" action="view" pageName="Employee Profile">
+                <EmployeeProfile />
+              </RequirePermission>
+            ),
           },
 
 
@@ -144,30 +173,62 @@ export const router = createBrowserRouter([
           
           {
             path: "/contract-of-service",
-            element: <ContractOfService />,
+            element: (
+              <RequirePermission module="contracts" action="view" pageName="Contract of Service">
+                <ContractOfService />
+              </RequirePermission>
+            ),
          },
 
          {
             path: "contract-of-service/profile/:employeeId",
-            element: <ContractServiceProfile />,
+            element: (
+              <RequirePermission module="contracts" action="view" pageName="Contract of Service Profile">
+                <ContractServiceProfile />
+              </RequirePermission>
+            ),
           },
 
           // ARCHIVE
           {
             path: "/archive",
-            element: <ArchivePage />,
+            element: (
+              <RequirePermission
+                checks={[
+                  { module: "employees", action: "view" },
+                  { module: "contracts", action: "view" },
+                ]}
+                pageName="Archive"
+              >
+                <ArchivePage />
+              </RequirePermission>
+            ),
           },
 
           // TRASH BIN
           {
             path: "/trash-bin",
-            element: <TrashBin />,
+            element: (
+              <RequirePermission
+                checks={[
+                  { module: "employees", action: "view" },
+                  { module: "contracts", action: "view" },
+                ]}
+                pageName="Trash Bin"
+              >
+                <TrashBin />
+              </RequirePermission>
+            ),
           },
 
           // HISTORY
           {
             path: "/history",
-            element: <History />,
+            element: (
+              <RequirePermission module="system" action="historyView" pageName="History">
+                <History />
+              </RequirePermission>
+            ),
           },
 
           // NOTIFICATION CENTER (dedicated page, not a Settings category)
@@ -217,15 +278,42 @@ export const router = createBrowserRouter([
               },
               {
                 path: "retirement",
-                element: <SettingsRetirement />,
+                                  element: (
+                    <RequirePermission
+                      module="settings"
+                      action="retirementView"
+                      pageName="Retirement & Archiving"
+                      className="access-denied--settings"
+                    >
+                      <SettingsRetirement />
+                    </RequirePermission>
+                  ),
               },
               {
                 path: "auto-fill",
-                element: <SettingsAutoFill />,
+                element: (
+                  <RequirePermission
+                    module="settings"
+                    action="exportDefaultsView"
+                    pageName="Export Auto Fill"
+                    className="access-denied--settings"
+                  >
+                    <SettingsAutoFill />
+                  </RequirePermission>
+                ),
               },
               {
                 path: "leave-entitlements",
-                element: <SettingsLeaveEntitlements />,
+                element: (
+                  <RequirePermission
+                    module="settings"
+                    action="leaveEntitlementsView"
+                    pageName="Leave Entitlements"
+                    className="access-denied--settings"
+                  >
+                    <SettingsLeaveEntitlements />
+                  </RequirePermission>
+                ),
               },
               {
                 path: "about",

@@ -21,7 +21,8 @@ test("the refresh bus keeps the manual refresh API", () => {
   assert.match(source, /refreshAll/);
 });
 
-test("a manual refresh cannot start a second overlapping run", () => {
-  assert.match(source, /if \(inFlightRef\.current\) return false/);
-  assert.match(source, /refreshAll/);
+test("a refresh requested during a run waits and runs after it instead of being dropped", () => {
+  assert.doesNotMatch(source, /if \(inFlightRef\.current\) return false/);
+  assert.match(source, /chainRef\.current\.then\(/);
+  assert.match(source, /const next = chainRef\.current\.then/);
 });
