@@ -213,6 +213,7 @@ export default function SettingsAutoFill() {
 
       <SettingsSaveBar
         title={isDirty ? "Unsaved changes" : "All changes saved"}
+        dirty={isDirty}
         hint={
           updatedAt
             ? `Last updated ${new Date(updatedAt).toLocaleString()}${updatedBy ? ` by ${updatedBy}` : ""}`

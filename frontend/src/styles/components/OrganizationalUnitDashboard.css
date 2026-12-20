@@ -1454,3 +1454,23 @@
         font-size: 9px;
     }
 }
+
+/* ==========================================
+   DARK THEME
+========================================== */
+:root[data-theme="dark"] .ou-stat-icon {
+  background: rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .ou-stat--total .ou-stat-icon,
+:root[data-theme="dark"] .ou-stat--loaded .ou-stat-icon {
+  color: var(--info-color, #60a5fa);
+}
+:root[data-theme="dark"] .ou-stat--occupied .ou-stat-icon {
+  color: var(--success-color, #4ade80);
+}
+:root[data-theme="dark"] .ou-stat--vacant .ou-stat-icon {
+  color: var(--danger-color, #f87171);
+}
+:root[data-theme="dark"] .ou-stat--rate .ou-stat-icon {
+  color: var(--primary-color, #a78bfa);
+}

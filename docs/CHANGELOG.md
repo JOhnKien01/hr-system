@@ -1,5 +1,17 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Settings: hide empty groups, separate Account page, password setup for Google-only accounts
+
+- **Module:** `frontend/src/pages/SettingsPage.jsx`, `frontend/src/pages/SettingsAccount.jsx`, `frontend/src/pages/SettingsSecurity.jsx`, `frontend/src/components/account/AccountSecurity.jsx`, `frontend/src/routes/index.jsx`, `backend/routes/accountRoutes.js`.
+- **Summary:** Data Management and System groups now hide when they have no visible items (non-admin users). Account credentials (login email + password) moved to a new `Account` page under Account & Security, leaving Security for the application lock. Google-only accounts (no password) now show a "No password" badge, label the button "Set Up Password", and skip the current-password proof in the password flow; the backend allows setting the first password without a current password.
+- **Checks:** `npm run build --prefix frontend`; `node --test tests/settingsNavigation.test.mjs tests/accountPasswordOtp.test.mjs` (one pre-existing CSS media-query failure remains).
+
+## 2026-12-20 - Sidebar admin entry labeled Roles & Permissions
+
+- **Module:** `frontend/src/components/Sidebar.jsx`.
+- **Summary:** The admin sidebar entry showed only a shield icon with the generic "Admin" label and no clear name. Its label now reads "Roles & Permissions" so the entry point is identifiable. The User Account Management page title is kept as is.
+- **Checks:** `npm run build --prefix frontend`.
+
 ## 2026-12-20 - Removed the placeholder Privacy settings entry
 
 - **Module:** `frontend/src/pages/SettingsPage.jsx`, `frontend/src/routes/index.jsx`; tests — `frontend/tests/settingsNavigation.test.mjs`.
@@ -28,6 +40,12 @@
 
 - **Module:** `frontend/src/styles/pages/AdminUsers.css`.
 - **Summary:** Search bar and filter controls in user management used the brighter secondary surface in dark mode, making them stand out more than in light/blue themes. They now use the input surface and a softer border in dark mode.
+- **Checks:** `npm run build --prefix frontend`.
+
+## 2026-12-20 - Dashboard organizational-unit stat icon in dark mode
+
+- **Module:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** The stat icon badge used a fixed light translucent background that stood out in dark mode. It now uses a subtle overlay with theme-aware icon colors.
 - **Checks:** `npm run build --prefix frontend`.
 
 ## 2026-12-20 - User permissions page keeps Save/Reset/Cancel bar visible while scrolling

@@ -1217,3 +1217,26 @@
 }
 
 .leave-range-done:hover { filter: brightness(1.05); }
+
+/* Dark mode overrides for leave ledger header bands */
+:root[data-theme="dark"] .leave-annual-table thead th,
+:root[data-theme="dark"] .leave-ledger.service-table thead tr:first-child th,
+:root[data-theme="dark"] .leave-ledger.service-table thead tr:nth-child(2) th.leave-sub,
+:root[data-theme="dark"] .leave-ledger.service-table thead tr:nth-child(2) th.leave-balance--vl,
+:root[data-theme="dark"] .leave-ledger.service-table thead tr:nth-child(2) th.leave-balance--sl {
+  background: var(--bg-tertiary, #1f2937);
+  color: var(--primary-color, #60a5fa);
+  border-bottom-color: var(--border-color, #374151);
+}
+
+:root[data-theme="dark"] .leave-annual-table tfoot td,
+:root[data-theme="dark"] .leave-ledger tfoot .leave-total-row td {
+  background: var(--bg-tertiary, #1f2937);
+  border-top-color: var(--border-color, #374151);
+}
+
+:root[data-theme="dark"] .leave-ledger.service-table tbody td.leave-balance--vl,
+:root[data-theme="dark"] .leave-ledger.service-table tbody td.leave-balance--sl {
+  background: var(--bg-tertiary, #1f2937);
+  color: var(--text-primary, #e5e7eb);
+}
