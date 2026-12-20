@@ -38,7 +38,7 @@
 #endif
 
 #define AppName "DOTr HRIS"
-#define AppVersion "1.6.13"
+#define AppVersion "1.6.14"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS.exe"
 
@@ -87,11 +87,10 @@ Source: "mysql\mysql-8.4.13.1-winx64.msi"; DestDir: "{app}\mysql"; Flags: ignore
 Source: "mysql\schema.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "mysql\seed.sql"; DestDir: "{app}\mysql"; Flags: ignoreversion
 Source: "tailscale\tailscale-setup-1.106.6-amd64.msi"; DestDir: "{app}\tailscale"; Flags: ignoreversion
-; Optional auth key file (untracked) that lets setup join the tailnet unattended.
-; setup-tailscale.ps1 deletes this copy once the PC has joined.
-#if FileExists("config\tailscale.json")
-Source: "config\tailscale.json"; DestDir: "{app}\config"; Flags: ignoreversion
-#endif
+; The server setup ships no Tailscale auth key. The operator signs in on the
+; server once from the Tailscale tray icon; setup keeps Tailscale in Unattended
+; Mode and starts the service at boot so the server stays on the tailnet with
+; no Windows user signed in.
 
 [Dirs]
 Name: "{commonappdata}\HRIS\config"
@@ -758,15 +757,17 @@ begin
   StepCode := RunSetupStep('Starting the backend service...', 'hris-service', Body, 600);
   Log('install-service.ps1 exit code: ' + IntToStr(StepCode));
 
-  // Tailscale: installs the shipped MSI and joins the tailnet when an auth key
-  // was shipped. Optional: a failure here does not stop the install, and the
-  // install check reports the state as a warning.
+  // Tailscale: installs the shipped MSI and keeps it connected after logout and
+  // reboot (Unattended Mode policy). No auth key is shipped; the operator signs
+  // in once from the tray icon. A failure here does not stop the install, and
+  // the install check reports the state as a warning.
   Body :=
     'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + AppDir + '\scripts\setup-tailscale.ps1"' +
     ' -MsiPath "' + AppDir + '\tailscale\tailscale-setup-1.106.6-amd64.msi"' +
     ' -ConfigDir "' + ConfigDir + '"' +
     ' -LogsDir "' + LogsDir + '"' +
-    ' -AppDir "' + AppDir + '"';
+    ' -AppDir "' + AppDir + '"' +
+    ' -ForceUnattended';
   StepCode := RunSetupStep('Setting up the Tailscale private network...', 'hris-tailscale', Body, 600);
   Log('setup-tailscale.ps1 exit code: ' + IntToStr(StepCode));
 

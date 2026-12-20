@@ -1,5 +1,25 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Server Tailscale background mode, manual sign-in; server setup 1.6.14 (private)
+
+- **Module:** `installer/scripts/setup-tailscale.ps1`, `installer/scripts/check-install.ps1`, `installer/hris.iss`, `installer/verify-build.js`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `DEPLOYMENT_GUIDE.md`, `PROJECT_KNOWLEDGE.md`. Removed untracked `installer/config/tailscale.json` (server key).
+- **Summary:** The server setup ships no Tailscale auth key; the operator signs in once from the Tailscale tray icon. `setup-tailscale.ps1` now ensures the `Tailscale` Windows service is Automatic and running and turns on Unattended Mode even when Tailscale is already installed. On the server, `hris.iss` passes `-ForceUnattended`, which writes the Tailscale system policy `HKLM\SOFTWARE\Policies\Tailscale` value `UnattendedMode` = `always`, reloads the policy and asks the running daemon to set unattended. The server stays on the tailnet after logout, reboot or with the screen locked. `verify-build.js pre` fails if the server ISS embeds a `config\tailscale.json` key or omits `-ForceUnattended`.
+- **Output:** `installer/output/server/DOTr-HRIS-Setup-Server-1.6.14.exe` (454,249,024 bytes, sha256 `b8741b718240c2d864996268ec662e35033c9b5046568e5edf934906855d805f`, signed `CN=jjcompany`), no server auth key inside. Not for public release.
+- **Checks:** PowerShell parser on `setup-tailscale.ps1`; `node --check installer/verify-build.js`; `node installer/verify-build.js pre`; `npm run installer:build` passed verification. **Not verified:** running the setup on the server or a real logout/reboot test.
+
+## 2026-12-20 - Client tailnet auto-discovery and embedded key; client setup 1.6.14 (private)
+
+- **Module:** `desktop/main.js`, `desktop/connect.html`, `installer/hris-client.iss`, `installer/verify-build.js`, `installer/hris.iss`, `package.json`, `package-lock.json`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** In client mode, startup now runs LAN UDP discovery and Tailscale discovery together (`discoverAnyServer`): `tailscale status --json` lists online tailnet peers, then `http://<100.x.x.x>:<PORT>/api/health` is probed and the first healthy HRIS server is used. A device waiting for Tailscale approval has no traffic, so it falls back to LAN discovery and then the manual prompt. `installer/hris-client.iss` accepts the optional embedded `installer/config/tailscale-client.json` again (private build, one exe) in addition to `tailscale.json` next to the setup exe (`StageTailscaleConfig`). With tailnet device approval on and the client key not Pre-approved, a leaked key can only create a pending device. `verify-build.js client-pre` reports whether an embedded key is shipped instead of failing. Connect prompt text explains device approval for remote use.
+- **Output / version:** version bumped 1.6.13 → 1.6.14 in `package.json`, `package-lock.json` and both `.iss` files; `npm run check:version` passed. Built `npm run installer:build:client`: `installer/output/client/DOTr-HRIS-Client-Setup-1.6.14.exe` (284,623,456 bytes, sha256 `bd4a61fadf7aa2c95954a93a59dcc937452f850d1debaf950f84056073892b56`, signed `CN=jjcompany`). This build embeds the client auth key from untracked `installer/config/tailscale-client.json` — **private build, do not publish it on GitHub**; the public 1.6.13 client setup stays key-free.
+- **Checks:** `node --check desktop/main.js` and `node --check installer/verify-build.js`; ISCC compiled `hris-client.iss` to a temp folder (exit 0); `tailscale status --json` field names confirmed on this PC; client build verification passed (reported the embedded key config). **Not verified:** a real two-PC tailnet discovery, device approval flow, or auto-join with a key.
+
+## 2026-12-20 - Client setup reads the Tailscale key from the setup folder
+
+- **Module:** `installer/hris-client.iss`, `installer/verify-build.js`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The client setup no longer embeds a Tailscale auth key. `StageTailscaleConfig` copies an optional `tailscale.json` placed next to `DOTr-HRIS-Client-Setup-<version>.exe` into `{app}\config\tailscale.json` at install time; `setup-tailscale.ps1` joins the tailnet and deletes that copy. One public client exe now works for every PC, and the key stays a separate private file that can be rotated without a rebuild. `verify-build.js client-pre` fails if the ISS embeds a key config and checks the `{src}\tailscale.json` source. Removed the untracked `installer/config/tailscale-client.json` placeholder.
+- **Checks:** ISCC compiled `hris-client.iss` to a temp output folder (exit 0); `node installer/verify-build.js client-pre` passed. **Not verified:** a real client install with `tailscale.json` next to the setup exe, and a real tailnet auto-join; the client setup was not rebuilt or republished in this change.
+
 ## 2026-12-20 - History "What happened" shows a full sentence
 
 - **Module:** `frontend/src/pages/History.jsx`.

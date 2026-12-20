@@ -1000,6 +1000,112 @@ function discoverServer(timeoutMs) {
   });
 }
 
+// --- Tailscale discovery: find the HRIS server on the tailnet. Works from any
+// network without LAN broadcast when Tailscale is installed on this PC and is
+// signed in to a tailnet where the server is an approved device. A device that
+// still waits for approval cannot send or receive tailnet traffic, so its
+// probes fail and startup falls back to LAN discovery and the manual prompt.
+const TAILSCALE_STATUS_TIMEOUT_MS = 4000;
+const TAILSCALE_PROBE_TIMEOUT_MS = 1800;
+const TAILSCALE_MAX_PEERS = 20;
+
+function getTailscaleExe() {
+  const candidates = [];
+  if (process.env.ProgramFiles) candidates.push(path.join(process.env.ProgramFiles, 'Tailscale', 'tailscale.exe'));
+  if (process.env['ProgramFiles(x86)']) candidates.push(path.join(process.env['ProgramFiles(x86)'], 'Tailscale', 'tailscale.exe'));
+  candidates.push('C:\\Program Files\\Tailscale\\tailscale.exe', 'C:\\Program Files (x86)\\Tailscale\\tailscale.exe');
+  for (const candidate of candidates) {
+    try { if (candidate && fs.existsSync(candidate)) return candidate; } catch {}
+  }
+  return process.platform === 'win32' ? '' : 'tailscale';
+}
+
+function runTailscale(args, timeoutMs) {
+  return new Promise((resolve) => {
+    const exe = getTailscaleExe();
+    if (!exe) { resolve(''); return; }
+    execFile(exe, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+      resolve(err ? '' : String(stdout || ''));
+    });
+  });
+}
+
+function getTailscalePeerUrls(statusJson) {
+  try {
+    const data = JSON.parse(statusJson);
+    const peers = data && data.Peer && typeof data.Peer === 'object' ? Object.values(data.Peer) : [];
+    const urls = [];
+    for (const peer of peers) {
+      if (!peer || peer.Online === false) continue;
+      const ips = Array.isArray(peer.TailscaleIPs) ? peer.TailscaleIPs : [];
+      // Tailscale IPv4 addresses are in the 100.64.0.0/10 range.
+      const ipv4 = ips.find((ip) => /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(String(ip)));
+      if (ipv4) urls.push(`http://${ipv4}:${BACKEND_PORT}`);
+    }
+    return [...new Set(urls)].slice(0, TAILSCALE_MAX_PEERS);
+  } catch {
+    return [];
+  }
+}
+
+async function probeHrisServer(url, timeoutMs) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${url}/api/health`, { signal: controller.signal });
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => null);
+      return Boolean(body && body.ok === true);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return false;
+  }
+}
+
+async function discoverServerViaTailscale(timeoutMs) {
+  if (!isClientMode) return null;
+  const statusJson = await runTailscale(['status', '--json'], Math.min(TAILSCALE_STATUS_TIMEOUT_MS, timeoutMs));
+  if (!statusJson) return null;
+  const candidates = getTailscalePeerUrls(statusJson);
+  if (candidates.length === 0) return null;
+  const results = await Promise.all(candidates.map((url) => probeHrisServer(url, TAILSCALE_PROBE_TIMEOUT_MS).then((ok) => (ok ? url : null))));
+  return results.find(Boolean) || null;
+}
+
+// Runs the LAN UDP search and the Tailscale search together; the first server
+// that answers wins. Resolves null when neither finds one before the timeout.
+function discoverAnyServer(timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = 2;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    }, timeoutMs);
+    const onResult = (url) => {
+      if (settled) return;
+      if (url) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(url);
+        return;
+      }
+      remaining -= 1;
+      if (remaining <= 0) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(null);
+      }
+    };
+    discoverServer(timeoutMs).then(onResult, () => onResult(null));
+    discoverServerViaTailscale(timeoutMs).then(onResult, () => onResult(null));
+  });
+}
+
 // Sync IPC so the renderer can read the resolved server URL at module load time.
 ipcMain.on('hris:getServerUrl', (event) => {
   event.returnValue = resolvedServerUrl;
@@ -1354,8 +1460,8 @@ async function runStartupAttempt() {
       }
     }
     if (!resolvedServerUrl) {
-      sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
-      const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
+      sendSplashStatus({ message: 'Searching for HRIS server on the network or Tailscale…' });
+      const found = await discoverAnyServer(DISCOVERY_TIMEOUT_MS);
       if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.', canceled: true };
       if (found) {
         resolvedServerUrl = found;

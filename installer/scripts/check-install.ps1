@@ -753,7 +753,7 @@ if (Test-Path -LiteralPath $tailscaleExe) {
         Warn 'Tailscale is installed and running, but it reported no address. Open the Tailscale tray icon and check the connection.'
     } else {
         $stateText = if ($tailscaleState) { $tailscaleState } else { 'unknown' }
-        Warn "Tailscale is installed but this PC is not signed in (state: $stateText). Sign in from the Tailscale tray icon, or set authKey in installer\config\tailscale.json and run setup again. See $ConfigDir\setup-tailscale.log."
+        Warn "Tailscale is installed but this PC is not signed in (state: $stateText). Sign in once from the Tailscale tray icon. See $ConfigDir\setup-tailscale.log."
     }
 } else {
     Warn "Tailscale is not installed. See $ConfigDir\setup-tailscale.log. Clients can still connect on the same LAN or hotspot."
