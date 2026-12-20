@@ -87,8 +87,8 @@ Tailscale is installed on the server PC and on each client PC. The server setup 
 
 ### Step 2 — server PC
 
-1. Install Tailscale (`.exe`) and sign in with the DOTr tailnet account.
-2. Turn on **Run unattended**: tray icon → Preferences → Run unattended (or, in admin PowerShell, `tailscale set --unattended`). Without this, Windows Tailscale disconnects after sign-out or reboot.
+1. Run the server setup. It installs Tailscale silently and sets **Unattended Mode** on with the Tailscale system policy (`HKLM\SOFTWARE\Policies\Tailscale`, value `UnattendedMode` = `always`), and the Tailscale service starts at boot. The server setup ships **no** auth key.
+2. Sign in once, by hand: Tailscale tray icon → **Sign in**, with the DOTr tailnet account. With device approval on, approve the server once in the Tailscale admin console (Machines). After that, no Windows user needs to stay signed in; a locked or rebooted PC stays on the tailnet. The admin can still verify with `tailscale status`.
 3. In the Tailscale admin console → Machines → server PC → **Disable key expiry**. Keys expire after 180 days by default, and the server would then drop off the tailnet.
 4. Read the server address: `tailscale ip -4` gives `100.x.y.z`. The device name is the MagicDNS name.
 5. Confirm the existing HRIS firewall rule for TCP `5000` (`profile=any`) also allows the Tailscale adapter. Do not open port `5000` on the router.
@@ -119,15 +119,11 @@ The server setup installs Tailscale like it installs MySQL, so the operator does
 
 - **Payload:** `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` (gitignored; the ISCC compile guard and `verify-build.js pre` fail if it is missing). Setup copies it to `{app}\tailscale`.
 - **Step:** `setup-tailscale.ps1` runs from `CurStepChanged` after the backend service step (status: `Setting up the Tailscale private network...`, 600 s timeout).
-  - If Tailscale is already on the PC (program, service or uninstall entry), setup leaves it untouched and writes no ownership marker. Uninstall then keeps it.
+    - If Tailscale is already on the PC (program, service or uninstall entry), setup leaves its sign-in and profile unchanged and writes no ownership marker. Uninstall then keeps it. It still sets automatic service startup and the Unattended Mode policy for the server. 
   - Otherwise it runs `msiexec /i <msi> /qn /norestart` with the same 1618 (installer busy) retry as MySQL, waits for `C:\Program Files\Tailscale\tailscale.exe`, and writes `C:\ProgramData\HRIS\config\tailscale-installed-by-hris.json` (marker + MSI product code).
   - Log: `C:\ProgramData\HRIS\config\setup-tailscale.log`; MSI log: `C:\ProgramData\HRIS\config\tailscale-install.log`.
-  - **Auto-join:** `tailscale up --authkey=file:<temp> --unattended --timeout=120s` (optional `--hostname` from the config). Unattended Mode is also turned on when no key is configured. The temp key file is deleted right away.
-  - **Auth key source:** untracked `installer/config/tailscale.json` (gitignored), shipped to `{app}\config\tailscale.json` only if it exists. Format:
-    ```json
-    { "authKey": "tskey-auth-...", "hostname": "hris-server" }
-    ```
-    `hostname` is optional. Use a tagged auth key and revoke it after rollout (the key travels inside the setup exe). The copy under `{app}\config` is deleted after a successful join, on "already installed", and when the key is rejected; on failure the key file is kept so a re-run can retry.
+  - **Manual sign-in only (no server auth key):** the server setup ships no auth key, so no automated login and no key travels in the server setup exe. The operator signs in once from the Tailscale tray icon (or runs `tailscale up`).
+  - **Background mode:** `setup-tailscale.ps1` ensures the Tailscale service is `Automatic` and running, and with `-ForceUnattended` (server setup) writes the Tailscale system policy `HKLM\SOFTWARE\Policies\Tailscale` value `UnattendedMode` = `always` (string), then reloads the policy. That keeps Tailscale connected after Windows sign-out, reboot, or with the screen locked, with no user logged in. It also sets Unattended Mode directly when Tailscale is already signed in.
   - Tailscale is optional: a failure is logged and exits 0, so the HRIS install still finishes and the LAN/hotspot fallback works. `check-install.ps1` reports the bundled MSI and the tailnet state as PASS/WARN lines (`Tailscale is connected (address 100.x.y.z)` or a warning when not signed in).
 - **Uninstall:** `uninstall-tailscale.ps1` runs from `[UninstallRun]`. It removes Tailscale (by the recorded product code, fallback: MSI uninstall entries named `Tailscale*`) only when `tailscale-installed-by-hris.json` exists. Log: `C:\ProgramData\HRIS\Logs\uninstall-tailscale.log`.
 
@@ -135,8 +131,12 @@ The server setup installs Tailscale like it installs MySQL, so the operator does
 
 The client setup bundles the same Tailscale MSI and both scripts. Its `CurStepChanged` runs `setup-tailscale.ps1` with `-ConfigDir {commonappdata}\HRIS Client\config` and `-LogsDir {commonappdata}\HRIS Client\Logs`, so the client marker and log stay under the Client folder. A Tailscale that is already installed (for example by the server setup on the same PC) is left untouched.
 
-- **Auth key is optional and separate:** untracked, gitignored `installer/config/tailscale-client.json` (`authKey`, optional `hostname`). It ships as `{app}\config\tailscale.json` only when it exists, and the copy is deleted after a successful join.
-- 🔴 **Do not ship a build with a client auth key in public.** Anyone who gets the client setup `.exe` can extract the key and join the tailnet. Use a tagged key for test PCs and revoke it after the test. For rollout, prefer signing in on each client PC once, or a per-PC key from the admin console.
+- **Auth key is optional, two ways; the copy under `{app}\config` is deleted by `setup-tailscale.ps1` after a join:**
+  - **Embedded (private build, one exe):** untracked, gitignored `installer/config/tailscale-client.json` (`authKey`, optional `hostname`) ships as `{app}\config\tailscale.json` when the file exists. Send that exe privately (chat, email, private Drive link).
+  - **Sidecar file (public exe):** a `tailscale.json` placed next to `DOTr-HRIS-Client-Setup-<version>.exe` is copied by `StageTailscaleConfig` into `{app}\config\tailscale.json` at install time. The exe stays key-free.
+- 🔴 **Turn on Tailscale device approval and do not mark the client key "Pre-approved".** With device approval on, a new client device shows **Needs approval** in the Tailscale admin console (Machines) and cannot send or receive tailnet traffic until an admin approves it. A leaked client key can then only create a pending device that the admin rejects. Use a tagged, reusable key with a short expiry and revoke it after rollout. The server is signed in by hand; with device approval on, approve the server device once in Machines.
+- **Client finds the server over the tailnet:** at startup the client runs `tailscale status --json` (when Tailscale is installed), probes online tailnet peers on `http://<100.x.x.x>:<PORT>/api/health`, and uses the first HRIS server that answers. This runs together with the LAN UDP discovery; if neither finds a server, the manual prompt opens. A device waiting for approval has no tailnet traffic, so its probe fails and startup falls back to LAN discovery/prompt. After the admin approves the device, restart the app (or connect with the address).
+- Without any key, setup installs Tailscale and leaves it signed out (tray sign-in or LAN fallback).
 - The client still keeps the saved address → health check → UDP discovery → manual prompt order. The connect prompt (`desktop/connect.html`) now shows a Tailscale address as the example.
 
 ## 5. Expected behavior after Tailscale is added
@@ -144,7 +144,9 @@ The client setup bundles the same Tailscale MSI and both scripts. Its `CurStepCh
 | Situation | What the client does |
 | --- | --- |
 | Tailscale is up and the saved address is the Tailscale address | Health check passes → connects directly. No discovery wait. |
+| No saved address yet (new remote client), Tailscale is up and device is approved | Tailscale discovery finds the server by probing online tailnet peers → connects and saves it. |
 | Tailscale is off or unreachable, server is on the same LAN/hotspot | Saved address health check fails → UDP discovery finds the LAN/hotspot URL → connects and saves it. |
+| Tailscale device still waits for admin approval | Tailscale probes fail (no tailnet traffic yet) → UDP discovery → manual prompt; restart the app after approval. |
 | Tailscale and LAN/hotspot both unavailable | Discovery times out → manual prompt asks for an address. |
 | Admin changes the server's address | Client health check fails → discovery or prompt picks up the new address. |
 
@@ -162,6 +164,8 @@ Keep: the manual address prompt, saved `client.json`, `HRIS_SERVER_URL`, the `/a
 
 ## 7. Testing checklist (before calling Tailscale done)
 
+- [ ] Client setup with `tailscale.json` next to the exe (or `installer/config/tailscale-client.json` for a private build) joins the tailnet with no sign-in step, then shows **Needs approval** in the admin console.
+- [ ] After the admin approves the client device, a client with no saved address finds the server over the tailnet and connects with no typed address.
 - [ ] Server and client on the same tailnet connect with the Tailscale IP.
 - [ ] Server and client connect with the MagicDNS name.
 - [ ] Client on a different network (not the server's Wi-Fi/hotspot) connects over Tailscale.
@@ -175,14 +179,14 @@ Keep: the manual address prompt, saved `client.json`, `HRIS_SERVER_URL`, the `/a
 
 | File | Role with Tailscale |
 | --- | --- |
-| `desktop/main.js` | Saved address health check, UDP server broadcast, client discovery, manual prompt |
+| `desktop/main.js` | Saved address health check, UDP server broadcast, client LAN + Tailscale discovery (`discoverAnyServer`), manual prompt |
 | `desktop/connect.html` | Manual address prompt (wording update) |
 | `installer/hris.iss` | Server firewall rules (TCP 5000, UDP 41234); Tailscale MSI payload, setup step, uninstall step |
 | `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` | Tailscale MSI payload (gitignored) |
-| `installer/scripts/setup-tailscale.ps1` | Installs Tailscale silently, turns on Unattended Mode, joins the tailnet with the auth key |
+| `installer/scripts/setup-tailscale.ps1` | Installs Tailscale silently, sets service auto-start and Unattended Mode (server: locks the `UnattendedMode` policy), joins with a client auth key when present |
 | `installer/scripts/uninstall-tailscale.ps1` | Removes Tailscale only when the HRIS setup installed it |
-| `installer/config/tailscale.json` | Untracked server auth key + optional hostname for auto-join (never commit) |
-| `installer/config/tailscale-client.json` | Untracked client auth key + optional hostname for client auto-join (never commit; do not distribute publicly) |
+| `installer/config/tailscale-client.json` | Optional untracked client auth key + hostname, embedded in a private build (never commit) |
+| `tailscale.json` beside the client setup exe | Optional client auth key + hostname, read at install time (keep private) |
 | `installer/hris-client.iss` | Client Tailscale MSI payload, setup step, uninstall step |
 | `installer/hris-client.iss` | Client discovery firewall rule (UDP 41234) |
 | `installer/verify-build.js` | Checks the client discovery firewall rule exists |

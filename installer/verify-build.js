@@ -131,6 +131,16 @@ function checkInstallerSources() {
     } else {
       ok('hris.iss runs the Tailscale setup step');
     }
+    if (iss.includes('Source: "config\\tailscale.json"')) {
+      fail('installer/hris.iss embeds a Tailscale auth key config. The server signs in manually; do not ship a server auth key.');
+    } else {
+      ok('hris.iss ships no Tailscale auth key');
+    }
+    if (!iss.includes('-ForceUnattended')) {
+      fail('installer/hris.iss does not pass -ForceUnattended to setup-tailscale.ps1; the server would not stay connected after logout or reboot.');
+    } else {
+      ok('hris.iss sets Tailscale Unattended Mode for the server');
+    }
   } else {
     fail('installer/hris.iss is missing.');
   }
@@ -278,6 +288,17 @@ function checkClientSources() {
       fail('installer/hris-client.iss does not run setup-tailscale.ps1; the bundled Tailscale MSI would not be installed.');
     } else {
       ok('hris-client.iss runs the Tailscale setup step');
+    }
+    const clientKeyPath = path.join(installerDir, 'config', 'tailscale-client.json');
+    if (/tailscale-client\.json/.test(iss) && fs.existsSync(clientKeyPath)) {
+      ok('hris-client.iss ships installer/config/tailscale-client.json (private build if it holds a key; do not publish with device approval off)');
+    } else {
+      ok('hris-client.iss ships no embedded Tailscale auth key');
+    }
+    if (!/\{src\}\\tailscale\.json/.test(iss)) {
+      fail('installer/hris-client.iss does not read optional tailscale.json from the setup folder; clients could not auto-join from a key file next to the setup exe.');
+    } else {
+      ok('hris-client.iss reads optional tailscale.json next to the setup exe');
     }
   }
 }
