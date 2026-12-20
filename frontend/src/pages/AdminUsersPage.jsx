@@ -121,7 +121,9 @@ export default function AdminUsersPage() {
         )
       );
       showSuccess(
-        `${statusTarget.user.email} is now ${statusTarget.nextStatus}.`,
+        statusTarget.approve
+          ? `${statusTarget.user.email} approved. The user can sign in now.`
+          : `${statusTarget.user.email} is now ${statusTarget.nextStatus}.`,
         { key: "admin-status-user" }
       );
       setStatusTarget(null);
@@ -293,6 +295,7 @@ export default function AdminUsersPage() {
                     { value: "all", label: "All statuses" },
                     { value: "active", label: "Active" },
                     { value: "inactive", label: "Inactive" },
+                    { value: "pending_approval", label: "Pending approval" },
                     { value: "pending_verification", label: "Pending verification" },
                   ]}
                   onChange={setStatusFilter}
@@ -377,7 +380,7 @@ export default function AdminUsersPage() {
                           </td>
                           <td>
                             <span className={`admin-pill admin-pill-status-${status}`}>
-                              {status}
+                              {status === "pending_approval" ? "pending approval" : status}
                             </span>
                           </td>
                           <td>
@@ -460,15 +463,25 @@ export default function AdminUsersPage() {
         count={0}
         hideCount
         hideWarning
-        title={statusTarget?.nextStatus === "inactive" ? "Deactivate account?" : "Activate account?"}
+        title={
+          statusTarget?.approve
+            ? "Approve account?"
+            : statusTarget?.nextStatus === "inactive" ? "Deactivate account?" : "Activate account?"
+        }
         bodyText={
-          statusTarget?.nextStatus === "inactive"
-            ? "This will prevent the user from signing in and revoke their active sessions."
-            : "This will allow the user to sign in again."
+          statusTarget?.approve
+            ? "This account verified its email and is waiting for approval. Approving it allows the user to sign in."
+            : statusTarget?.nextStatus === "inactive"
+              ? "This will prevent the user from signing in and revoke their active sessions."
+              : "This will allow the user to sign in again."
         }
         names={statusTarget ? [`${statusTarget.user.email} (${statusTarget.user.role || "user"})`] : []}
         namesLabel="Account"
-        confirmLabel={statusTarget?.nextStatus === "inactive" ? "Deactivate" : "Activate"}
+        confirmLabel={
+          statusTarget?.approve
+            ? "Approve"
+            : statusTarget?.nextStatus === "inactive" ? "Deactivate" : "Activate"
+        }
         busyLabel="Working…"
         busy={busy}
         danger={statusTarget?.nextStatus === "inactive"}
@@ -484,6 +497,21 @@ export default function AdminUsersPage() {
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
             >
+              {String(menuUser.status || "active").toLowerCase() === "pending_approval" ? (
+                <button
+                  type="button"
+                  className="admin-kebab-activate"
+                  disabled={busyId === menuUser.id || loading}
+                  onClick={() => {
+                    setMenuUser(null);
+                    setMenuPos(null);
+                    setStatusTarget({ user: menuUser, nextStatus: "active", approve: true });
+                  }}
+                >
+                  <span className="admin-kebab-icon"><UserCheck size={14} /></span>
+                  <span>Approve</span>
+                </button>
+              ) : (
               <button
                 type="button"
                 className={
@@ -515,6 +543,7 @@ export default function AdminUsersPage() {
                     : "Activate"}
                 </span>
               </button>
+              )}
               <button
                 type="button"
                 disabled={Number(menuUser.id) === Number(me?.id) || busyId === menuUser.id || loading}

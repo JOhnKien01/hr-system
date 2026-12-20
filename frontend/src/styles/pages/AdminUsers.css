@@ -663,6 +663,7 @@
 .admin-pill-status-active { background: #dcfce7; color: #166534; }
 .admin-pill-status-inactive { background: #fee2e2; color: #991b1b; }
 .admin-pill-status-pending_verification { background: #fef3c7; color: #92400e; }
+.admin-pill-status-pending_approval { background: #dbeafe; color: #1d4ed8; }
 .admin-pill-nopw { background: #fef3c7; color: #92400e; }
 
 .admin-delete-btn {
@@ -811,6 +812,7 @@
   color: var(--danger-color);
 }
 :root[data-theme="dark"] .admin-pill-status-pending_verification,
+:root[data-theme="dark"] .admin-pill-status-pending_approval,
 :root[data-theme="dark"] .admin-pill-nopw {
   background: var(--warning-bg);
   color: var(--warning-color);

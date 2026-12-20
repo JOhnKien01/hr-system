@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Self-registered accounts wait for administrator approval
+
+- **Module:** `backend/migrations/migrate_user_status_pending_approval.js` (new), `installer/mysql/schema.sql`, `backend/middleware/auth.js`, `frontend/src/pages/LoginPage.jsx`, `frontend/src/pages/VerifyEmail.jsx`, `frontend/src/pages/AdminUsersPage.jsx`, `frontend/src/utils/registrationStatus.js`, `frontend/src/styles/pages/AdminUsers.css`; tests — `backend/tests/auth.e2e.js`, `auth.mailFailure.e2e.js`, `emailPinAttemptCap.test.js`, `frontend/tests/registrationStatus.test.mjs`; docs — `SECURITY_RULES.md`, `DATABASE_GUIDE.md`, `TAILSCALE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Closing the open-registration risk: after email verification a new account gets `status = 'pending_approval'` instead of `active`, and login answers 403 `PENDING_APPROVAL`. A new Google account on an installation that already has an active account also starts pending (callback redirects `?google=pending_approval`); the first-run admin bootstrap is unchanged. Admins approve from the user row kebab menu in User Account Management (Approve → existing `PATCH /api/admin/users/:id/status` with the security passcode); Delete rejects. Status filter and pill include `pending_approval`. Role defaults are unchanged (an approved `user` still gets full module access).
+- **Checks:** `node --test frontend/tests/registrationStatus.test.mjs` (5/5), `node tests/emailPinAttemptCap.test.js` (4/4), `node tests/firstAdminBootstrap.test.js` (2/2) with `ENV_FILE=.env.test`; `npm run build --prefix frontend` passed. **Not verified:** DB-backed `auth.e2e.js` / `auth.mailFailure.e2e.js` were not run (need a running backend and the `hris_test` migration); approval flow not clicked through in a browser; migration not applied to any database yet.
+
 ## 2026-12-20 - Server setup bundles and installs Tailscale
 
 - **Module:** `installer/hris.iss`, `installer/verify-build.js`, `installer/scripts/setup-tailscale.ps1` (new), `installer/scripts/uninstall-tailscale.ps1` (new), `installer/scripts/check-install.ps1`, `.gitignore`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `DEPLOYMENT_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.

@@ -528,14 +528,19 @@ router.post('/verify-email', emailVerifyLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'Incorrect code. Please try again.' });
     }
 
-    // Correct PIN: activate the account and invalidate the code in one update
-    // so a replay can never succeed.
+    // Correct PIN: prove the address and invalidate the code in one update so
+    // a replay can never succeed. The account then waits for an administrator
+    // to approve it (status = 'pending_approval'); it cannot sign in until an
+    // admin approves it in User Account Management.
     await pool.execute(
-      "UPDATE users SET email_verified = 1, status = 'active', verification_code_hash = NULL, verification_code_expires_at = NULL, verification_attempts = 0 WHERE id = ? AND email_verified = 0",
+      "UPDATE users SET email_verified = 1, status = 'pending_approval', verification_code_hash = NULL, verification_code_expires_at = NULL, verification_attempts = 0 WHERE id = ? AND email_verified = 0",
       [user.id]
     );
     log.info('verified', { id: user.id });
-    return res.json({ message: 'Email verified. You can sign in now.' });
+    return res.json({
+      message: 'Email verified. Your account is waiting for administrator approval before you can sign in.',
+      pendingApproval: true,
+    });
   } catch (err) {
     return next(err);
   }
@@ -814,15 +819,28 @@ function splitGoogleName(profile) {
   };
 }
 
+// Google callback redirect key for an account that cannot sign in yet.
+function statusFailKey(status) {
+  return status === 'pending_approval' ? 'pending_approval' : 'account_disabled';
+}
+
 async function createUserFromGoogle(profile) {
   const name = buildGoogleDisplayName(profile);
   const { firstName, middleName, lastName } = splitGoogleName(profile);
   const googlePicture = normalizePictureUrl(profile.picture);
+  // First-run bootstrap keeps its old behavior: a fresh installation with no
+  // active account creates an active account (promoted to admin below). On an
+  // installation that already has an active account, a new Google account
+  // waits for administrator approval like a password registration.
+  const [activeRows] = await pool.execute(
+    "SELECT COUNT(*) AS cnt FROM users WHERE status = 'active'"
+  );
+  const initialStatus = Number(activeRows[0]?.cnt || 0) > 0 ? 'pending_approval' : 'active';
   const [created] = await pool.execute(
     `INSERT INTO users
        (email, name, first_name, middle_name, last_name, password_hash, role, status, email_verified, google_id, google_picture_url, picture)
-     VALUES (?, ?, ?, ?, ?, NULL, 'user', 'active', 1, ?, ?, ?)`,
-    [profile.email, name, firstName, middleName, lastName, profile.sub, googlePicture, googlePicture]
+     VALUES (?, ?, ?, ?, ?, NULL, 'user', ?, 1, ?, ?, ?)`,
+    [profile.email, name, firstName, middleName, lastName, initialStatus, profile.sub, googlePicture, googlePicture]
   );
   const userId = created.insertId;
 
@@ -907,6 +925,13 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       return res.status(403).json({
         error: 'Your email address has not been verified yet. Enter the 6-digit code we sent you, or request a new one.',
         code: 'EMAIL_NOT_VERIFIED',
+      });
+    }
+
+    if (user.status === 'pending_approval') {
+      return res.status(403).json({
+        error: 'Your account is waiting for administrator approval. You can sign in after an administrator approves it.',
+        code: 'PENDING_APPROVAL',
       });
     }
 
@@ -1259,7 +1284,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
     let user = null;
     if (linked) {
       if (linked.status !== 'active') {
-        return redirectFail('account_disabled');
+        return redirectFail(statusFailKey(linked.status));
       }
       user = await findUserById(linked.user_id);
       if (user) {
@@ -1271,7 +1296,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
       const [existingByEmail] = await pool.execute('SELECT * FROM users WHERE email = ? LIMIT 1', [profile.email]);
       if (existingByEmail.length > 0) {
         user = existingByEmail[0];
-        if (user.status !== 'active') return redirectFail('account_disabled');
+        if (user.status !== 'active') return redirectFail(statusFailKey(user.status));
         const [existingGoogle] = await pool.execute(
           "SELECT provider_user_id FROM user_auth_providers WHERE user_id = ? AND provider = 'google' LIMIT 1",
           [user.id]
@@ -1307,7 +1332,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
             const [racedByEmail] = await pool.execute('SELECT * FROM users WHERE email = ? LIMIT 1', [profile.email]);
             if (racedByEmail.length > 0) {
               user = racedByEmail[0];
-              if (user.status !== 'active') return redirectFail('account_disabled');
+              if (user.status !== 'active') return redirectFail(statusFailKey(user.status));
               const [existingGoogle] = await pool.execute(
                 "SELECT provider_user_id FROM user_auth_providers WHERE user_id = ? AND provider = 'google' LIMIT 1",
                 [user.id]
@@ -1335,7 +1360,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
       }
     }
 
-    if (!user || user.status !== 'active') return redirectFail('account_disabled');
+    if (!user || user.status !== 'active') return redirectFail(statusFailKey(user?.status));
     user = await claimAdminOnFreshInstall(user);
 
     if (await hasActiveSession(user.id)) {

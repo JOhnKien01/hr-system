@@ -60,7 +60,7 @@ const fakePool = {
     if (sql.includes('email_verified = 1')) {
       if (row.email_verified !== 0) return [{ affectedRows: 0 }];
       row.email_verified = 1;
-      row.status = 'active';
+      row.status = 'pending_approval';
       row.verification_code_hash = null;
       row.verification_attempts = 0;
       return [{ affectedRows: 1 }];
@@ -156,6 +156,6 @@ test('a correct code still activates the account', async () => {
   assert.equal(status, 200);
   assert.match(data.message, /verified/i);
   assert.equal(row.email_verified, 1);
-  assert.equal(row.status, 'active');
+  assert.equal(row.status, 'pending_approval');
   assert.equal(row.verification_attempts, 0);
 });

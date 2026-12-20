@@ -1041,7 +1041,7 @@ CREATE TABLE `users` (
   `verification_expires_at` datetime DEFAULT NULL,
   `reset_token_hash` char(64) DEFAULT NULL,
   `reset_expires_at` datetime DEFAULT NULL,
-  `status` enum('active','inactive','pending_verification') NOT NULL DEFAULT 'active',
+  `status` enum('active','inactive','pending_verification','pending_approval') NOT NULL DEFAULT 'active',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `first_name` varchar(100) DEFAULT NULL,

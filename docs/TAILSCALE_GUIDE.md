@@ -1,6 +1,6 @@
 # Tailscale Connection Guide (planned)
 
-> **Status:** Server setup now bundles and installs Tailscale (see § 4.2). Client setup, the connect prompt wording, Google sign-in over Tailscale and the reset-link check are still open (§ 4 items 5–8, § 7).
+> **Status:** Server setup now bundles and installs Tailscale (see § 4.2). Self-registration now requires administrator approval (`pending_approval`), so a device on the tailnet cannot get an account by registering alone. Client setup, the connect prompt wording, Google sign-in over Tailscale and the reset-link check are still open (§ 4 items 5–8, § 7).
 > **Rule:** Add Tailscale as a private network path, but **keep the hotspot/LAN UDP broadcast and client discovery as a fallback**.
 > Related: [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) § Client Mode, [ENVIRONMENT_GUIDE.md](ENVIRONMENT_GUIDE.md).
 
