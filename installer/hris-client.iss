@@ -5,8 +5,18 @@
 ; connects to the address typed at first run, then loads the UI from that
 ; server. The server setup is installer\hris.iss.
 
+#if !FileExists("tailscale\tailscale-setup-1.106.6-amd64.msi")
+  #error "installer/tailscale/tailscale-setup-1.106.6-amd64.msi is missing. Download the Tailscale MSI (see docs/TAILSCALE_GUIDE.md) into installer/tailscale/ before compiling."
+#endif
+#if !FileExists("scripts\setup-tailscale.ps1")
+  #error "installer/scripts/setup-tailscale.ps1 is missing. The client setup would not install Tailscale."
+#endif
+#if !FileExists("scripts\uninstall-tailscale.ps1")
+  #error "installer/scripts/uninstall-tailscale.ps1 is missing. The client setup could not clean up Tailscale."
+#endif
+
 #define AppName "DOTr HRIS Client"
-#define AppVersion "1.6.12"
+#define AppVersion "1.6.13"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS Client.exe"
 
@@ -39,6 +49,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\release-client\win-unpacked\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "tailscale\tailscale-setup-1.106.6-amd64.msi"; DestDir: "{app}\tailscale"; Flags: ignoreversion
+Source: "scripts\setup-tailscale.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "scripts\uninstall-tailscale.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+; Optional Tailscale auth key for client PCs (untracked, never commit). The
+; server keeps its own file; this one is shipped as {app}\config\tailscale.json
+; and deleted by setup-tailscale.ps1 after a successful join.
+#if FileExists("config\tailscale-client.json")
+Source: "config\tailscale-client.json"; DestDir: "{app}\config"; DestName: "tailscale.json"; Flags: ignoreversion
+#endif
 
 [Dirs]
 Name: "{commonappdata}\HRIS Client\config"
@@ -67,6 +86,9 @@ Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait
 ; (%APPDATA%\DOTr HRIS Client\client.json) is kept on purpose so a reinstall
 ; reconnects to the same server without discovery.
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""DOTr HRIS Client discovery (UDP 41234)"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveHRISClientFirewallUDP"
+; Remove Tailscale only when this client setup installed it; a Tailscale that
+; was already on the PC (or was installed by the server setup) is kept.
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\scripts\uninstall-tailscale.ps1"" -ConfigDir ""{commonappdata}\HRIS Client\config"" -LogsDir ""{commonappdata}\HRIS Client\Logs"""; Flags: runhidden waituntilterminated; RunOnceId: "UninstallHRISClientTailscale"
 
 [Code]
 const
@@ -238,10 +260,41 @@ begin
   end;
 end;
 
+// Installs the shipped Tailscale MSI and joins the tailnet when the optional
+// config\tailscale-client.json was shipped. Optional: a missing key or a
+// failure is logged and does not stop the client install, because the client
+// can still connect by LAN/hotspot discovery or a typed server address.
+procedure EnsureTailscale();
+var
+  ResultCode: Integer;
+  ScriptPath, AppPath, ConfigDir, LogsDir: String;
+begin
+  ScriptPath := ExpandConstant('{app}\scripts\setup-tailscale.ps1');
+  if not FileExists(ScriptPath) then
+  begin
+    Log('Tailscale setup script missing: ' + ScriptPath);
+    Exit;
+  end;
+  AppPath := ExpandConstant('{app}');
+  ConfigDir := ExpandConstant('{commonappdata}\HRIS Client\config');
+  LogsDir := ExpandConstant('{commonappdata}\HRIS Client\Logs');
+  if Exec('powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"' +
+    ' -MsiPath "' + AppPath + '\tailscale\tailscale-setup-1.106.6-amd64.msi"' +
+    ' -ConfigDir "' + ConfigDir + '"' +
+    ' -LogsDir "' + LogsDir + '"' +
+    ' -AppDir "' + AppPath + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('setup-tailscale.ps1 exit code: ' + IntToStr(ResultCode))
+  else
+    Log('Could not run setup-tailscale.ps1.');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep <> ssPostInstall then Exit;
   EnsureClientFirewallRule();
+  EnsureTailscale();
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

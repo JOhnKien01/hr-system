@@ -1,5 +1,12 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Client setup bundles Tailscale; version 1.6.13
+
+- **Module:** `installer/hris-client.iss`, `installer/verify-build.js`, `.gitignore`, `desktop/connect.html`, `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The client setup now ships `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` and the Tailscale setup/uninstall scripts, installs Tailscale after the firewall step, and optionally joins the tailnet with untracked `installer/config/tailscale-client.json` (gitignored; separate from the server key; shipped as `{app}\config\tailscale.json`, deleted after join). Client marker/log stay under `C:\ProgramData\HRIS Client`. An existing Tailscale is left alone. Connect prompt now shows a Tailscale address example. Version bumped to 1.6.13 in `package.json`, `package-lock.json`, and both `.iss` files so updates detect the new builds.
+- **Output:** `installer/output/server/DOTr-HRIS-Setup-Server-1.6.13.exe` (454,233,520 bytes) and `installer/output/client/DOTr-HRIS-Client-Setup-1.6.13.exe` (284,636,856 bytes), both signed `CN=jjcompany`. The server setup carries the server auth key from `installer/config/tailscale.json`; the client setup was built with `installer/config/tailscale-client.json` still empty (Tailscale installed, no auto-join).
+- **Checks:** `npm run check:version`; `npm run installer:build` and `npm run installer:build:client` passed verification. **Not verified:** installing either setup on a clean PC, Tailscale auto-join with a real key.
+
 ## 2026-12-20 - Self-registered accounts wait for administrator approval
 
 - **Module:** `backend/migrations/migrate_user_status_pending_approval.js` (new), `installer/mysql/schema.sql`, `backend/middleware/auth.js`, `frontend/src/pages/LoginPage.jsx`, `frontend/src/pages/VerifyEmail.jsx`, `frontend/src/pages/AdminUsersPage.jsx`, `frontend/src/utils/registrationStatus.js`, `frontend/src/styles/pages/AdminUsers.css`; tests — `backend/tests/auth.e2e.js`, `auth.mailFailure.e2e.js`, `emailPinAttemptCap.test.js`, `frontend/tests/registrationStatus.test.mjs`; docs — `SECURITY_RULES.md`, `DATABASE_GUIDE.md`, `TAILSCALE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
