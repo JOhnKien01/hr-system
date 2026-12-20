@@ -4,6 +4,20 @@ Web-based employee information management for the **Department of Transportation
 
 Backend: Node.js + Express 5 · Frontend: React 19 + Vite · Database: MySQL 8
 
+## System Requirements
+
+**Installed Windows setups — server PC and client PCs**
+
+- **OS:** Windows 10 version 1809 (build 10.0.17763) or newer, Windows 11, or Windows Server 2019+ — **64-bit only**.
+- **Not supported:** Windows 7, 8, 8.1, 32-bit Windows, Linux, macOS.
+- **Rights:** Administrator during setup (server and client).
+- **Hardware (recommended):** server PC 8 GB RAM and 3 GB free disk; client PC 4 GB RAM and 1 GB free disk.
+- **Included in the setup:** MySQL 8.4.13.1, Visual C++ 2015–2022 x64 runtime, Tailscale 1.106.6, Node runtime. No separate installs are needed.
+- **Network:** server and clients on the same LAN/hotspot or Tailscale tailnet. The server PC must be on and awake while clients use the app. Ports: TCP 5000 and UDP 41234 on the server, UDP 41234 on clients.
+- **Email:** a working SMTP account in the server config (for verification PINs, password codes and reminders).
+
+Full details: [docs/SYSTEM_REQUIREMENTS.md](docs/SYSTEM_REQUIREMENTS.md)
+
 ## Features
 
 - **Employee management** — CRUD for official (plantilla-based) and Contract of Service (COS/JO) personnel, bulk creation, search/filter/sort.
@@ -58,6 +72,8 @@ hr-system-1/
 ## Installation
 
 Prerequisites: Node.js 20+, npm, MySQL 8.
+
+For the installed Windows setups (server PC and client PCs), see [docs/SYSTEM_REQUIREMENTS.md](docs/SYSTEM_REQUIREMENTS.md).
 
 ```bash
 git clone <repository-url>
