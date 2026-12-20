@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-21 - All three 1.6.15 setups rebuilt after the output split
+
+- **Module:** build output only (`installer/output/`); docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `BUILD_GUIDE.md`.
+- **Summary:** Rebuilt and signed `CN=jjcompany` all three 1.6.15 setups with the app-lock and installer-output changes: server `installer/output/server/DOTr-HRIS-Setup-Server-1.6.15.exe` (454,234,216 bytes, `sha256:100b74fe728fb94aaef955fd5b1c5723821558ce28cc7a4d4edb65ff5260d610`); public client `installer/output/client/public/DOTr-HRIS-Client-Setup-1.6.15.exe` (284,689,440 bytes, `sha256:7bbe0ec7d52e8fd39948f23f6bc6102486675d5c539db45d3ec688bf0a753781`, key-free); private keyed client `installer/output/client/private/DOTr-HRIS-Client-Setup-1.6.15-private-keyed.exe` (284,689,584 bytes, `sha256:c48641bda7a5e58a12af414319e94f0919551fd4c5942b431ee83ae83eb331dc`, embedded Tailscale key; private only, never upload). `installer/config/tailscale-client.json` was held aside for the public build and restored.
+- **Checks:** All three builds passed `check:version`, pre/payload/setup verification and signing. Build logs confirm the private setup packaged `config\tailscale-client.json` and the public setup did not. Replaced both assets on GitHub release `v1.6.15` with the rebuilt server and public client setups, updated the release notes (sizes, hashes, Application Lock fix), and checked the uploaded digests match. **Not verified:** installing any of the three setups.
+
 ## 2026-12-21 - Client setup output split into public and private folders
 
 - **Module:** `installer/hris-client.iss`, `installer/sign-artifacts.js`, `installer/verify-build.js`, `installer/output/client/` (gitignored build output); docs - `BUILD_GUIDE.md`, `ENVIRONMENT_GUIDE.md`, `RELEASE_NOTES_GUIDE.md`, `TAILSCALE_GUIDE.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`.
