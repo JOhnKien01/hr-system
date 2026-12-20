@@ -86,6 +86,55 @@ function Remove-AuthKeyConfig {
     }
 }
 
+# Keyed client installs must not show Tailscale's Windows sign-in window (a user
+# could sign in with another account). Hide the windowed UI, suppress the
+# onboarding flow, and after a keyed join pin login to the joined tailnet. The
+# classic tray icon stays available for status.
+function Set-TailscaleClientPolicies {
+    param(
+        [string]$TailscaleExe,
+        [switch]$RequireTailnet
+    )
+    try {
+        $policyKey = 'HKLM:\SOFTWARE\Policies\Tailscale'
+        if (-not (Test-Path -LiteralPath $policyKey)) {
+            New-Item -Path $policyKey -Force | Out-Null
+        }
+        New-ItemProperty -Path $policyKey -Name 'HideWindowedUI' -Value 1 -PropertyType DWord -Force | Out-Null
+        New-ItemProperty -Path $policyKey -Name 'OnboardingFlow' -Value 'hide' -PropertyType String -Force | Out-Null
+        Write-SetupLog 'Tailscale windowed UI is hidden by policy.'
+    } catch {
+        Write-SetupLog "WARNING: Could not hide the Tailscale windowed UI: $($_.Exception.Message)"
+    }
+    if ($RequireTailnet -and $TailscaleExe) {
+        $tailnetId = ''
+        try {
+            $statusText = & $TailscaleExe status --json 2>$null | Out-String
+            if ($statusText) {
+                $status = $statusText | ConvertFrom-Json
+                if ($status.CurrentTailnet -and $status.CurrentTailnet.StableID) {
+                    $tailnetId = [string]$status.CurrentTailnet.StableID
+                }
+            }
+        } catch {
+            Write-SetupLog "WARNING: Could not read the joined tailnet ID: $($_.Exception.Message)"
+        }
+        if ($tailnetId) {
+            try {
+                New-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Tailscale' -Name 'Tailnet' -Value "required:$tailnetId" -PropertyType String -Force | Out-Null
+                Write-SetupLog "Tailscale login is restricted to tailnet $tailnetId."
+            } catch {
+                Write-SetupLog "WARNING: Could not restrict Tailscale to the joined tailnet: $($_.Exception.Message)"
+            }
+        } else {
+            Write-SetupLog 'WARNING: Tailscale tailnet ID not found; login is not restricted to the joined tailnet.'
+        }
+    }
+    if ($TailscaleExe) {
+        try { $null = @(& $TailscaleExe syspolicy reload 2>&1) } catch {}
+    }
+}
+
 # Keep Tailscale reachable without a signed-in Windows user: the Tailscale
 # service starts at boot (Automatic), Unattended Mode is on, and on the server
 # (-ForceUnattended) the Tailscale system policy locks Unattended Mode on. The
@@ -159,11 +208,26 @@ function Enable-TailscaleBackgroundMode {
 
 $configFile = Join-Path $AppDir 'config\tailscale.json'
 $authKeyFile = Join-Path $ConfigDir 'tailscale-authkey.txt'
+$authKey = ''
+$hostname = ''
+if (Test-Path -LiteralPath $configFile) {
+    try {
+        $cfg = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json
+        if ($cfg.authKey) { $authKey = [string]$cfg.authKey }
+        if ($cfg.hostname) { $hostname = [string]$cfg.hostname }
+    } catch {
+        Write-SetupLog "WARNING: $configFile could not be read: $($_.Exception.Message)"
+    }
+}
 
 if (Test-TailscaleInstalled) {
     Write-SetupLog 'Tailscale is already installed on this computer; leaving its sign-in and profile unchanged.'
+    $existingTailscaleExe = Get-TailscaleExe
+    if ($authKey -and $existingTailscaleExe) {
+        Set-TailscaleClientPolicies -TailscaleExe $existingTailscaleExe -RequireTailnet
+    }
     Remove-AuthKeyConfig
-    $null = Enable-TailscaleBackgroundMode -TailscaleExe (Get-TailscaleExe) -ForcePolicy:$ForceUnattended
+    $null = Enable-TailscaleBackgroundMode -TailscaleExe $existingTailscaleExe -ForcePolicy:$ForceUnattended
     Write-SetupLog 'If this PC is not signed in to Tailscale yet, sign in once from the Tailscale tray icon. Background mode keeps it connected after logout and reboot.'
     exit 0
 }
@@ -174,6 +238,11 @@ if (-not (Test-Path -LiteralPath $MsiPath)) {
 
 $msiLog = Join-Path $ConfigDir 'tailscale-install.log'
 $msiArgs = "/i `"$MsiPath`" /qn /norestart /l*v `"$msiLog`""
+if ($authKey) {
+    # Keep the keyed install from launching Tailscale's Windows sign-in window
+    # or installing the windowed UI; the classic tray icon still works.
+    $msiArgs += ' TS_NOLAUNCH=1 TS_WINUI=0 TS_ONBOARDING_FLOW=hide'
+}
 # Error 1618 = another Windows Installer job is running (Windows Update, another
 # setup). Wait and retry, like the MySQL step does.
 $maxAttempts = 12
@@ -221,18 +290,6 @@ $markerData = [ordered]@{
 $markerData | ConvertTo-Json | Set-Content -Path $marker -Encoding UTF8
 Write-SetupLog "Tailscale installed from $MsiPath."
 
-$authKey = ''
-$hostname = ''
-if (Test-Path -LiteralPath $configFile) {
-    try {
-        $cfg = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json
-        if ($cfg.authKey) { $authKey = [string]$cfg.authKey }
-        if ($cfg.hostname) { $hostname = [string]$cfg.hostname }
-    } catch {
-        Write-SetupLog "WARNING: $configFile could not be read: $($_.Exception.Message)"
-    }
-}
-
 $prevPreference = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 $output = @()
@@ -255,6 +312,7 @@ try {
     $tailscaleIp = ''
     if ($joined) {
         $tailscaleIp = [string](@(& $tailscaleExe ip -4 2>$null) | Select-Object -First 1)
+        Set-TailscaleClientPolicies -TailscaleExe $tailscaleExe -RequireTailnet
     }
 } finally {
     $ErrorActionPreference = $prevPreference

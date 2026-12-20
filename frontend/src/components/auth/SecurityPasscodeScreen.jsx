@@ -1010,6 +1010,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
         message="You will be signed out of HRIS and returned to the login page."
         confirmLabel="Sign out"
         cancelLabel="Cancel"
+        overlayClassName="confirm-overlay--locked"
         danger
         busy={signingOut}
         onConfirm={async () => {
