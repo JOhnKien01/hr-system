@@ -100,6 +100,9 @@ function checkInstallerSources() {
     ['installer/scripts/check-install.ps1', 'installer check-install.ps1'],
     ['installer/scripts/check-install.cmd', 'installer check-install.cmd'],
     ['installer/scripts/setup-database.ps1', 'installer setup-database.ps1'],
+    ['installer/scripts/setup-tailscale.ps1', 'installer setup-tailscale.ps1'],
+    ['installer/scripts/uninstall-tailscale.ps1', 'installer uninstall-tailscale.ps1'],
+    ['installer/tailscale/tailscale-setup-1.106.6-amd64.msi', 'installer Tailscale MSI'],
     ['installer/scripts/init-config.ps1', 'installer init-config.ps1'],
     ['installer/scripts/install-service.ps1', 'installer install-service.ps1'],
     ['installer/scripts/uninstall-service.ps1', 'installer uninstall-service.ps1'],
@@ -122,6 +125,11 @@ function checkInstallerSources() {
       if (!iss.includes(needle)) {
         fail(`installer/hris.iss does not reference ${needle}.`);
       }
+    }
+    if (!/setup-tailscale\.ps1/.test(iss)) {
+      fail('installer/hris.iss does not run setup-tailscale.ps1; the bundled Tailscale MSI would not be installed.');
+    } else {
+      ok('hris.iss runs the Tailscale setup step');
     }
   } else {
     fail('installer/hris.iss is missing.');

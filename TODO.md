@@ -16,20 +16,32 @@
 - **Last updated:** 2026-12-20
 - **Position:** Steps 1–4 and 7 done. Step 5 partly done (AdminRoute live account + refresh on window
   focus). Step 6 automated checks pass; the two-browser live check is still open.
-- **Next action:** do the two-browser manual check (admin turns off a page's `view` permission while
-  the user is already on that page). Then decide whether to filter the sidebar by permission.
+  Also done on 2026-12-20 (uncommitted): **permission manager is organized per page** (one card per
+  page, search by page or permission name, per-page View only / All / Clear page) and **Dashboard
+  has its own `dashboard.view` permission**, so clearing Plantilla Employees no longer affects the
+  Dashboard. Both roles default to full Dashboard access.
+- **Next action:** view the new permission cards in a browser (search "Dashboard"), then do the
+  two-browser manual check (admin turns off a page's `view` permission while the user is already on
+  that page). Then decide whether to filter the sidebar by permission.
 - **Files changed:** `frontend/src/components/ui/RequirePermission.jsx` (new),
-  `frontend/src/utils/permissions.js` (new), `frontend/src/hooks/usePermission.js`,
-  `frontend/src/routes/index.jsx`, `frontend/src/routes/adminroute.jsx`,
+  `frontend/src/utils/permissions.js` (new), `frontend/src/utils/permissionPages.js` (new),
+  `frontend/src/components/UserPermissionsDrawer.jsx`, `frontend/src/routes/index.jsx`,
+  `frontend/src/routes/adminroute.jsx`, `frontend/src/hooks/usePermission.js`,
   `frontend/src/context/RefreshContext.jsx`, `frontend/src/context/AccountContext.jsx`,
-  `frontend/src/pages/EmployeeProfile.jsx`, `frontend/tests/permissionGate.test.mjs` (new),
-  `frontend/tests/refreshContext.test.mjs`, `TODO.md`, docs (`CHANGELOG.md`, `FRONTEND_GUIDE.md`,
+  `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/styles/pages/AdminUsers.css`,
+  `backend/utils/permissions.js`, `backend/middleware/permissions.js`,
+  `backend/routes/employeeRoutes.js`, `frontend/tests/permissionGate.test.mjs`,
+  `frontend/tests/permissionPages.test.mjs` (new), `frontend/tests/refreshContext.test.mjs`,
+  `backend/tests/permissionCoverage.test.js`, `backend/tests/dashboardPermission.test.js` (new),
+  `TODO.md`, docs (`CHANGELOG.md`, `FRONTEND_GUIDE.md`, `BACKEND_GUIDE.md`, `SECURITY_RULES.md`,
   `ARCHITECTURE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`).
-- **Checks run:** `node --test tests/permissionGate.test.mjs tests/refreshContext.test.mjs
-  tests/realtimeClient.test.mjs tests/accessDenied.test.mjs tests/accountProfileCache.test.mjs`
-  (all pass); ESLint on the changed frontend files; `npm run build --prefix frontend` (passed).
-  The full frontend suite still has pre-existing failures in untouched tests (`settingsNavigation`,
-  `positionManagement`, `suspensionSectionRestrictions`, and others).
+- **Checks run:** `node --test` on `permissionGate`, `permissionPages`, `refreshContext`,
+  `realtimeClient`, `accessDenied`, `accountProfileCache` (21/21 in the focused run with
+  permissionPages); backend `node --test tests/permissionCoverage.test.js
+  tests/dashboardPermission.test.js` (8/8); `node --check` on changed backend files; ESLint on
+  changed frontend files (the drawer has 4 pre-existing lint errors); `npm run build --prefix
+  frontend` (passed). The full frontend suite still has pre-existing failures in untouched tests
+  (`settingsNavigation`, `positionManagement`, `suspensionSectionRestrictions`, and others).
 
 ## Problem
 

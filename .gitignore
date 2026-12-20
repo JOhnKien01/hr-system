@@ -18,6 +18,10 @@ installer/mysql/*.msi
 !installer/mysql/schema.sql
 !installer/mysql/seed.sql
 installer/output/
+installer/tailscale/*.msi
+# Tailscale auth key file shipped into the setup for unattended tailnet join.
+# Never commit it; the format and rollout steps are in docs/TAILSCALE_GUIDE.md.
+installer/config/tailscale.json
 installer/tools/*.exe
 !installer/tools/nssm.exe
 # Shipped so the database step can install the runtime MySQL 8.4 needs; keeping

@@ -11,6 +11,7 @@ import {
 import ConfirmDialog from "./ui/ConfirmDialog";
 import SecurityPasscodeConfirmDialog from "./auth/SecurityPasscodeConfirmDialog";
 import { showError, showSuccess } from "../utils/toast";
+import { buildPermissionPages, filterPermissionPages } from "../utils/permissionPages";
 import "../styles/pages/AdminUsers.css";
 
 const ACTION_LABELS = {
@@ -106,8 +107,8 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
       setBaseline(clone(perms));
       setDraft(clone(perms));
       const allExpanded = {};
-      Object.keys(data.modules || {}).forEach((key) => {
-        allExpanded[key] = false;
+      buildPermissionPages(data.modules || {}).forEach((page) => {
+        allExpanded[page.key] = false;
       });
       setExpanded(allExpanded);
     } catch (err) {
@@ -137,18 +138,11 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
       ? modules[module].actions
       : Object.keys(modules[module]?.actions || {});
 
-  const isModuleCustomized = (module) => {
+  const isPageCustomized = (page) => {
     if (!draft || !defaults) return false;
-    return JSON.stringify(draft[module]) !== JSON.stringify(defaults[module]);
-  };
-
-  const moduleSummary = (module) => {
-    const values = draft?.[module] || {};
-    const enabled = Object.entries(values)
-      .filter(([, v]) => Boolean(v))
-      .map(([k]) => ACTION_LABELS[k] || k);
-    if (enabled.length === 0) return "No permissions enabled";
-    return `${enabled.join(", ")} enabled`;
+    const values = draft?.[page.moduleKey] || {};
+    const base = defaults?.[page.moduleKey] || {};
+    return page.actions.some((action) => Boolean(values[action]) !== Boolean(base[action]));
   };
 
   const setAction = (module, action, value) => {
@@ -171,19 +165,28 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     });
   };
 
-  const setModulePreset = (module, mode) => {
+  // Applies a preset to the actions listed on one page card only, so clearing
+  // or granting a page never changes another page's permissions.
+  const setPagePreset = (module, pageActionList, mode) => {
     setDraft((prev) => {
       if (!prev) return prev;
       const next = clone(prev);
-      const actions = moduleActions(module);
+      if (!next[module]) next[module] = {};
+      const allActions = moduleActions(module);
+      const hasViewGate = allActions.includes("view");
+      const isViewAction = (a) => a === "view" || /View$/.test(a);
       if (mode === "viewOnly") {
-        next[module] = Object.fromEntries(
-          actions.map((a) => [a, a === "view" || /View$/.test(a)])
-        );
+        for (const a of pageActionList) next[module][a] = isViewAction(a);
       } else if (mode === "all") {
-        next[module] = Object.fromEntries(actions.map((a) => [a, true]));
+        for (const a of pageActionList) next[module][a] = true;
       } else if (mode === "none") {
-        next[module] = Object.fromEntries(actions.map((a) => [a, false]));
+        for (const a of pageActionList) next[module][a] = false;
+      }
+      // Match the per-toggle rule: a granted non-view action needs the module
+      // view gate on, so other page route gates keep working.
+      if (hasViewGate && mode !== "none") {
+        const grantsNonView = pageActionList.some((a) => a !== "view" && next[module][a]);
+        if (grantsNonView) next[module].view = true;
       }
       return next;
     });
@@ -266,35 +269,27 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     }
   };
 
-  const filteredModules = useMemo(() => {
-    const term = moduleSearch.trim().toLowerCase();
-    return Object.keys(modules).filter((key) => {
-      if (!term) return true;
-      const def = modules[key];
-      const haystack = [
-        key,
-        def?.label,
-        def?.description,
-        ...(Array.isArray(def?.pages) ? def.pages.flatMap((p) => [p?.label, ...(p?.actions || [])]) : []),
-      ]
-        .filter(Boolean)
-        .map((v) => String(v).toLowerCase());
-      return haystack.some((v) => v.includes(term));
-    });
-  }, [modules, moduleSearch]);
+  const allPages = useMemo(() => buildPermissionPages(modules), [modules]);
+
+  const filteredPages = useMemo(
+    () => filterPermissionPages(allPages, moduleSearch, (action) => ACTION_LABELS[action] || action),
+    [allPages, moduleSearch],
+  );
+
+  const isSearching = moduleSearch.trim().length > 0;
 
   const expandAll = () => {
     const next = {};
-    Object.keys(modules).forEach((key) => {
-      next[key] = true;
+    allPages.forEach((page) => {
+      next[page.key] = true;
     });
     setExpanded(next);
   };
 
   const collapseAll = () => {
     const next = {};
-    Object.keys(modules).forEach((key) => {
-      next[key] = false;
+    allPages.forEach((page) => {
+      next[page.key] = false;
     });
     setExpanded(next);
   };
@@ -373,7 +368,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                 <div className="admin-info-box">
                   <Info size={16} />
                   <span>
-                    Toggle individual permissions for each module. View is required for module access.
+                    Permissions are grouped by page. Search a page name (for example Dashboard) to see everything that can be rendered on that page. View is required for module access.
                   </span>
                 </div>
 
@@ -394,7 +389,8 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                     <input
                       type="text"
                       className="admin-search"
-                      placeholder="Search modules"
+                      placeholder="Search a page or permission (e.g. Dashboard)"
+                      aria-label="Search pages or permissions"
                       value={moduleSearch}
                       onChange={(e) => setModuleSearch(e.target.value)}
                     />
@@ -416,70 +412,89 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                   </button>
                 </div>
 
-                {filteredModules.map((moduleKey) => {
-                  const moduleDef = modules[moduleKey];
-                  const actions = moduleActions(moduleKey);
-                  const values = draft?.[moduleKey] || {};
+                {filteredPages.length === 0 ? (
+                  <div className="admin-empty" role="status">
+                    No pages or permissions match "{moduleSearch.trim()}".
+                  </div>
+                ) : null}
+
+                {filteredPages.map((page) => {
+                  const values = draft?.[page.moduleKey] || {};
+                  const actions = moduleActions(page.moduleKey);
                   // Only modules that define a `view` action use it as a gate.
                   // Modules like Settings and System Records have no `view` action.
                   const hasViewGate = actions.includes("view");
-                  const isOpen = expanded[moduleKey] !== false;
-                  const customized = isModuleCustomized(moduleKey);
+                  const pageHasView = page.actions.includes("view");
+                  const isOpen = isSearching || expanded[page.key] === true;
+                  const customized = isPageCustomized(page);
+                  const visibleActions = page.matchedActions || page.actions;
+                  const enabledOnPage = page.actions.filter((action) => Boolean(values[action]));
+                  const viewPage = allPages.find(
+                    (p) => p.moduleKey === page.moduleKey && p.actions.includes("view")
+                  );
+                  const viewGateOff = hasViewGate && !values.view && !pageHasView;
                   return (
-                    <section key={moduleKey} className="admin-permission-section">
-                      <div className="admin-permission-section-head" onClick={() => setExpanded((prev) => ({ ...prev, [moduleKey]: !isOpen }))} style={{ cursor: "pointer" }}>
-                        <div>
-                          <h4 className="admin-permission-module">{moduleDef.label || moduleKey} {isOpen ? "▾" : "▸"}</h4>
-                        </div>
-                        <div className="admin-module-meta">
+                    <section key={page.key} className="admin-permission-section admin-permission-page-card">
+                      <button
+                        type="button"
+                        className="admin-permission-section-head admin-permission-card-toggle"
+                        aria-expanded={isOpen}
+                        onClick={() => setExpanded((prev) => ({ ...prev, [page.key]: !isOpen }))}
+                      >
+                        <span className="admin-permission-card-title">
+                          <span className="admin-permission-module">
+                            {page.label} {isOpen ? "▾" : "▸"}
+                          </span>
+                          <span className="admin-permission-page-meta">
+                            {page.moduleLabel !== page.label ? (
+                              <span className="admin-permission-module-pill">{page.moduleLabel}</span>
+                            ) : null}
+                            <span className="admin-module-summary">
+                              {enabledOnPage.length}/{page.actions.length} enabled
+                            </span>
+                          </span>
+                          {page.description ? (
+                            <span className="admin-permission-desc">{page.description}</span>
+                          ) : null}
+                        </span>
+                        <span className="admin-module-meta">
                           {customized ? (
                             <span className="admin-pill admin-pill-admin">Customized</span>
                           ) : (
                             <span className="admin-pill admin-pill-user">Inherited</span>
                           )}
-                        </div>
-                      </div>
+                        </span>
+                      </button>
 
-                        {!isOpen ? (
-                          <div className="admin-permission-collapsed-summary">
-                            {(Array.isArray(moduleDef?.pages) && moduleDef.pages.length > 0
-                              ? moduleDef.pages
-                              : [{ label: moduleDef?.label || moduleKey, actions }]
-                            ).map((page) => {
-                              const enabled = (page.actions || []).filter((action) => Boolean(values[action]));
-                              return (
-                                <div key={page.label} className="admin-permission-collapsed-page">
-                                  <span className="admin-permission-page-label">{page.label}</span>
-                                  <span className="admin-permission-collapsed-actions">
-                                    {enabled.length ? (
-                                      enabled.map((action) => (
-                                        <span key={action} className="admin-permission-badge">{ACTION_LABELS[action] || action}</span>
-                                      ))
-                                    ) : (
-                                      <span className="admin-permission-badge admin-permission-badge--none">None</span>
-                                    )}
-                                  </span>
-                                </div>
-                              );
-                            })}
+                      {!isOpen ? (
+                        <div className="admin-permission-collapsed-summary">
+                          <div className="admin-permission-collapsed-actions">
+                            {enabledOnPage.length ? (
+                              enabledOnPage.map((action) => (
+                                <span key={action} className="admin-permission-badge">{ACTION_LABELS[action] || action}</span>
+                              ))
+                            ) : (
+                              <span className="admin-permission-badge admin-permission-badge--none">None</span>
+                            )}
                           </div>
-                        ) : null}
-
-                        {isOpen ? (
-                          <>
+                        </div>
+                      ) : (
+                        <>
                           <div className="admin-module-quick-actions">
+                            {page.actions.some((a) => a === "view" || /View$/.test(a)) ? (
+                              <button
+                                type="button"
+                                className="admin-refresh-btn"
+                                onClick={() => setPagePreset(page.moduleKey, page.actions, "viewOnly")}
+                                disabled={saving}
+                              >
+                                View only
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               className="admin-refresh-btn"
-                              onClick={() => setModulePreset(moduleKey, "viewOnly")}
-                              disabled={saving}
-                            >
-                              View only
-                            </button>
-                            <button
-                              type="button"
-                              className="admin-refresh-btn"
-                              onClick={() => setModulePreset(moduleKey, "all")}
+                              onClick={() => setPagePreset(page.moduleKey, page.actions, "all")}
                               disabled={saving}
                             >
                               All permissions
@@ -487,73 +502,45 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                             <button
                               type="button"
                               className="admin-refresh-btn"
-                              onClick={() => setModulePreset(moduleKey, "none")}
+                              onClick={() => setPagePreset(page.moduleKey, page.actions, "none")}
                               disabled={saving}
                             >
-                              Clear
+                              Clear page
                             </button>
                           </div>
 
-                          {Array.isArray(moduleDef?.pages) && moduleDef.pages.length > 0 ? (
-                            moduleDef.pages.map((page) => (
-                              <div key={page.label} className="admin-permission-page">
-                                <div className="admin-permission-page-head">
-                                  <span className="admin-permission-page-label">{page.label}</span>
-                                </div>
-                                <div className="admin-permission-rows">
-                                  {page.actions.map((action) => {
-                                    const disabled = hasViewGate && action !== "view" && !values.view;
-                                    return (
-                                      <label key={action} className="admin-permission-row">
-                                        <span className="admin-permission-label">
-                                          {ACTION_LABELS[action] || action}
-                                        </span>
-                                        <span className="admin-toggle-wrap">
-                                          <button
-                                            type="button"
-                                            className="admin-toggle-btn"
-                                            role="switch"
-                                            aria-checked={Boolean(values[action])}
-                                            disabled={disabled || saving}
-                                            onClick={() => setAction(moduleKey, action, !values[action])}
-                                          >
-                                            <span className="admin-toggle-slider" aria-hidden="true" />
-                                          </button>
-                                        </span>
-                                      </label>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="admin-permission-rows">
-                              {actions.map((action) => {
-                                const disabled = hasViewGate && action !== "view" && !values.view;
-                                return (
-                                  <label key={action} className="admin-permission-row">
-                                    <span className="admin-permission-label">
-                                      {ACTION_LABELS[action] || action}
-                                    </span>
-                                    <span className="admin-toggle-wrap">
-                                      <button
-                                        type="button"
-                                        className="admin-toggle-btn"
-                                        role="switch"
-                                        aria-checked={Boolean(values[action])}
-                                        disabled={disabled || saving}
-                                        onClick={() => setAction(moduleKey, action, !values[action])}
-                                      >
-                                        <span className="admin-toggle-slider" aria-hidden="true" />
-                                      </button>
-                                    </span>
-                                  </label>
-                                );
-                              })}
+                          {viewGateOff ? (
+                            <div className="admin-permission-note">
+                              Requires the View toggle on {viewPage?.label || "Employee Records"} to use these permissions.
                             </div>
-                          )}
+                          ) : null}
+
+                          <div className="admin-permission-rows">
+                            {visibleActions.map((action) => {
+                              const disabled = hasViewGate && action !== "view" && !values.view;
+                              return (
+                                <label key={action} className="admin-permission-row">
+                                  <span className="admin-permission-label">
+                                    {ACTION_LABELS[action] || action}
+                                  </span>
+                                  <span className="admin-toggle-wrap">
+                                    <button
+                                      type="button"
+                                      className="admin-toggle-btn"
+                                      role="switch"
+                                      aria-checked={Boolean(values[action])}
+                                      disabled={disabled || saving}
+                                      onClick={() => setAction(page.moduleKey, action, !values[action])}
+                                    >
+                                      <span className="admin-toggle-slider" aria-hidden="true" />
+                                    </button>
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
                         </>
-                        ) : null}
+                      )}
                     </section>
                   );
                 })}

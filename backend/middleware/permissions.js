@@ -25,6 +25,26 @@ function requirePermission(module, action) {
   };
 }
 
+// Allows the request when the user holds at least one of the listed checks.
+// Used by endpoints shared between pages (for example the employee roster that
+// both the Dashboard and the Plantilla Employees page read), so access through
+// one page's permission does not depend on another page's permission.
+function requireAnyPermission(checks) {
+  const list = Array.isArray(checks) ? checks : [];
+  return async (req, res, next) => {
+    try {
+      const effective = await loadEffectivePermissions(req.user);
+      if (!effective || !list.some(({ module, action }) => hasPermission(effective, module, action))) {
+        return res.status(403).json({ error: 'You do not have permission to perform this action.' });
+      }
+      req.permissions = effective;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 // Admin-only gate for actions that must not be delegated through a per-user
 // permission override (currently: creating a new plantilla position).
 function requireAdmin(req, res, next) {
@@ -175,4 +195,4 @@ async function enforceEmployeePermissions(req, res, next) {
   }
 }
 
-module.exports = { requirePermission, requireAdmin, loadEffectivePermissions, enforceEmployeePermissions };
+module.exports = { requirePermission, requireAnyPermission, requireAdmin, loadEffectivePermissions, enforceEmployeePermissions };

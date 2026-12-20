@@ -23,6 +23,8 @@
   - `installer/tools/nssm.exe`
   - `installer/tools/vc_redist.x64.exe`
   - `installer/mysql/mysql-8.4.13.1-winx64.msi`, `schema.sql`, `seed.sql`
+  - `installer/tailscale/tailscale-setup-1.106.6-amd64.msi`
+  - `installer/config/tailscale.json` (optional, untracked — auth key for unattended tailnet join; see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md) § 4.2)
   - `installer/certs-public/dotr-hris-codesign.cer`
   - `installer/scripts/*.ps1`, `*.js`, `*.cmd` — including `check-install.ps1`
     and `check-install.cmd`
@@ -95,16 +97,18 @@ The setup also ships (checked by `verify-build.js pre` and ISCC compile guards):
 
 - `tools/nssm.exe`, `tools/vc_redist.x64.exe`
 - `mysql/mysql-8.4.13.1-winx64.msi`, `schema.sql`, `seed.sql`
+- `tailscale/tailscale-setup-1.106.6-amd64.msi` (and `config/tailscale.json` when present)
 - `scripts/check-install.ps1`, `check-install.cmd`, `setup-database.ps1`,
   `init-config.ps1`, `install-service.ps1`, `uninstall-service.ps1`,
-  `uninstall-database.ps1`, `set-db-settings.ps1`, `set-app-secrets.ps1`, `db-tool.js`
+  `uninstall-database.ps1`, `setup-tailscale.ps1`, `uninstall-tailscale.ps1`,
+  `set-db-settings.ps1`, `set-app-secrets.ps1`, `db-tool.js`
 - `certs/dotr-hris-codesign.cer`
 - `config/.env.template` (from `.env.bundle`)
 
 ## 6. Check the built setup
 
 1. Confirm the file exists:
-   `installer/output/server/DOTr-HRIS-Setup-Server-<version>.exe` (about 270–300 MB).
+   `installer/output/server/DOTr-HRIS-Setup-Server-<version>.exe` (about 400–470 MB with the MySQL and Tailscale MSIs).
 2. Confirm it is signed (in PowerShell):
    `Get-AuthenticodeSignature "installer\output\server\DOTr-HRIS-Setup-Server-<version>.exe" | Format-List Status, SignerCertificate`
    Status should be `Valid` with `CN=jjcompany`.

@@ -66,14 +66,17 @@ const recordWritePasscodeLimiter = rateLimit({
 // service records), so the whole router requires a signed-in session — the
 // httpOnly cookie issued by POST /api/auth/login.
 router.use(requireSession);
-const { requirePermission, enforceEmployeePermissions } = require('../middleware/permissions');
+const { requirePermission, requireAnyPermission, enforceEmployeePermissions } = require('../middleware/permissions');
 // Permission enforcement is now declared per-route (explicit guards) instead of
 // a router-wide heuristic. enforceEmployeePermissions is retained only for the
 // body-dependent service-record POST route below.
 
-router.get('/employees/dropdowns', requirePermission('employees', 'view'), employeeController.getDropdownOptions);
-router.get('/employees/dashboard-stats', requirePermission('employees', 'view'), employeeController.getDashboardStats);
-router.get('/employees/dashboard/recent-promotions', requirePermission('employees', 'view'), employeeController.getRecentPromotions);
+router.get('/employees/dropdowns', requireAnyPermission([
+  { module: 'employees', action: 'view' },
+  { module: 'dashboard', action: 'view' },
+]), employeeController.getDropdownOptions);
+router.get('/employees/dashboard-stats', requirePermission('dashboard', 'view'), employeeController.getDashboardStats);
+router.get('/employees/dashboard/recent-promotions', requirePermission('dashboard', 'view'), employeeController.getRecentPromotions);
 
 // Leave ledger — the per-employee ledger is the source of truth for balances.
 // Registered before the generic /employees/:id route; the accrual batch is
@@ -90,7 +93,10 @@ router.put('/employees/leave-entitlements/:code', requirePermission('settings', 
 // from organizational_units / plantilla_information.
 router.get(
   '/employees/organizational-units',
-  requirePermission('plantilla', 'view'),
+  requireAnyPermission([
+    { module: 'plantilla', action: 'view' },
+    { module: 'dashboard', action: 'view' },
+  ]),
   organizationalUnitController.getOrganizationalUnitsOverview
 );
 
@@ -139,7 +145,10 @@ router.delete(
 // before GET /employees/:id so the more specific path always wins.
 router.get('/employees/:id/historical', requirePermission('employees', 'view'), employeeIdParams, handleValidationErrors, recordStateController.getEmployeeHistoricalRecord);
 
-router.get('/employees/contract', requirePermission('contracts', 'view'), employeeController.getAllContractEmployees);
+router.get('/employees/contract', requireAnyPermission([
+  { module: 'contracts', action: 'view' },
+  { module: 'dashboard', action: 'view' },
+]), employeeController.getAllContractEmployees);
 router.get('/employees/contract/:id', requirePermission('contracts', 'view'), employeeController.getContractEmployeeById);
 router.put('/employees/contract/:id', requirePermission('contracts', 'edit'), updateContractEmployeeRules, handleValidationErrors, employeeController.updateContractEmployee);
 // Manage Contract — renew or record a non-renewal (decision validated per
@@ -169,7 +178,10 @@ router.delete(
   requirePasscodeForDestructiveAction,
   employeeController.deleteContractServiceRecord
 );
-router.get('/employees', requirePermission('employees', 'view'), employeeController.getAllEmployees);
+router.get('/employees', requireAnyPermission([
+  { module: 'employees', action: 'view' },
+  { module: 'dashboard', action: 'view' },
+]), employeeController.getAllEmployees);
 router.get('/employees/vacant-plantilla', requirePermission('employees', 'view'), employeeController.getVacantPlantillaItems);
 router.post('/employees', requirePermission('employees', 'create'), createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', requirePermission('employees', 'create'), bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
