@@ -1,6 +1,6 @@
 # Tailscale Connection Guide (planned)
 
-> **Status:** Server setup now bundles and installs Tailscale (see § 4.2). Client setup, the connect prompt wording, Google sign-in over Tailscale and the reset-link check are still open (§ 4 items 5–8, § 7).
+> **Status:** Server and client setups both bundle and install Tailscale (see § 4.2). Self-registration now requires administrator approval (`pending_approval`), so a device on the tailnet cannot get an account by registering alone. The connect prompt wording now mentions the Tailscale address. Google sign-in over Tailscale and the reset-link check are still open (§ 4 items 7–8, § 7).
 > **Rule:** Add Tailscale as a private network path, but **keep the hotspot/LAN UDP broadcast and client discovery as a fallback**.
 > Related: [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) § Client Mode, [ENVIRONMENT_GUIDE.md](ENVIRONMENT_GUIDE.md).
 
@@ -131,6 +131,14 @@ The server setup installs Tailscale like it installs MySQL, so the operator does
   - Tailscale is optional: a failure is logged and exits 0, so the HRIS install still finishes and the LAN/hotspot fallback works. `check-install.ps1` reports the bundled MSI and the tailnet state as PASS/WARN lines (`Tailscale is connected (address 100.x.y.z)` or a warning when not signed in).
 - **Uninstall:** `uninstall-tailscale.ps1` runs from `[UninstallRun]`. It removes Tailscale (by the recorded product code, fallback: MSI uninstall entries named `Tailscale*`) only when `tailscale-installed-by-hris.json` exists. Log: `C:\ProgramData\HRIS\Logs\uninstall-tailscale.log`.
 
+### Client setup (`installer/hris-client.iss`)
+
+The client setup bundles the same Tailscale MSI and both scripts. Its `CurStepChanged` runs `setup-tailscale.ps1` with `-ConfigDir {commonappdata}\HRIS Client\config` and `-LogsDir {commonappdata}\HRIS Client\Logs`, so the client marker and log stay under the Client folder. A Tailscale that is already installed (for example by the server setup on the same PC) is left untouched.
+
+- **Auth key is optional and separate:** untracked, gitignored `installer/config/tailscale-client.json` (`authKey`, optional `hostname`). It ships as `{app}\config\tailscale.json` only when it exists, and the copy is deleted after a successful join.
+- 🔴 **Do not ship a build with a client auth key in public.** Anyone who gets the client setup `.exe` can extract the key and join the tailnet. Use a tagged key for test PCs and revoke it after the test. For rollout, prefer signing in on each client PC once, or a per-PC key from the admin console.
+- The client still keeps the saved address → health check → UDP discovery → manual prompt order. The connect prompt (`desktop/connect.html`) now shows a Tailscale address as the example.
+
 ## 5. Expected behavior after Tailscale is added
 
 | Situation | What the client does |
@@ -173,7 +181,9 @@ Keep: the manual address prompt, saved `client.json`, `HRIS_SERVER_URL`, the `/a
 | `installer/tailscale/tailscale-setup-1.106.6-amd64.msi` | Tailscale MSI payload (gitignored) |
 | `installer/scripts/setup-tailscale.ps1` | Installs Tailscale silently, turns on Unattended Mode, joins the tailnet with the auth key |
 | `installer/scripts/uninstall-tailscale.ps1` | Removes Tailscale only when the HRIS setup installed it |
-| `installer/config/tailscale.json` | Untracked auth key + optional hostname for auto-join (never commit) |
+| `installer/config/tailscale.json` | Untracked server auth key + optional hostname for auto-join (never commit) |
+| `installer/config/tailscale-client.json` | Untracked client auth key + optional hostname for client auto-join (never commit; do not distribute publicly) |
+| `installer/hris-client.iss` | Client Tailscale MSI payload, setup step, uninstall step |
 | `installer/hris-client.iss` | Client discovery firewall rule (UDP 41234) |
 | `installer/verify-build.js` | Checks the client discovery firewall rule exists |
 | `frontend/src/api/apiBase.js` | Builds the API and WebSocket URLs from the resolved server origin |

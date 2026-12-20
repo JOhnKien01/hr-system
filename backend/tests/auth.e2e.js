@@ -185,7 +185,13 @@ function pinFrom(body) {
     check('verify-email with the mailed PIN → 200', r.status === 200, `got ${r.status} ${JSON.stringify(r.data)}`);
     const [verRow] = await pool.execute('SELECT email_verified, status, verification_code_hash FROM users WHERE email = ?', [EMAIL]);
     check('verified flag set, PIN cleared (single use)', verRow[0].email_verified === 1 && verRow[0].verification_code_hash === null);
-    check('account becomes active after verification', verRow[0].status === 'active', `got ${verRow[0].status}`);
+    check('account waits for approval after verification', verRow[0].status === 'pending_approval', `got ${verRow[0].status}`);
+
+    // 8b. a verified but unapproved account cannot sign in yet
+    r = await api('/login', { method: 'POST', body: { email: EMAIL, password: 'Str0ng!Pass' } });
+    check('login while pending approval → 403', r.status === 403 && r.data?.code === 'PENDING_APPROVAL', `got ${r.status} ${JSON.stringify(r.data)}`);
+    // Simulate the administrator approving the account in User Account Management.
+    await pool.execute("UPDATE users SET status = 'active' WHERE email = ?", [EMAIL]);
 
     // 9. reusing the same PIN → 400
     r = await api('/verify-email', { method: 'POST', body: { email: EMAIL, code: secondPin } });

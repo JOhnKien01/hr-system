@@ -84,11 +84,11 @@ export default function VerifyEmail() {
     setBusy(true);
     try {
       const normalized = email.trim().toLowerCase();
-      await verifyEmail({ email: normalized, code });
-      // The account is verified: show the confirmation and let the user
-      // continue to the sign-in page on their own terms.
+      const data = await verifyEmail({ email: normalized, code });
+      // The account is verified, but it still waits for an administrator to
+      // approve it before sign-in is allowed.
       setVerified(true);
-      setSuccess("Your account is active. You can sign in now.");
+      setSuccess(data?.message || "Email verified. Your account is waiting for administrator approval before you can sign in.");
     } catch (err) {
       setError(err.message || "Verification failed. Please try again.");
     } finally {
@@ -152,7 +152,7 @@ export default function VerifyEmail() {
             <h1 className="verify-title">{verified ? "Email verified" : "Verify your email"}</h1>
             <p className="verify-subtitle">
               {verified
-                ? "Your account is active. You can sign in now."
+                ? "Your account is waiting for administrator approval. You can sign in after it is approved."
                 : "Enter the 6-digit code sent to your email."}
             </p>
 
@@ -254,9 +254,9 @@ export default function VerifyEmail() {
                   navigate("/", {
                     state: {
                       accountStatus: {
-                        tone: "success",
+                        tone: "pending",
                         title: "Email verified",
-                        message: "Your account is active. You can sign in now.",
+                        message: "Your account is waiting for administrator approval. You can sign in after it is approved.",
                         email,
                         needsVerification: false,
                       },
