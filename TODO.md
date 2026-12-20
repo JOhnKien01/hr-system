@@ -1,135 +1,100 @@
-# TODO — live permission updates on the client side
+# TODO — Tailscale client rollout and 1.6.15 follow-ups
 
-> Started 2026-12-20. Check items off as they land.
-> Related: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (realtime section), [docs/FRONTEND_GUIDE.md](docs/FRONTEND_GUIDE.md),
-> [docs/CHANGELOG.md](docs/CHANGELOG.md) (2026-12-20), [docs/PROJECT_KNOWLEDGE.md](docs/PROJECT_KNOWLEDGE.md).
-
-## Session rule (MUST)
-
-- Before a session ends, update **Where we are** below: last finished step, next step, files
-  changed, checks run.
-- Keep the checkboxes current. Mark a step done only after its check passed.
-- If work stops in the middle of a step, write the exact next action.
+> Replaced 2026-12-20. The previous TODO (live permission updates) is in git and `docs/CHANGELOG.md`.
+> Related: [docs/TAILSCALE_GUIDE.md](docs/TAILSCALE_GUIDE.md), [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md),
+> [docs/PROJECT_KNOWLEDGE.md](docs/PROJECT_KNOWLEDGE.md), [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md).
 
 ## Where we are
 
 - **Last updated:** 2026-12-20
-- **Position:** Steps 1–4 and 7 done. Step 5 partly done (AdminRoute live account + refresh on window
-  focus). Step 6 automated checks pass; the two-browser live check is still open.
-  Also done on 2026-12-20 (uncommitted): **permission manager is organized per page** (one card per
-  page, search by page or permission name, per-page View only / All / Clear page) and **Dashboard
-  has its own `dashboard.view` permission**, so clearing Plantilla Employees no longer affects the
-  Dashboard. Both roles default to full Dashboard access.
-- **Next action:** view the new permission cards in a browser (search "Dashboard"), then do the
-  two-browser manual check (admin turns off a page's `view` permission while the user is already on
-  that page). Then decide whether to filter the sidebar by permission.
-- **Files changed:** `frontend/src/components/ui/RequirePermission.jsx` (new),
-  `frontend/src/utils/permissions.js` (new), `frontend/src/utils/permissionPages.js` (new),
-  `frontend/src/components/UserPermissionsDrawer.jsx`, `frontend/src/routes/index.jsx`,
-  `frontend/src/routes/adminroute.jsx`, `frontend/src/hooks/usePermission.js`,
-  `frontend/src/context/RefreshContext.jsx`, `frontend/src/context/AccountContext.jsx`,
-  `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/styles/pages/AdminUsers.css`,
-  `backend/utils/permissions.js`, `backend/middleware/permissions.js`,
-  `backend/routes/employeeRoutes.js`, `frontend/tests/permissionGate.test.mjs`,
-  `frontend/tests/permissionPages.test.mjs` (new), `frontend/tests/refreshContext.test.mjs`,
-  `backend/tests/permissionCoverage.test.js`, `backend/tests/dashboardPermission.test.js` (new),
-  `TODO.md`, docs (`CHANGELOG.md`, `FRONTEND_GUIDE.md`, `BACKEND_GUIDE.md`, `SECURITY_RULES.md`,
-  `ARCHITECTURE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`).
-- **Checks run:** `node --test` on `permissionGate`, `permissionPages`, `refreshContext`,
-  `realtimeClient`, `accessDenied`, `accountProfileCache` (21/21 in the focused run with
-  permissionPages); backend `node --test tests/permissionCoverage.test.js
-  tests/dashboardPermission.test.js` (8/8); `node --check` on changed backend files; ESLint on
-  changed frontend files (the drawer has 4 pre-existing lint errors); `npm run build --prefix
-  frontend` (passed). The full frontend suite still has pre-existing failures in untouched tests
-  (`settingsNavigation`, `positionManagement`, `suspensionSectionRestrictions`, and others).
+- **Position:** Tailscale auto-join works on the test PC. GitHub release `v1.6.15` carries the rebuilt
+  key-free client setup (`284,689,448 bytes`, `sha256:7B29334E3AA4040EF4BA111E68531C91A186529C696FB4A360351D1D9EAD207B`);
+  release notes updated. The rebuilt private keyed setup is local only
+  (`installer/output/client/DOTr-HRIS-Client-Setup-1.6.15-private-keyed.exe`, `284,689,576 bytes`,
+  `sha256:6699B2BB67718FA2DF70F92D1F2997FDCBEE8FF6E2902A01B87BACAA69C37FD8`). Both contain the new
+  Tailscale scripts: keyed installs suppress the windowed UI/onboarding via MSI props and system
+  policies, pin the joined tailnet, and uninstall clears those policies.
+- **Next action:** re-run the rebuilt private keyed setup on the test PC and check whether the
+  Tailscale windowed sign-in window stays hidden and `tailscale syspolicy list` shows
+  `HideWindowedUI`, `OnboardingFlow`, `Tailnet` (needs admin elevation). Then decide whether the
+  rebuilt client needs a `1.6.16` for existing `1.6.15` installs.
+- **Files changed (uncommitted):** `installer/scripts/setup-tailscale.ps1`,
+  `installer/scripts/uninstall-tailscale.ps1`, `docs/TAILSCALE_GUIDE.md`, `docs/CHANGELOG.md`,
+  `docs/CURRENT_STATE.md`, `docs/PROJECT_KNOWLEDGE.md`, `TODO.md`.
+- **Checks run:** both `npm run installer:build:client` builds passed version/payload/setup
+  verification (private packaged the key config; public reported no embedded key); both PowerShell
+  scripts parsed clean; `npm run check:version` passed; GitHub asset size/digest matched the local
+  public build. **Not verified:** installing either rebuilt setup, policy effect in Tailscale,
+  two-PC tailnet rollout.
 
-## Problem
+## Must consider (before distributing the private keyed exe)
 
-Admin changes a user's permission (for example turns off `view` on Dashboard) while that user is
-already on the page. The page stays usable until the user leaves and comes back. Coming back mounts
-the page again, its data request gets a 403 from the server, and the page shows `AccessDenied`.
-This also works in reverse: after admin turns permission back on, the page stays blocked until the
-user navigates away and back.
+- [ ] **Verify the Tailscale window hiding on an installed PC.** Re-run the rebuilt
+  `DOTr-HRIS-Client-Setup-1.6.15-private-keyed.exe` over the current client, then check
+  `C:\ProgramData\HRIS Client\config\setup-tailscale.log` and run `tailscale syspolicy list` in an
+  elevated shell. Expect `HideWindowedUI=1`, `OnboardingFlow=hide`, `Tailnet=required:<StableID>`;
+  confirm no sign-in window opens and the classic tray icon still shows status. **Caveat:** Tailscale
+  system policies require a Standard/Premium/Enterprise plan. If the tailnet is on a free plan the
+  registry values are ignored (only `TS_WINUI=0`/`TS_NOLAUNCH=1` on a fresh install suppress the
+  window); check the plan in the admin console and decide plan upgrade vs. accepting the tray window.
+- [ ] **Fix keyed setup on a PC that already has Tailscale installed but signed out.**
+  `setup-tailscale.ps1` exits early when Tailscale is already installed, deletes
+  `{app}\config\tailscale.json`, and never runs `tailscale up --authkey=...`, so a keyed install there
+  leaves the PC logged out. When an auth key is present and `tailscale status --json` is not
+  `Running`, run the keyed `tailscale up` path (then apply policies and delete the key file). Test on
+  a PC with Tailscale installed but signed out.
+- [ ] **Check the embedded auth key type before sharing the private exe.** Confirm in the Tailscale
+  admin console whether `installer/config/tailscale-client.json` holds a reusable key or a one-time
+  key (the test PC's join may have consumed a one-time key), its expiry, tags, and that device
+  approval is on. Generate a fresh reusable, short-lived tagged key if needed before the next build.
+  Never commit the key or upload the private keyed exe.
+- [ ] **Disable key expiry for the server and client devices** in Tailscale admin console (Machines),
+  and approve each new device once. Confirm DOTr owns the tailnet admin account and that a new client
+  PC shows up as pending approval rather than auto-accessing data.
 
-## What was found (2026-12-20)
+## Should consider (rollout and updater)
 
-1. **The realtime event works, but it only reloads the account profile.**
-   - `backend/routes/adminRoutes.js` publishes `account.permissions_changed` after permission save,
-     permission reset, and role change.
-   - `frontend/src/context/RealtimeProvider.jsx` maps that event to the `["account"]` refresh key
-     only.
-   - `frontend/src/context/AccountContext.jsx` reloads `/auth/me` and updates
-     `account.permissions`.
-   - No page refetched its data on this event.
+- [ ] **Same-version update gap.** The updater compares version strings (`1.6.15` = `1.6.15`), so
+  clients already on `1.6.15` will not be offered the rebuilt client shell. If existing installations
+  need the new install script, bump to `1.6.16` (package files + both `.iss`) and rebuild/publish
+  both setups; otherwise tell testers to reinstall `1.6.15` manually.
+- [ ] **Updater when a release has no client installer asset.** `updates:check` returns
+  `updateAvailable: true` even when `downloadUrl` is null, so the banner appears but clicking download
+  silently does nothing (`startDownload` returns on `!target?.downloadUrl`). Hide/disable the banner
+  or download action when there is no asset (or show a clear message), and add a test covering a
+  release without a matching asset.
+- [ ] **Real two-PC rollout check.** On a fresh PC using the private keyed setup: auto-join, approve
+  the device once, confirm the client auto-discovers the server over the `100.x` address on a
+  different network/hotspot, confirm the LAN/hotspot fallback works with Tailscale off or logged out,
+  and check the Server connection / Test connection output. Verify firewall TCP 5000 is reachable
+  over the Tailscale interface.
+- [ ] **Server setup asset is still the earlier build.** GitHub `v1.6.15` server setup (454,237,896
+  bytes, `41CB15E8...`) was not rebuilt after the uninstall policy cleanup (`UnattendedMode` removal)
+  and updated `setup-tailscale.ps1`. Rebuild/replace it only if server uninstall cleanup matters;
+  otherwise let the next version include the current scripts.
 
-2. **Pages did not check `view` permission when they render.**
-   - `usePermission` was used only for action buttons (edit, delete, restore, etc.).
-   - `Dashboard.jsx`, `History.jsx`, `Settings*` pages had no `view` check. They showed
-     `AccessDenied` only through `LoadStateMessage` when an API request failed with 403.
-   - Old data stayed on screen while the page was open. No new request meant no 403 meant no
-     AccessDenied.
+## Nice to consider later
 
-3. **Other gaps:**
-   - `frontend/src/context/RefreshContext.jsx`: `refresh()` returned early when another refresh was
-     running (`inFlightRef`). A permission event that arrived during a page refresh was lost.
-   - `AccountContext.reload()` skipped a call while `/auth/me` was already in flight.
-   - `frontend/src/pages/EmployeeProfile.jsx` kept its own `myPermissions` from a one-time `getMe()`
-     on mount. That copy stayed stale.
-   - `AdminRoute` and `ProtectedRoute` checked role/session only once on mount.
-   - Sidebar items are not filtered by permission, so a user can still click a disabled page.
-
-## Steps
-
-- [x] **1. Add a live page gate.**
-  New `frontend/src/components/ui/RequirePermission.jsx` reads `usePermission` from
-  `AccountContext` and renders either its children or `<AccessDenied pageName="..."/>`.
-  `frontend/src/routes/index.jsx` wraps each guarded route with the module and `view` action its
-  main API calls require on the server:
-  - Dashboard, Employees, Employee Profile → `employees.view`
-  - Contract of Service, Contract of Service Profile → `contracts.view`
-  - Positions, Positions detail, Position History, Position History detail → `plantilla.view`
-  - History → `system.historyView`
-  - Archive, Trash Bin → any of `employees.view` or `contracts.view` (`checks`)
-  - Settings: Retirement → `settings.retirementView`; Auto Fill → `settings.exportDefaultsView`;
-    Leave Entitlements → `settings.leaveEntitlementsView`.
-
-- [x] **2. Make the refresh bus stop dropping requests.**
-  `RefreshContext.refresh()` now chains runs: a refresh requested while another run is in flight
-  waits for it, then runs its own keys. Updated `frontend/tests/refreshContext.test.mjs`.
-
-- [x] **3. Make `AccountContext.reload()` not drop a call.**
-  Overlapping calls are chained; calls made during an in-flight request share one follow-up run.
-
-- [x] **4. Fix the stale permission copy in `EmployeeProfile.jsx`.**
-  Removed the local `myPermissions` state and mount-time `getMe()`; suspension buttons now use
-  `usePermission("employees", "createSuspension")` / `removeSuspension`.
-
-- [~] **5. Related optional items.**
-  - [x] `AdminRoute` now reads the live account from `AccountContext` instead of a mount-only
-    `getMe()`, so a role change redirects without a reload.
-  - [x] Account profile reloads on window focus/visibility as a fallback if the socket missed an
-    event.
-  - [ ] Hide or disable sidebar entries by permission — **open: needs a UX decision** (hide vs
-    disable, and which module/action maps to each sidebar entry).
-
-- [ ] **6. Verify.**
-  - [x] Run `frontend/tests/permissionGate.test.mjs`, `refreshContext.test.mjs`,
-    `realtimeClient.test.mjs`, `accessDenied.test.mjs`, `accountProfileCache.test.mjs` (all pass).
-  - [x] Add focused tests for the page gate and queued refresh.
-  - [ ] Manual check with two browsers: admin disables `view` while the client is on the page; the
-    page must switch to Access Denied without navigation, and come back when re-enabled.
-
-- [x] **7. Update docs.**
-  Updated `docs/ARCHITECTURE.md`, `docs/FRONTEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`,
-  `docs/CURRENT_STATE.md`, and `docs/CHANGELOG.md`.
+- [ ] **Google sign-in / password-reset links over Tailscale.** `docs/TAILSCALE_GUIDE.md` still lists
+  these as open: password-reset links skip the Tailscale interface and Google OAuth redirect URIs
+  may need the Tailscale address. Needed only if remote Tailscale-only clients use those flows.
+- [ ] **Server connection details visibility.** The section is visible to any signed-in client user
+  and shows local/server IPs. If that is undesired, gate it to admin or collapse details behind
+  "Show details" while keeping the Test connection button.
+- [ ] **Clean-install and uninstall verification.** Test a clean PC with no Tailscale installed
+  (keyed exe), then uninstall: Tailscale should be removed only when the HRIS setup installed it,
+  and the Tailscale policies written by the setup should be cleared.
+- [ ] **Triage pre-existing test failures.** Frontend `npm test` still has unrelated failures
+  (`annualLeaveOverview`, `changePasscodeModal`, `suspensionSectionRestrictions`). No backend/DB
+  changes were made in this Tailscale/client work.
+- [ ] **Commit the current uncommitted scripts and docs** only when explicitly requested; never
+  auto-commit or push.
 
 ## Notes
 
-- The server side is already correct: `backend/middleware/permissions.js` reads effective
-  permissions from the database on every request. This work is client-side.
-- The core cause: the client knows the permission changed, but the open page never used the new
-  permission and never reloaded its data.
-- Dashboard also calls `plantilla.view` endpoints (Organizational Overview); that part still relies
-  on its request error. The page-level gate uses the dashboard's primary `employees.view` guard.
-- The previous TODO list (installer / upgrade hardening, 1.1.5) was replaced by this file on
-  2026-12-20. Its history is in `docs/CHANGELOG.md` and git.
+- Public GitHub client setup is key-free; it never sets the Pro/Enterprise-only policies. Sidecar
+  `tailscale.json` next to the public exe still triggers the keyed install path.
+- `installer/scripts/setup-tailscale.ps1` keyed MSI args: `TS_NOLAUNCH=1 TS_WINUI=0
+  TS_ONBOARDING_FLOW=hide`. Policies: `HKLM\SOFTWARE\Policies\Tailscale` values `HideWindowedUI`
+  (DWORD 1), `OnboardingFlow` (`hide`), `Tailnet` (`required:<CurrentTailnet.StableID>`).
+- Tailscale system policies need Tailscale 1.106.3+ for `HideWindowedUI` (bundled MSI is 1.106.6).

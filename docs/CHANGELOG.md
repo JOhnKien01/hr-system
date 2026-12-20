@@ -1,5 +1,22 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Client setups 1.6.15 rebuilt locally (private keyed + public key-free; public client re-uploaded to v1.6.15)
+
+- **Module:** `installer/scripts/setup-tailscale.ps1`, `installer/scripts/uninstall-tailscale.ps1`; build output (`installer/hris-client.iss` with untracked `installer/config/tailscale-client.json` present for the private build, held aside for the public build and restored afterwards). Docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`, `TAILSCALE_GUIDE.md`. No app, API or schema change; version stays 1.6.15.
+- **Summary:** Both client setups rebuilt with the Tailscale install changes. The private setup embeds the Tailscale auth key (build log packaged `config\tailscale-client.json`) so Tailscale auto-joins on install with no manual sign-in, for **private distribution only** (chat/email/private drive). The public setup is rebuilt key-free. Replaced the key-free client asset on GitHub release `v1.6.15` with the rebuilt setup (server asset unchanged; release notes hash updated); the private keyed setup stays local. In a keyed install the Tailscale sign-in window is now suppressed: MSI gets `TS_NOLAUNCH=1 TS_WINUI=0 TS_ONBOARDING_FLOW=hide`, and `setup-tailscale.ps1` writes `HKLM\SOFTWARE\Policies\Tailscale` (`HideWindowedUI`=1 DWORD, `OnboardingFlow`=`hide`, after join `Tailnet`=`required:<StableID>`) and reloads `tailscale syspolicy`; the classic tray icon stays. Uninstall removes those policy values (and `UnattendedMode`) when HRIS-installed Tailscale is removed. Public key-free setup does not set them.
+  - Private keyed: `installer/output/client/DOTr-HRIS-Client-Setup-1.6.15-private-keyed.exe` — 284,689,576 bytes, `sha256:6699B2BB67718FA2DF70F92D1F2997FDCBEE8FF6E2902A01B87BACAA69C37FD8`, signed `CN=jjcompany`. Do not upload to GitHub; treat as private.
+  - Public key-free (uploaded to GitHub release `v1.6.15`, replacing the earlier asset): `installer/output/client/DOTr-HRIS-Client-Setup-1.6.15.exe` — 284,689,448 bytes, `sha256:7B29334E3AA4040EF4BA111E68531C91A186529C696FB4A360351D1D9EAD207B`, signed `CN=jjcompany`. GitHub asset size/digest verified via API after upload; release notes updated to the new size/hash.
+- **Checks:** Both `npm run installer:build:client` runs passed version, `client-pre`, payload and setup verification; keyed build reported the embedded key config and packaged `config\tailscale-client.json`, public build reported no embedded key; both PowerShell scripts parsed clean; both setups signed `CN=jjcompany` (status `UnknownError` locally - untrusted self-signed root). **Not verified:** installing either rebuilt setup, policy display in Tailscale (`syspolicy list` on an elevated test), or auto-join/device approval on a real tailnet.
+
+## 2026-12-20 - Version 1.6.15 built and published (server + key-free public client setup)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss` (version 1.6.14 → 1.6.15); docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`. No schema or API change.
+- **Summary:** Both setups rebuilt after the client Server connection diagnostics change. `installer/config/tailscale-client.json` was moved aside during the build so the public client setup is key-free (no embedded auth key); the key file is back in place. Versions verified by `check:version`, payload checks passed, both exes signed with `CN=jjcompany` (Windows reports `UnknownError` on this PC because the self-signed root is not trusted here).
+  - `installer/output/server/DOTr-HRIS-Setup-Server-1.6.15.exe` — 454,237,896 bytes, `sha256:41CB15E82463F7AAA76B2F2E1FF92EB904BA67B4839F45DC35EF2DB228CC676B`.
+  - `installer/output/client/DOTr-HRIS-Client-Setup-1.6.15.exe` — 284,688,800 bytes, `sha256:F2A8DD29734DDDD21CF72B303316DE1A25259ECE1D742001A3CDCDD7FDA8E49B` (key-free; a `tailscale.json` next to the exe can still supply a client key at install time).
+- **Published:** GitHub release `v1.6.15` (Latest, tag on `backend` commit `50858742`) — https://github.com/JOhnKien01/hr-system/releases/tag/v1.6.15 — with both assets uploaded (digests match) and plain-language notes (client Server connection section, Test connection, install server first).
+- **Not verified:** installing either setup or a real two-PC LAN/hotspot/Tailscale test.
+
 ## 2026-12-20 - Live updates work again over Tailscale addresses
 
 - **Module:** `backend/utils/origins.js`; tests — `backend/tests/realtime.test.js`; docs — `SECURITY_RULES.md`, `ARCHITECTURE.md`, `PROJECT_KNOWLEDGE.md`.
