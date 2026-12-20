@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Open pages react live to permission and role changes
+
+- **Module:** `frontend/src/components/ui/RequirePermission.jsx` (new), `frontend/src/utils/permissions.js` (new), `frontend/src/hooks/usePermission.js`, `frontend/src/routes/index.jsx`, `frontend/src/routes/adminroute.jsx`, `frontend/src/context/RefreshContext.jsx`, `frontend/src/context/AccountContext.jsx`, `frontend/src/pages/EmployeeProfile.jsx`; tests — `frontend/tests/permissionGate.test.mjs` (new), `frontend/tests/refreshContext.test.mjs`.
+- **Summary:** An already-open page now switches to the Access Denied notice when an admin turns off its view permission, and comes back when the permission is restored, with no navigation. New `RequirePermission` reads live `AccountContext` permissions and wraps each guarded route in `routes/index.jsx` with the module/action its main API enforces (Archive and Trash Bin allow either `employees.view` or `contracts.view`). `RefreshContext.refresh()` now chains requests so a permission event that arrives during another refresh is not dropped, `AccountContext.reload()` chains calls the same way and reloads on window focus/visibility as a fallback, `EmployeeProfile` no longer keeps a stale mount-time permission copy, and `AdminRoute` reads the live account role instead of a mount-only `getMe()`.
+- **Checks:** `node --test` on `permissionGate`, `refreshContext`, `realtimeClient`, `accessDenied`, `accountProfileCache` (all pass); ESLint on the changed files; `npm run build --prefix frontend` passed. **Not verified:** two-browser check with an admin changing another user's permissions while that user is on the page. Sidebar permission filtering was not done.
+
 ## 2026-12-20 - Both setups rebuilt as 1.6.11
 
 - **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss`; docs — `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`.

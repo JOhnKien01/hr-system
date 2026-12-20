@@ -47,7 +47,6 @@ import { toUpperName, upperTextFields, formatSuffix } from "../utils/nameFormat"
 import { formatEmployeeName } from "../utils/display";
 import { previewSignature } from "../utils/employeeSelection";
 import { showError, showSuccess, showWarning } from "../utils/toast";
-import { getMe } from "../api/authApi";
 import {
   exportEmployeePersonalPDF,
   exportEmployeePersonalXLSX,
@@ -217,7 +216,6 @@ export default function EmployeeProfile() {
   // Set only when an active row's Edit action opens the form; null = Add.
   const [editingSuspension, setEditingSuspension] = useState(null);
   const [showRemoveSuspensionForm, setShowRemoveSuspensionForm] = useState(false);
-  const [myPermissions, setMyPermissions] = useState(null);
   // Which promotion flow was launched: "new-position" (Promote
   // button) or "same-position" (dedicated Step Increment button).
   const [promotionMode, setPromotionMode] = useState("new-position");
@@ -314,14 +312,6 @@ const [promoting, setPromoting] = useState(false);
     setShowArchiveConfirm(false);
     setArchiveError(null);
   }, [suspensionRestrictionActive]);
-
-  useEffect(() => {
-    let active = true;
-    getMe().then((me) => {
-      if (active) setMyPermissions(me?.permissions ?? null);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []);
 
   const handleAddServiceRecord = () => {
     setActiveTab("history");
@@ -885,6 +875,8 @@ const [promoting, setPromoting] = useState(false);
   const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contact' | null
   const [savingBox, setSavingBox] = useState(false);
   const canEditEmployee = usePermission("employees", "edit");
+  const canCreateSuspensionPerm = usePermission("employees", "createSuspension");
+  const canRemoveSuspensionPerm = usePermission("employees", "removeSuspension");
   const [personalDraft, setPersonalDraft] = useState(null);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
@@ -1963,8 +1955,8 @@ const [promoting, setPromoting] = useState(false);
             setEditingSuspension(null);
             setShowSuspensionForm(true);
           }}
-          canCreateSuspension={myPermissions ? myPermissions.employees?.createSuspension !== false : true}
-          canRemoveSuspension={myPermissions ? myPermissions.employees?.removeSuspension !== false : true}
+          canCreateSuspension={canCreateSuspensionPerm}
+          canRemoveSuspension={canRemoveSuspensionPerm}
           hasActiveSuspension={Boolean(activeSuspension)}
           suspensionActive={suspensionRestrictionActive}
           onRemoveSuspension={() => setShowRemoveSuspensionForm(true)}
