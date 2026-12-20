@@ -37,6 +37,8 @@ Two consequences that every future change must preserve:
 
 Client machines run the same build in **client mode** (`HRIS_SERVER_URL`, or UDP auto-discovery on
 port 41234) and skip the backend entirely — see [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md) § Client Mode.
+When Tailscale is added as a private network path, keep the hotspot/LAN broadcast and client
+discovery as the fallback — see [TAILSCALE_GUIDE.md](TAILSCALE_GUIDE.md).
 
 ## 2. What exists (file map)
 

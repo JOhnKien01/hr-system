@@ -200,6 +200,7 @@ These commands start the **development** stack only. The installed app, the `HRI
 | [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md) | API routes, validation, error conventions |
 | [docs/FRONTEND_GUIDE.md](docs/FRONTEND_GUIDE.md) | Routing, state, API layer, forms, testing |
 | [docs/SECURITY_RULES.md](docs/SECURITY_RULES.md) | Auth, secrets, database safety |
+| [docs/TAILSCALE_GUIDE.md](docs/TAILSCALE_GUIDE.md) | Planned Tailscale private-network path; keep hotspot/discovery as fallback |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Required task workflow for AI agents |
 | [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (e.g. certificate history delete) |
 
