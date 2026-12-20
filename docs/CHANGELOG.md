@@ -20,6 +20,23 @@
 - **Summary:** The client setup no longer embeds a Tailscale auth key. `StageTailscaleConfig` copies an optional `tailscale.json` placed next to `DOTr-HRIS-Client-Setup-<version>.exe` into `{app}\config\tailscale.json` at install time; `setup-tailscale.ps1` joins the tailnet and deletes that copy. One public client exe now works for every PC, and the key stays a separate private file that can be rotated without a rebuild. `verify-build.js client-pre` fails if the ISS embeds a key config and checks the `{src}\tailscale.json` source. Removed the untracked `installer/config/tailscale-client.json` placeholder.
 - **Checks:** ISCC compiled `hris-client.iss` to a temp output folder (exit 0); `node installer/verify-build.js client-pre` passed. **Not verified:** a real client install with `tailscale.json` next to the setup exe, and a real tailnet auto-join; the client setup was not rebuilt or republished in this change.
 
+## 2026-12-20 - History "What happened" shows a full sentence
+
+- **Module:** `frontend/src/pages/History.jsx`.
+- **Summary:** The expanded record's "What happened" text used the raw stored detail value. For created records that value is only the employee name, so the panel repeated "DEMO DEMO". It now shows the event's full description when the stored value is just the name, the field list, or text already in the description. Useful stored notes (removal reason, suspension period) stay.
+- **Checks:** `npm run build --prefix frontend` passed. **Not verified:** not viewed in a browser.
+
+## 2026-12-20 - Google sign-in window cannot minimize on the desktop
+
+- **Module:** `desktop/main.js`.
+- **Summary:** The Google sign-in window is a child of the app. Minimizing it on Windows left a small stray window bar instead of a normal taskbar entry. The window is now non-minimizable and non-maximizable, and a minimize event restores it immediately.
+- **Checks:** `node --check desktop/main.js`. **Not verified:** not run in a packaged or Electron dev window.
+
+## 2026-12-20 - Closed or updated desktop app no longer blocks the next sign-in
+
+- **Module:** `backend/utils/sessionStore.js`, `backend/utils/realtime.js`, `backend/middleware/auth.js`; tests — `backend/tests/realtime.test.js`, `backend/tests/googleLoginTakeover.test.js`, `backend/tests/auditAttribution.test.js`, `backend/tests/passwordChangeOtp.test.js`; docs — `SECURITY_RULES.md`.
+- **Summary:** A desktop app closed without signing out (including a forced close during an update) left `users.current_session_id` blocking the next login with `ALREADY_LOGGED_IN`. The realtime hub now reports whether the tracked session still has an open WebSocket, and login / the Google callback release a session with no live connection instead of asking for takeover. A connected session still returns 409; if the hub was never attached the old blocking rule stays. No schema or API contract change.
+- **Checks:** `node --check` on the changed backend files; `node --test backend/tests/realtime.test.js backend/tests/googleLoginTakeover.test.js`. **Not verified:** DB-backed login/takeover test and a real closed-app/update cycle (no backend env files in this checkout).
 ## 2026-12-20 - Client setup bundles Tailscale; version 1.6.13
 
 - **Module:** `installer/hris-client.iss`, `installer/verify-build.js`, `.gitignore`, `desktop/connect.html`, `package.json`, `package-lock.json`, `installer/hris.iss`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
