@@ -363,7 +363,7 @@ export default function Sidebar({ isOpen, onToggle }) {
                     <span className="sb-item__icon">
                       <Shield size={24} aria-hidden />
                     </span>
-                    <span className="sb-item__label sb-fade">Admin</span>
+                    <span className="sb-item__label sb-fade">Roles &amp; Permissions</span>
                   </Link>
                 )}
               </div>

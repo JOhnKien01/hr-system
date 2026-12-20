@@ -429,6 +429,66 @@
   margin-top: 1px;
 }
 
+/* ── VERIFICATION (application lock) ───────────────────── */
+
+/* Separates the passcode proof from the action description above it, so the
+   user can clearly tell the destructive action apart from the identity check. */
+.trash-cleanup-verification {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin: 16px 0 8px;
+  padding: 16px 0 0;
+
+  border-top: 1px solid var(--border-color, #e5e7eb);
+
+  color: var(--text-secondary, #6b7280);
+  font-family: var(--font-family-base);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.trash-cleanup-verification {
+  justify-content: center;
+}
+
+.trash-cleanup-dialog .security-passcode-field {
+  gap: 2px;
+}
+
+.trash-cleanup-dialog .security-passcode-field > label {
+  margin-left: 0;
+}
+
+.trash-cleanup-dialog .pin-input-group .security-passcode-input-icon {
+  margin-left: 0;
+}
+
+.trash-cleanup-dialog .pin-input-group {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin: 0;
+}
+
+.trash-cleanup-dialog .pin-boxes {
+  flex: 0 0 auto;
+}
+
+.trash-cleanup-dialog .trash-cleanup-actions {
+  justify-content: center;
+}
+
+.trash-cleanup-verification svg {
+  color: var(--text-secondary, #6b7280);
+  flex-shrink: 0;
+}
+
 /* The Security Passcode field itself lives in SecurityPasscodeField, shared
    by the Clean up, individual-delete, and bulk-delete dialogs. */
 

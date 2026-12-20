@@ -35,6 +35,7 @@ test("settings groups match the intended purpose and order", () => {
   assert.deepEqual(items, [
     ["display", "Appearance & Preferences"],
     ["about", "About"],
+    ["account", "Account"],
     ["security", "Security"],
     ["backup-recovery", "Backup & Restore"],
     ["leave-entitlements", "Leave Entitlements"],

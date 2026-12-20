@@ -16,6 +16,7 @@ import ProfileSetting from "../pages/ProfileSetting";
 import SettingsPage from "../pages/SettingsPage";
 import NotificationCenterPage from "../pages/NotificationCenterPage";
 import SettingsSecurity from "../pages/SettingsSecurity";
+import SettingsAccount from "../pages/SettingsAccount";
 import SettingsAbout from "../pages/SettingsAbout";
 import SettingsConfiguration from "../pages/SettingsConfiguration";
 import SettingsRetirement from "../pages/SettingsRetirement";
@@ -266,6 +267,10 @@ export const router = createBrowserRouter([
               {
                 path: "display",
                 element: <DisplaySettings />,
+              },
+              {
+                path: "account",
+                element: <SettingsAccount />,
               },
               {
                 path: "security",

@@ -291,7 +291,11 @@ export default function ProfileSetting() {
           </h3>
 
                     <p className="profile-summary-role">
-            {account.role || ""}
+            {account?.role === "admin"
+              ? "Administrator"
+              : account?.role === "user"
+                ? "User"
+                : account?.role || ""}
           </p>
 
           <div className="profile-summary-divider" />

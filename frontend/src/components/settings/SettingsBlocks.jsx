@@ -77,7 +77,10 @@ export function SettingsNotice({ tone = "info", children }) {
   );
 }
 
-export function SettingsSaveBar({ title = "Unsaved changes", hint, children }) {
+export function SettingsSaveBar({ title = "Unsaved changes", hint, dirty, children }) {
+  // Hide the bar entirely when there are no pending changes, so it only
+  // appears while the user has something to save or discard.
+  if (dirty === false) return null;
   return (
     <div className="settings-save-bar">
       <div className="settings-save-bar-text">

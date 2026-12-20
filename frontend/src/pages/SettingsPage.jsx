@@ -5,6 +5,7 @@ import {
   Palette,
   ShieldCheck,
   Lock,
+  User,
   CalendarClock,
   CalendarDays,
   Info,
@@ -28,6 +29,7 @@ const CATEGORY_GROUPS = [
   {
     label: "Account & Security",
     items: [
+      { key: "account", label: "Account", Icon: User, available: true },
       { key: "security", label: "Security", Icon: ShieldCheck, available: true },
     ],
   },
@@ -76,11 +78,13 @@ export default function SettingsPage() {
       <div className="page-shell settings-page">
         <div className="settings-layout">
           <nav className="settings-nav" aria-label="Settings categories">
-            {CATEGORY_GROUPS.map((group) => (
+            {CATEGORY_GROUPS.map((group) => {
+              const visibleItems = group.items.filter((item) => isAdmin || !ADMIN_ONLY_KEYS.has(item.key));
+              if (visibleItems.length === 0) return null;
+              return (
               <div key={group.label} className="settings-nav-group">
                 <div className="settings-nav-group-label">{group.label}</div>
-                {group.items
-                  .filter((item) => isAdmin || !ADMIN_ONLY_KEYS.has(item.key))
+                {visibleItems
                   .map(({ key, label, Icon, available }) => {
                     const isActive = active === key;
                     return (
@@ -99,7 +103,8 @@ export default function SettingsPage() {
                     );
                   })}
               </div>
-            ))}
+              );
+            })}
           </nav>
 
           <div className="settings-content">

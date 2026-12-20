@@ -158,6 +158,7 @@ export default function SettingsLeaveEntitlements() {
 
       <SettingsSaveBar
         title={isDirty ? "Unsaved changes" : "All changes saved"}
+        dirty={isDirty}
         hint="Your changes apply after saving."
       >
         <SaveButton
