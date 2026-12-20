@@ -6,7 +6,8 @@ const { rateLimit } = require('express-rate-limit');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { sendVerificationPin, sendResetEmail } = require('../utils/mailer');
-const { destroyUserSessions, hasActiveSession, setUserCurrentSession, clearUserCurrentSession } = require('../utils/sessionStore');
+const { destroyUserSessions, getActiveSessionId, setUserCurrentSession, clearUserCurrentSession } = require('../utils/sessionStore');
+const { getSessionConnectionState } = require('../utils/realtime');
 const { logSystemEvent } = require('../utils/auditLogger');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { withResolvedAvatarFields, normalizePictureUrl, resolveEffectivePicture } = require('../utils/avatar');
@@ -919,13 +920,16 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     user = await claimAdminOnFreshInstall(user);
 
-    if (await hasActiveSession(user.id)) {
-      // The single-session rule can outlive the device that held the session
-      // (crash, force shutdown, closed laptop): the logout route never ran, so
-      // the tracked id keeps blocking until the session row expires. An
-      // explicit `takeOver` (only reachable after the password above matched)
-      // revokes that session and signs this device in instead.
-      if (req.body?.takeOver !== true) {
+    const activeSessionId = await getActiveSessionId(user.id);
+    if (activeSessionId) {
+      // A tracked session with no live app socket is abandoned: the desktop
+      // app was closed or force-closed during an update, so its logout never
+      // ran. Release it instead of making the user confirm a takeover.
+      // 'unknown' (realtime hub not attached) keeps the old blocking rule.
+      const connection = getSessionConnectionState(activeSessionId);
+      const abandoned = connection === 'disconnected';
+
+      if (!abandoned && req.body?.takeOver !== true) {
         return res.status(409).json({
           error: 'This account is already signed in on another device. Sign out there first, or sign out that device and continue here.',
           code: 'ALREADY_LOGGED_IN',
@@ -934,7 +938,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
       await destroyUserSessions(user.id);
       await clearUserCurrentSession(user.id);
-      log.warn('login_takeover', { id: user.id });
+      log.warn(abandoned ? 'login_released_abandoned_session' : 'login_takeover', { id: user.id });
     }
 
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
@@ -1338,14 +1342,18 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
     if (!user || user.status !== 'active') return redirectFail('account_disabled');
     user = await claimAdminOnFreshInstall(user);
 
-    if (await hasActiveSession(user.id)) {
+    const activeSessionId = await getActiveSessionId(user.id);
+    if (activeSessionId) {
       // Same stale-session recovery as the password form: Google has just
       // verified the account holder (email + verified address), and the flag
-      // only exists in a state record this server created.
-      if (!saved?.takeOver) return redirectFail('already_logged_in');
+      // only exists in a state record this server created. An abandoned
+      // session (closed/updated device, no live socket) needs no flag.
+      const connection = getSessionConnectionState(activeSessionId);
+      const abandoned = connection === 'disconnected';
+      if (!abandoned && !saved?.takeOver) return redirectFail('already_logged_in');
       await destroyUserSessions(user.id);
       await clearUserCurrentSession(user.id);
-      log.warn('google_login_takeover', { id: user.id });
+      log.warn(abandoned ? 'google_login_released_abandoned_session' : 'google_login_takeover', { id: user.id });
     }
 
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);

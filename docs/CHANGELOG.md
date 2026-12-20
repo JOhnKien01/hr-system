@@ -1,5 +1,11 @@
 # Implementation History (Changelog)
 
+## 2026-12-20 - Closed or updated desktop app no longer blocks the next sign-in
+
+- **Module:** `backend/utils/sessionStore.js`, `backend/utils/realtime.js`, `backend/middleware/auth.js`; tests — `backend/tests/realtime.test.js`, `backend/tests/googleLoginTakeover.test.js`, `backend/tests/auditAttribution.test.js`, `backend/tests/passwordChangeOtp.test.js`; docs — `SECURITY_RULES.md`.
+- **Summary:** A desktop app closed without signing out (including a forced close during an update) left `users.current_session_id` blocking the next login with `ALREADY_LOGGED_IN`. The realtime hub now reports whether the tracked session still has an open WebSocket, and login / the Google callback release a session with no live connection instead of asking for takeover. A connected session still returns 409; if the hub was never attached the old blocking rule stays. No schema or API contract change.
+- **Checks:** `node --check` on the changed backend files; `node --test backend/tests/realtime.test.js backend/tests/googleLoginTakeover.test.js`. **Not verified:** DB-backed login/takeover test and a real closed-app/update cycle (no backend env files in this checkout).
+
 ## 2026-12-20 - Server setup bundles and installs Tailscale
 
 - **Module:** `installer/hris.iss`, `installer/verify-build.js`, `installer/scripts/setup-tailscale.ps1` (new), `installer/scripts/uninstall-tailscale.ps1` (new), `installer/scripts/check-install.ps1`, `.gitignore`; docs — `TAILSCALE_GUIDE.md`, `BUILD_GUIDE.md`, `DEPLOYMENT_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
