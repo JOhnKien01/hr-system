@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react
 import { Filter, X } from "lucide-react";
 import FilterDropdown from "../ui/FilterDropdown";
 import SearchBar from "../ui/SearchBar";
+import TagDot from "../tags/TagDot";
 import useDropdown from "../../hooks/useDropdown";
 import "../../styles/components/EmployeeToolbar.css";
 
@@ -73,6 +74,9 @@ export default function EmployeeToolbar({
   setSuspension,
   serviceRecord,
   setServiceRecord,
+  tagFilter = [],
+  setTagFilter = () => {},
+  tagOptions = [],
   dateAdded = [],
   setDateAdded = () => {},
   operatingUnitOptions = [],
@@ -86,6 +90,11 @@ export default function EmployeeToolbar({
   const civilStatusArr = toArray(civilStatus);
   const suspArr = toArray(suspension);
   const srArr = toArray(serviceRecord);
+  const tagArr = toArray(tagFilter).map(String);
+  const tagLabel = (id) => {
+    const found = tagOptions.find((tag) => String(tag.tag_id) === String(id));
+    return found ? found.name : `Tag #${id}`;
+  };
 
   const [advancedOpen, setAdvancedOpen] = useDropdown();
   const [advancedSearch, setAdvancedSearch] = useState("");
@@ -133,6 +142,11 @@ export default function EmployeeToolbar({
       label: `Service Record: ${v === "with_service_record" ? "With Service Record" : "No Service Record Yet"}`,
       clear: () => setServiceRecord((prev) => (Array.isArray(prev) ? prev : (prev ? [prev] : [])).filter((x) => x !== v)),
     })),
+    ...tagArr.map((v) => ({
+      key: `tag:${v}`,
+      label: `Tag: ${tagLabel(v)}`,
+      clear: () => setTagFilter((prev) => toArray(prev).map(String).filter((x) => x !== v)),
+    })),
     dateAdded.length > 0 && {
       key: "dateAdded",
       label: `Date Added: ${dateAdded.map((v) => (v === "newest" ? "Newest" : v === "oldest" ? "Oldest" : v.replace(/_/g, " "))).join(", ")}`,
@@ -152,6 +166,7 @@ export default function EmployeeToolbar({
     setCivilStatus([]);
     setSuspension([]);
     setServiceRecord([]);
+    setTagFilter([]);
     setDateAdded([]);
   }
 
@@ -196,6 +211,8 @@ export default function EmployeeToolbar({
   function resetAdvanced() {
     setEnabledFilters(new Set());
     setDraft({ ...EMPTY_DRAFT });
+    // Tags are not part of the draft (they apply at once), so clear them here.
+    setTagFilter([]);
   }
 
   function setDraftField(field, value) {
@@ -435,6 +452,34 @@ export default function EmployeeToolbar({
 
           <div className="employees-advanced-body">
 
+            {tagOptions.length > 0 && (
+              <div className="employees-advanced-group">
+                <div className="employees-advanced-group-title">Tags</div>
+                <div className="employees-advanced-options">
+                  {tagOptions.map((tag) => {
+                    const value = String(tag.tag_id);
+                    const checked = tagArr.includes(value);
+                    return (
+                      <label key={tag.tag_id} className="employees-advanced-option">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setTagFilter((prev) => {
+                              const arr = toArray(prev).map(String);
+                              if (e.target.checked) return arr.includes(value) ? arr : [...arr, value];
+                              return arr.filter((v) => v !== value);
+                            })
+                          }
+                        />
+                        <TagDot color={tag.color} size={8} />
+                        <span>{tag.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="employees-advanced-group">
               <div className="employees-advanced-group-title">Date Added</div>
               <div className="employees-advanced-options">

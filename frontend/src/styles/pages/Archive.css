@@ -733,6 +733,9 @@
 
   white-space: nowrap;
 
+  /* Match the Delete pill beside it: both sit on the cell's vertical centre. */
+  vertical-align: middle;
+
   cursor: pointer;
 
   transition:

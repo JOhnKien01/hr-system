@@ -123,6 +123,34 @@
    ROW NUMBER next to the checkbox
 ========================================== */
 
+/* Row select circles and row numbers stay hidden until the table has a
+   selection (or the row is hovered / focused). The header Select All stays
+   visible, so the first click can select all rows and reveal them. */
+.service-table tbody .service-select-wrap,
+.service-table tbody td.service-select-cell > .service-row-number {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.service-table.has-selection tbody .service-select-wrap,
+.service-table.has-selection tbody td.service-select-cell > .service-row-number,
+.service-table tbody tr:hover .service-select-wrap,
+.service-table tbody tr:hover td.service-select-cell > .service-row-number,
+.service-table tbody tr:focus-within .service-select-wrap,
+.service-table tbody tr:focus-within td.service-select-cell > .service-row-number {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (hover: none) {
+    .service-table tbody .service-select-wrap,
+    .service-table tbody td.service-select-cell > .service-row-number {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
 .service-select-wrap {
     position: relative;
     display: block;

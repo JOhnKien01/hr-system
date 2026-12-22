@@ -14,6 +14,8 @@ import {
   philippineToday,
 } from "../../utils/contractExpiration";
 
+import TagDots from "../tags/TagDots";
+import useContextMenuDismiss from "../../hooks/useContextMenuDismiss";
 import EmptyState from "../ui/EmptyState";
 import LoadStateMessage from "../ui/LoadStateMessage";
 import CheckboxCheckIcon from "../ui/CheckboxCheckIcon";
@@ -45,6 +47,9 @@ export default function ContractServiceTable({
     onLoadMore = null,
     loadingMore = false,
     listState = null,
+    canViewTags = false,
+    canAssignTags = false,
+    onTagOpen,
 }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -55,6 +60,10 @@ export default function ContractServiceTable({
 
     const [contextMenu, setContextMenu] = useState(null);
     const contextMenuRef = useRef(null);
+
+    useContextMenuDismiss(Boolean(contextMenu), contextMenuRef, () =>
+        setContextMenu(null),
+    );
 
     const handleContextMenu = (event, employee) => {
         event.preventDefault();
@@ -180,6 +189,7 @@ export default function ContractServiceTable({
         1 + // Date Hired
         (isArchive || isTrash ? 2 : 1) + // Date of Separation + state date | End of Contract
   (isArchive || isTrash ? 0 : 1) + // Employment Status (active only)
+  (!isArchive && !isTrash && canViewTags ? 1 : 0) + // Tags (active only)
   1; // Action
 
     // =====================================================
@@ -276,16 +286,18 @@ export default function ContractServiceTable({
 
                 <table
                     className={
-                        isArchive
+                        (isArchive
                             ? "contract-service-table contract-service-table-archive"
                             : isTrash
                               ? "contract-service-table contract-service-table-trash"
-                              : "contract-service-table"
+                              : "contract-service-table") +
+                        (selectedIds?.size ? " has-selection" : "")
                     }
                 >
 
                     <colgroup>
                         {showSelection && <col className="col-select" />}
+                        {!isArchive && !isTrash && canViewTags && <col className="col-tags" />}
                         <col className="col-name" />
                         {!isArchive && !isTrash && <col className="col-position" />}
                         {(isArchive || isTrash) && <col className="col-type" />}
@@ -319,11 +331,19 @@ export default function ContractServiceTable({
                                 </th>
                             )}
 
+                            {!isArchive && !isTrash && canViewTags && (
+                                <th className="contract-tags-header">
+                                    <span className="employee-th-content">
+                                        <span className="employee-th-label">Tags</span>
+                                    </span>
+                                </th>
+                            )}
+
                             {/* Sorted through the name modes (no separate
                                 full-name sort). Same header order as the
-                                Plantilla Employees table: name first, then
-                                position and dates, with Sex right before
-                                status. */}
+                                Plantilla Employees table: tags first, then
+                                name, position and dates, with Sex right
+                                before status. */}
                             {renderHeader("Employee Name", "last_name")}
 
                             {!isArchive && !isTrash && (
@@ -427,6 +447,23 @@ export default function ContractServiceTable({
 
                         </div>
 
+                    </td>
+                )}
+
+                {!isArchive && !isTrash && canViewTags && (
+                    <td className="contract-tags-cell">
+                        <span
+                            className="tag-cell-wrap"
+                            onClick={(event) => event.stopPropagation()}
+                            onContextMenu={(event) => event.stopPropagation()}
+                        >
+                            <TagDots
+                                tags={employee.tags || []}
+                                canAssign={canAssignTags}
+                                recordLabel={employee.full_name || "contract"}
+                                onOpen={(rect) => onTagOpen?.(employee, rect)}
+                            />
+                        </span>
                     </td>
                 )}
 

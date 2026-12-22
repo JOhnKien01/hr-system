@@ -40,7 +40,7 @@ async function extractError(response) {
 // the rows already downloaded by this browser.
 //
 // `filters` carries the Filters-panel facets (`operatingUnit`, `status`,
-// `placeOfAssignment`, `sex`, `suspension`, `serviceRecord`, `dateAdded`) and
+// `placeOfAssignment`, `sex`, `suspension`, `serviceRecord`, `tags`, `dateAdded`) and
 // is applied server-side for the same reason: the list is paginated, so
 // filtering in the browser would only filter the loaded page. Each value may
 // be a string or an array of strings; multi-selects are sent comma-joined.

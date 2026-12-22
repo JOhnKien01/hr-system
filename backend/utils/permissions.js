@@ -49,6 +49,14 @@ const MODULES = {
       { label: 'Archive & Trash Bin', description: 'Archive, restore, move to Trash, and permanently delete contract records.', actions: ['archive', 'restore', 'delete'] },
     ],
   },
+  tags: {
+    label: 'Employee Tags',
+    description: 'Create tags, apply them to Plantilla Employee and COS/JO records, and manage the shared tag list.',
+    actions: ['view', 'create', 'assign', 'edit', 'delete'],
+    pages: [
+      { label: 'Employee Tags', description: 'View the tag list and picker, create and apply tags to records, rename or recolor tags, and delete tags.', actions: ['view', 'create', 'assign', 'edit', 'delete'] },
+    ],
+  },
   leave: {
     label: 'Leave Management',
     description: 'Manage leave applications and leave records.',
@@ -98,10 +106,22 @@ const ROLES = {
   user: { label: 'User', description: 'Standard user account.' },
 };
 
-// Role -> module -> access level.
+// Role -> module -> access level (a level name, or an action -> boolean map
+// for a role whose default is not one of the named levels).
 const ROLE_LEVELS = {
-  admin: { dashboard: 'full', employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
-  user: { dashboard: 'full', employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
+  admin: { dashboard: 'full', employees: 'full', contracts: 'full', tags: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
+  // Standard users can create and apply tags; renaming/recoloring/deleting the
+  // shared tag list stays with admins unless an admin grants it per user.
+  user: {
+    dashboard: 'full',
+    employees: 'full',
+    contracts: 'full',
+    tags: { view: true, create: true, assign: true, edit: false, delete: false },
+    leave: 'full',
+    plantilla: 'full',
+    system: 'full',
+    settings: 'full',
+  },
 };
 
 function levelActions(module, level) {
@@ -139,7 +159,13 @@ function defaultPermissions(role) {
   const levels = ROLE_LEVELS[role] || ROLE_LEVELS.user || {};
   const result = {};
   for (const module of Object.keys(MODULES)) {
-    result[module] = levelActions(module, levels[module] || 'viewer');
+    const level = levels[module] || 'viewer';
+    if (level && typeof level === 'object') {
+      const actions = MODULES[module].actions;
+      result[module] = Object.fromEntries(actions.map((a) => [a, Boolean(level[a])]));
+    } else {
+      result[module] = levelActions(module, level);
+    }
   }
   // Admins always full access.
   if (role === 'admin') {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import usePermission from "../hooks/usePermission";
+import useContextMenuDismiss from "../hooks/useContextMenuDismiss";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -222,6 +223,10 @@ export default function ContractServiceProfile() {
   const [historyEditValues, setHistoryEditValues] = useState(null);
   const [savingHistory, setSavingHistory] = useState(false);
   const historyMenuRef = useRef(null);
+
+  useContextMenuDismiss(Boolean(historyMenu), historyMenuRef, () =>
+    setHistoryMenu(null),
+  );
   // Contract-record writes require the Application Lock credentials first.
   // The passcode is held only while a delete confirmation is pending.
   const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
@@ -1450,6 +1455,13 @@ export default function ContractServiceProfile() {
           }
           actionsDisabled={Boolean(editingBox)}
           historical={isHistorical}
+          tags={employee.tags || []}
+          personnelId={employee.employee_id ?? employee.personnel_id}
+          onTagsChange={(nextTags) =>
+            setEmployee((previous) =>
+              previous ? { ...previous, tags: nextTags } : previous,
+            )
+          }
           onGenerateCertificate={handleGenerateCertificate}
           onOpenExport={() => setShowExportPreview(true)}
           onManageContract={() => setShowManageContract(true)}

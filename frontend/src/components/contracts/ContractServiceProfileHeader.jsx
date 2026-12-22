@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import usePermission from "../../hooks/usePermission";
+import TagChips from "../tags/TagChips";
 
 // Contract profile header rebuilt on the employee ProfileHeader pattern:
 // folder-tab back button on the card's top-right edge, avatar + name on
@@ -29,6 +30,9 @@ export default function ContractServiceProfileHeader({
   onArchive,
   onDelete,
   onBack,
+  tags = [],
+  personnelId = null,
+  onTagsChange,
   backLabel = "Back to Contract of Service",
   // Archived/trashed contract records only offer read-only actions.
   historical = false,
@@ -126,6 +130,17 @@ export default function ContractServiceProfileHeader({
             )}
           </div>
         </div>
+
+        {personnelId && (
+          <div className="profile-header-tags">
+            <TagChips
+              tags={tags}
+              personnelId={personnelId}
+              onChange={onTagsChange}
+              readOnly={historical}
+            />
+          </div>
+        )}
 
         <div className="profile-right">
           {/* Same shape as the employee profile header:

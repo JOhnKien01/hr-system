@@ -18,6 +18,7 @@ import {
 import { PROFILE_EXPORT_OPTIONS } from "../../utils/employeeExport";
 import useDropdown from "../../hooks/useDropdown";
 import usePermission from "../../hooks/usePermission";
+import TagChips from "../tags/TagChips";
 
 const SUSPENSION_ACTION_MESSAGE =
   "Action unavailable: This employee is currently under suspension.";
@@ -124,6 +125,7 @@ export default function ProfileHeader({
   onOpenExport,
   onGenerateCertificate,
   onArchive,
+  onTagsChange,
   onSuspension,
   onRemoveSuspension,
   canCreateSuspension = true,
@@ -322,6 +324,17 @@ export default function ProfileHeader({
             </div>
           </div>
         </div>
+
+        {employee?.id && (
+          <div className="profile-header-tags">
+            <TagChips
+              tags={employee.tags || []}
+              personnelId={employee.id}
+              onChange={onTagsChange}
+              readOnly={historical}
+            />
+          </div>
+        )}
 
         <div className="profile-right">
           <div className="profile-actions-grid">

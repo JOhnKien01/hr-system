@@ -12,6 +12,9 @@ import { useRegisterRefresh } from "../context/RefreshContext";
 import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import BulkActionBar from "../components/ui/BulkActionBar";
+import TagDots from "../components/tags/TagDots";
+import TagPicker from "../components/tags/TagPicker";
+import { useTags } from "../context/tags";
 import EmptyStateLabel from "../components/ui/EmptyStateLabel";
 import {
   getEmploymentStatusDisplay,
@@ -28,7 +31,7 @@ import { buildExportCategories } from "../utils/exportCategories";
 import { previewSignature } from "../utils/employeeSelection";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 
-import { Archive, Trash2 } from "lucide-react";
+import { Archive, Tag, Trash2 } from "lucide-react";
 
 import {
   getAllEmployees,
@@ -183,6 +186,8 @@ export default function EmployeesPage() {
   const [serviceRecord, setServiceRecord] = useState(() => readList("serviceRecord"));
 
   const [dateAdded, setDateAdded] = useState(() => readList("dateAdded"));
+  // Tag filter: record ids must carry ALL selected tags (server-side filter).
+  const [tagFilter, setTagFilter] = useState(() => readList("tags"));
 
   const [sortConfig, setSortConfig] = useState(() => {
     const s = initialParams.get("sort");
@@ -203,9 +208,11 @@ export default function EmployeesPage() {
       civilStatus,
       suspension,
       serviceRecord,
+      // The API and the server filter read the tag ids from the `tags` key.
+      tags: tagFilter,
       dateAdded: dateAdded.filter((value) => value !== "newest" && value !== "oldest"),
     }),
-    [operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, dateAdded],
+    [operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, tagFilter, dateAdded],
   );
 
   const [employees, setEmployees] = useState([]);
@@ -242,6 +249,7 @@ export default function EmployeesPage() {
     if (civilStatus.length) params.set("civilStatus", civilStatus.join(","));
     if (suspension.length) params.set("suspension", suspension.join(","));
     if (serviceRecord.length) params.set("serviceRecord", serviceRecord.join(","));
+    if (tagFilter.length) params.set("tags", tagFilter.join(","));
     if (dateAdded.length) params.set("dateAdded", dateAdded.join(","));
     if (sortConfig.key) params.set("sort", `${sortConfig.key}:${sortConfig.direction}`);
     const searchStr = params.toString();
@@ -252,7 +260,7 @@ export default function EmployeesPage() {
     } catch {
       /* ignore */
     }
-  }, [search, operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, dateAdded, sortConfig, setSearchParams]);
+  }, [search, operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, tagFilter, dateAdded, sortConfig, setSearchParams]);
 
   // Sort state as plain strings: the re-query effect below depends on the
   // collapsed key (not a fresh object identity every render), and the loader
@@ -301,6 +309,15 @@ export default function EmployeesPage() {
   const [statusOptions, setStatusOptions] = useState([]);
 
   const [placeOfAssignmentOptions, setPlaceOfAssignmentOptions] = useState([]);
+
+  // Personnel tags: shared tag list + the open row/bulk picker.
+  const {
+    tags: allTags,
+    listVersion,
+    canView: canViewTags,
+    canAssign: canAssignTags,
+  } = useTags();
+  const [tagPicker, setTagPicker] = useState(null);
 
   // ==========================================
   // LOAD EMPLOYEES
@@ -401,6 +418,14 @@ export default function EmployeesPage() {
   // call the current closure (and current debounced term) without re-running
   // their effects on every render.
   const fetchEmployeesRef = useRef(fetchEmployees);
+
+  // A tag rename or delete changes what the rows show; re-read them quietly.
+  const tagVersionRef = useRef(listVersion);
+  useEffect(() => {
+    if (tagVersionRef.current === listVersion) return;
+    tagVersionRef.current = listVersion;
+    fetchEmployeesRef.current(() => false, { silent: true });
+  }, [listVersion]);
   useEffect(() => {
     fetchEmployeesRef.current = fetchEmployees;
   });
@@ -430,6 +455,7 @@ export default function EmployeesPage() {
         activeFilters.civilStatus,
         activeFilters.suspension,
         activeFilters.serviceRecord,
+        activeFilters.tags,
         activeFilters.dateAdded,
       ]
         .map((values) => values.join("\u0001"))
@@ -808,6 +834,86 @@ export default function EmployeesPage() {
       },
     },
   ];
+
+  // Tags cell column: rendered only when the signed-in user can view tags.
+  if (canViewTags) {
+    columns.unshift({
+      key: "tags",
+      label: "Tags",
+      render: (employee) => (
+        <span
+          className="tag-cell-wrap"
+          onClick={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.stopPropagation()}
+        >
+          <TagDots
+            tags={employee.tags || []}
+            canAssign={canAssignTags}
+            recordLabel={employee.full_name || "employee"}
+            onOpen={(rect) =>
+              setTagPicker({
+                ids: [employee.employee_id],
+                anchorRect: rect,
+              })
+            }
+          />
+        </span>
+      ),
+    });
+  }
+
+  // Keep the picker checkboxes in sync with the rows: for a bulk selection a
+  // tag is checked only when EVERY selected record has it.
+  const pickerSelectedTagIds = useMemo(() => {
+    const idSet = new Set((tagPicker?.ids || []).map(Number));
+    if (!idSet.size) return [];
+    const rows = employees.filter((employee) => idSet.has(Number(employee.employee_id)));
+    if (!rows.length) return [];
+    let common = new Set((rows[0].tags || []).map((tag) => Number(tag.tag_id)));
+    for (const row of rows.slice(1)) {
+      const rowSet = new Set((row.tags || []).map((tag) => Number(tag.tag_id)));
+      common = new Set([...common].filter((id) => rowSet.has(id)));
+    }
+    return [...common];
+  }, [tagPicker, employees]);
+
+  // Row tags always read A-Z (case-insensitive), like the shared tag list.
+  const sortTagsByName = (list) =>
+    [...list].sort(
+      (a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          sensitivity: "base",
+        }) || Number(a.tag_id) - Number(b.tag_id),
+    );
+
+  const handleTagChanged = useCallback((personnelIds, tag, assigned) => {
+    const idSet = new Set((personnelIds || []).map(Number));
+    if (!idSet.size || !tag) return;
+    setEmployees((previous) =>
+      previous.map((employee) => {
+        if (!idSet.has(Number(employee.employee_id))) return employee;
+        const current = Array.isArray(employee.tags) ? employee.tags : [];
+        if (assigned) {
+          if (current.some((item) => Number(item.tag_id) === Number(tag.tag_id))) return employee;
+          return { ...employee, tags: sortTagsByName([...current, tag]) };
+        }
+        return {
+          ...employee,
+          tags: current.filter((item) => Number(item.tag_id) !== Number(tag.tag_id)),
+        };
+      }),
+    );
+  }, []);
+
+  const openBulkTagPicker = () => {
+    const ids = Array.from(selectedIds).map(Number).filter((id) => Number.isSafeInteger(id));
+    if (!ids.length) return;
+    const rect = document.querySelector(".bulk-bar")?.getBoundingClientRect();
+    setTagPicker({
+      ids,
+      anchorRect: rect || { left: 16, top: 16, bottom: 16, right: 16 },
+    });
+  };
 
   // Sort options for the main "Sort by" control — derived from the
   // same column definitions so the menu can never drift from the table.
@@ -2170,6 +2276,9 @@ export default function EmployeesPage() {
               setSuspension={setSuspension}
               serviceRecord={serviceRecord}
               setServiceRecord={setServiceRecord}
+              tagFilter={tagFilter}
+              setTagFilter={setTagFilter}
+              tagOptions={allTags}
               dateAdded={dateAdded}
               setDateAdded={setDateAdded}
               operatingUnitOptions={operatingUnitOptions}
@@ -2190,6 +2299,12 @@ export default function EmployeesPage() {
               onClear={clearSelection}
               busy={archivingSelected}
               actions={[
+                {
+                  icon: Tag,
+                  label: "Tag",
+                  disabled: !canAssignTags,
+                  onClick: openBulkTagPicker,
+                },
                 {
                   icon: Archive,
                   label: "Archive",
@@ -2448,8 +2563,19 @@ export default function EmployeesPage() {
                 await confirmBulkArchive();
                 setBulkArchiveOpen(false);
               }}
-              onCancel={() => setBulkArchiveOpen(false)}
+                              onCancel={() => setBulkArchiveOpen(false)}
             />
+
+            {tagPicker && (
+              <TagPicker
+                open
+                anchorRect={tagPicker.anchorRect}
+                personnelIds={tagPicker.ids}
+                selectedTagIds={pickerSelectedTagIds}
+                onChanged={handleTagChanged}
+                onClose={() => setTagPicker(null)}
+              />
+            )}
           </div>
         </div>
 

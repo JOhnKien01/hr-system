@@ -243,6 +243,8 @@ const handleProfileClick = (event) => {
               ? "employee-sex-cell"
               : column.key === "plantilla_status"
               ? "employee-assignment-cell"
+              : column.key === "tags"
+              ? "employee-tags-cell"
               : undefined
           }
         >

@@ -1141,9 +1141,27 @@ exports.getPositionCreateOptions = async (req, res) => {
 
 exports.createPosition = async (req, res) => {
   const payload = positionEditPayload(req);
-  const missing = ['position_id', 'item_number', 'plantilla_year', 'salary_grade']
+  const body = req.body || {};
+  // Optional new position title: when sent, the positions row is created in
+  // the same transaction and its id is used for the plantilla item.
+  const newTitle = typeof body.newPositionTitle === 'string' ? body.newPositionTitle.trim() : '';
+  const newCode = typeof body.newPositionCode === 'string' ? body.newPositionCode.trim().toUpperCase() : '';
+  const hasNewTitle = Boolean(newTitle || newCode);
+  const missing = ['item_number', 'plantilla_year', 'salary_grade']
     .filter((column) => payload[column] === null || payload[column] === undefined);
+  if (!hasNewTitle && (payload.position_id === null || payload.position_id === undefined)) {
+    missing.unshift('position_id');
+  }
 
+  if (hasNewTitle && (!newTitle || !newCode)) {
+    return res.status(400).json({
+      error: 'Enter both a new position title and its position code.',
+      fields: {
+        ...(newTitle ? {} : { newPositionTitle: 'Position title is required.' }),
+        ...(newCode ? {} : { newPositionCode: 'Position code is required.' }),
+      },
+    });
+  }
   if (missing.length) {
     return res.status(400).json({
       error: 'Position title, plantilla item number, plantilla year and salary grade are required.',
@@ -1153,6 +1171,25 @@ exports.createPosition = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+
+    if (hasNewTitle) {
+      const [existingTitle] = await connection.query(
+        'SELECT position_id FROM positions WHERE LOWER(position_title) = LOWER(?) LIMIT 1',
+        [newTitle],
+      );
+      if (existingTitle.length) {
+        await connection.rollback();
+        return res.status(409).json({
+          error: 'A position title with this name already exists. Pick it from the list.',
+          fields: { newPositionTitle: 'Duplicate position title' },
+        });
+      }
+      const [createdTitle] = await connection.query(
+        'INSERT INTO positions (position_code, position_title) VALUES (?, ?)',
+        [newCode, newTitle],
+      );
+      payload.position_id = createdTitle.insertId;
+    }
 
     const badForeignKey = await invalidPositionForeignKey(connection, payload);
     if (badForeignKey) {

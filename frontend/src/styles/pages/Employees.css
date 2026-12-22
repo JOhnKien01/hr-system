@@ -554,23 +554,23 @@
 }
 
 .employees-table.employee-list-table colgroup .col-name {
-  width: 140px;
+  width: 134px;
 }
 
 .employees-table.employee-list-table colgroup .col-plantilla {
-  width: 122px;
+  width: 112px;
 }
 
 .employees-table.employee-list-table colgroup .col-position {
-  width: 157px;
+  width: 140px;
 }
 
 .employees-table.employee-list-table colgroup .col-opunit {
-  width: 118px;
+  width: 104px;
 }
 
 .employees-table.employee-list-table colgroup .col-place {
-  width: 130px;
+  width: 118px;
 }
 
 .employees-table.employee-list-table colgroup .col-sex {
@@ -581,8 +581,20 @@
   width: 60px;
 }
 
+/* Fixed-width Tags column: up to 3 dots + "+N". */
+.employees-table.employee-list-table colgroup .col-tags {
+  width: 72px;
+}
+
 .employees-table.employee-list-table colgroup .col-action {
   width: 50px;
+}
+
+.employees-table.employee-list-table .employee-tags-cell,
+.employees-table.employee-list-table .employee-tags-header {
+  padding-left: 0;
+  padding-right: 4px;
+  white-space: nowrap;
 }
 
 .employees-table.employee-list-table th,
@@ -718,6 +730,30 @@
 /* Flex wrapper that keeps the checkbox and its row
    number side by side, same pattern as the
    service record table's .service-select-wrap */
+
+/* Row select circles stay hidden until the table has a selection (or the row
+   is hovered / focused); the row number stays visible. The header Select All
+   stays visible, so the first click can select all rows and reveal every
+   circle. The hidden circle keeps its space, so the number never shifts. */
+.employees-table .employee-row .employee-select-wrap .employee-checkbox-wrap {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.employees-table.has-selection .employee-row .employee-select-wrap .employee-checkbox-wrap,
+.employees-table .employee-row:hover .employee-select-wrap .employee-checkbox-wrap,
+.employees-table .employee-row:focus-within .employee-select-wrap .employee-checkbox-wrap {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .employees-table .employee-row .employee-select-wrap .employee-checkbox-wrap {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 .employee-select-wrap {
   position: relative;

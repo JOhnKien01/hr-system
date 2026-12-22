@@ -1,5 +1,54 @@
 # Implementation History (Changelog)
 
+## 2026-12-22 - Add Position can create a new position title
+
+- **Module:** `backend/controllers/positionHistoryController.js`, `backend/middleware/validators.js`, `frontend/src/components/position-history/PositionCreateModal.jsx`, `frontend/src/utils/positionEdit.js`, `frontend/src/styles/pages/PositionHistoryDetail.css`; tests - `backend/tests/positionCreate.test.js`, `frontend/tests/positionCreate.test.mjs`; docs - `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Summary:** the Add Position form's Position Title field now has an existing-title dropdown and a **New position title** mode: two inputs for the title and its Position Code (1–20 letters, digits or hyphens; title up to 150 chars). `POST /api/positions` accepts `newPositionTitle` + `newPositionCode` instead of `positionId`; inside the same transaction it refuses a duplicate title (case-insensitive, 409), inserts the new `positions` row and uses its id for the plantilla item. Passcode and admin guards are unchanged. No schema change.
+- **Checks:** `node --test` positionCreate (10/10 backend static, 10/10 frontend), `node --check` on the touched backend files, `cd frontend && npx vite build` passed. **Not verified:** not run against a database or viewed in a browser.
+
+## 2026-12-22 - Lazy row select circles on multi-select tables
+
+- **Module:** `frontend/src/components/employees/EmployeeTable.jsx`, `frontend/src/components/contracts/ContractofServiceTable.jsx`, `frontend/src/components/service-records/ServiceRecordTable.jsx`, `frontend/src/styles/pages/Employees.css`, `frontend/src/styles/components/ContractServiceTable.css`, `frontend/src/styles/components/ServiceRecordTable.css`; docs - `CHANGELOG.md`.
+- **Summary:** row select circles stay hidden while a table has no selection; on the Employees and COS/JO tables the row numbers stay visible and keep their position (the hidden circle keeps its space). On the **Service Record table** the row numbers are hidden with the circles until a selection exists or the row is hovered/focused. Header Select All stays visible on all three tables. The header Select All checkbox stays visible; clicking it selects all rows and reveals every circle. Hovering or focusing a row reveals its circle, so one row can be selected first — once any row is selected, all circles show (checked state as is). Touch devices keep circles visible (no hover). Cleared selection (Clear / deselect all) hides them again.
+- **Checks:** `cd frontend && npm run build` passed. **Not verified:** not viewed in a browser.
+
+## 2026-12-22 - Popup and context-menu click-through fix
+
+- **Module:** new `frontend/src/hooks/useContextMenuDismiss.js`; edited `components/employees/EmployeeTable.jsx`, `components/contracts/ContractofServiceTable.jsx`, `components/service-records/ServiceRecordTable.jsx`, `components/leave/LeaveLedgerTable.jsx`, `pages/BackupRecoveryPage.jsx`, `pages/ContractServiceProfile.jsx`; `components/tags/TagPicker.jsx`, `components/tags/TagManager.jsx`; docs - `CHANGELOG.md`.
+- **Summary:** an outside click now only closes a context menu / row action menu. The hook intercepts the outside mousedown in capture phase (closing the menu) and swallows the following click, so the table row or button behind the menu is not activated (no accidental profile open). Right-click is left to each menu's own `contextmenu` logic. Tag picker and Manage tags use the same swallow pattern. Tag picker scroll inside its own list/form no longer closes it.
+- **Checks:** `cd frontend && npm run build` passed; `npx eslint src/hooks/useContextMenuDismiss.js` clean. **Not verified:** not tested in a browser.
+
+## 2026-12-22 - Personnel tags (in progress): profile chips step
+
+- **Module:** `frontend/src/components/employees/ProfileHeader.jsx`, `frontend/src/components/contracts/ContractServiceProfileHeader.jsx`, `frontend/src/components/tags/TagChips.jsx`, `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/pages/ContractServiceProfile.jsx`, `frontend/src/styles/pages/EmployeeProfile.css`; also `Employees.jsx` / `ContractofService.jsx` tag order after assign; docs - `PERSONNEL_TAGS_PLAN.md`, `CHANGELOG.md`.
+- **Summary:** named tag chips with "+ Add tag" now show in the center of both profile headers (between name block and action buttons, no new header row; wraps and stacks on narrow screens). Chips are read-only on archived/trashed profiles. Row tags re-sort A-Z right after assign; backend list/profile tags are already ordered A-Z (case-insensitive). Also: Employees tag filter now uses the server's `tags` query key, advanced Reset clears tags, Tags column is first after the checkbox, and `Tags.css` was restyled.
+- **Checks:** `cd frontend && npm run build` passed; eslint on `TagChips` and both headers shows only pre-existing unused-prop errors. **Not verified:** not viewed in a browser.
+
+## 2026-12-22 - Personnel tags (in progress): tables, bulk action, filters step
+
+- **Module:** `frontend/src/pages/Employees.jsx`, `frontend/src/pages/ContractofService.jsx`, `frontend/src/components/employees/{EmployeeTable,EmployeeRow,EmployeeToolbar}.jsx`, `frontend/src/components/contracts/{ContractofServiceTable,ContractofServiceToolbar}.jsx`, `frontend/src/styles/pages/Employees.css`, `frontend/src/styles/components/ContractServiceTable.css`, `frontend/src/styles/components/Tags.css`; docs - `FRONTEND_GUIDE.md`, `PERSONNEL_TAGS_PLAN.md`, `CHANGELOG.md`.
+- **Summary:** fixed 72px Tags column in both active tables (only with `tags.view`) showing `TagDots` with picker, row state update, confirm-before-remove; bulk **Tag** action in both bulk bars; Tags filter group + chips + clear in both toolbars (match all; server-side `tags` query on Employees with URL sync, client-side on COS/JO with `listState`); quiet refresh on `listVersion`. No archive/trash tags column in v1. No DB change.
+- **Checks:** `cd frontend && npm run build` passed; `tagColor.test.mjs` 4/4; eslint on touched files shows only pre-existing errors in unchanged lines. **Not verified:** no browser/UI check; row/tag interaction not run in a live app.
+- **Follow-up fix:** The Employees page sent the tag filter under `tagFilter`, while `GET /api/employees` reads `tags`, so the tag filter was ignored and all rows stayed visible. `activeFilters` now uses the `tags` key (and `filterKey` reads `activeFilters.tags`); build passed. Also moved the Tags column to be the first data column and restyled `Tags.css`; not viewed in a browser.
+
+## 2026-12-22 - Personnel tags (in progress): frontend foundation step
+
+- **Module:** new `frontend/src/api/tagApi.js`, `src/context/TagContext.jsx`, `src/context/tags.js`, `src/components/tags/{TagDot,TagColorPicker,TagDots,TagPicker,TagChips,TagManager}.jsx`, `src/styles/components/Tags.css`, `src/utils/tagColor.js`, `frontend/tests/tagColor.test.mjs`; edited `src/layout/mainlayout.jsx` (mounts `TagProvider` inside `AccountProvider`); docs - `FRONTEND_GUIDE.md`, `PERSONNEL_TAGS_PLAN.md`, `CHANGELOG.md`. Nothing wired to tables/profiles yet.
+- **Summary:** shared tag list context with permission flags and toast-raising mutations; tag API client; dots cell with hover tooltip (max 3 dots + `+N`); picker popover with assign/unassign (remove asks first), create form (name 30-char cap, 8 presets + color wheel + HEX/RGB field), manage modal (rename/recolor/delete); profile chips component. CSS uses theme tokens only.
+- **Checks:** `frontend/tests/tagColor.test.mjs` 4/4; `permissionGate` + `permissionPages` 10/10; `npx eslint` on all new/changed frontend files clean; `cd frontend && npm run build` passed. **Not verified:** no page uses the components yet; not opened in a browser.
+
+## 2026-12-22 - Personnel tags (in progress): backend API step
+
+- **Module:** `backend/utils/permissions.js`, new `utils/personnelTags.js`, new `controllers/tagController.js`, new `routes/tagRoutes.js`, `backend/app.js`, `employeeController.js`, `recordStateController.js`; docs - `BACKEND_GUIDE.md`, `SECURITY_RULES.md`, `PERSONNEL_TAGS_PLAN.md`, `CHANGELOG.md`. No UI yet.
+- **Summary:** added the `tags` permission module (`view`, `create`, `assign`, `edit`, `delete`; admin `full`, user `{ view, create, assign }`), `/api/tags` CRUD + assign/unassign routes, `tags` arrays on employee/contract list, profile, archive and trash rows when the caller has `tags.view`, and a match-all `tags` filter on `GET /api/employees`. Tag delete and personnel purge cascade links; archive/trash leave tags intact; `resetData.js` keeps the shared tag list and clears links by cascade.
+- **Checks:** `node --check` on touched files; new DB-backed `backend/tests/personnelTags.test.js` 2/2 on `hris_test` with `ENV_FILE=.env.test`; `permissionCoverage.test.js` 4/4, `dashboardPermission`, `historicalRecord`, `purgeTrashSelected`, `contractProfileSave` pass. **Existing unrelated failures seen:** `trashListState.test.js` 2 tests (its stub for `employeeController` lacks `readListParam`, which the controller already imported before this change); frontend `npm test` 11 tests (leave/plantilla/settings drift). **Not verified:** HTTP route stack not started; migration not yet applied to live `hris`; no frontend yet.
+
+## 2026-12-22 - Personnel tags (in progress): schema step
+
+- **Module:** new `backend/migrations/migrate_personnel_tags.js`; docs - `DATABASE_GUIDE.md`, new `PERSONNEL_TAGS_PLAN.md`, `CHANGELOG.md`. No API or UI change yet.
+- **Summary:** added `tags` (shared tag list: `tag_id`, `name` VARCHAR(30) UNIQUE case-insensitive, `color` HEX `#RRGGBB`, `created_by` FK users SET NULL, timestamps) and `personnel_tags` (PK `(personnel_id, tag_id)`, FKs to personnel and tags ON DELETE CASCADE, `assigned_by` FK users SET NULL, `assigned_at`). Full design and remaining steps live in `docs/PERSONNEL_TAGS_PLAN.md`.
+- **Checks:** migration applied to disposable `hris_test` with `ENV_FILE=.env.test` (direct run twice = idempotent, then via `autoMigrate` which recorded it in `schema_migrations`); tables/columns/indexes/FKs verified in `information_schema`; duplicate name with different case rejected (`ER_DUP_ENTRY`) in a rolled-back transaction. **Not verified:** not yet applied to live `hris` (applies on next backend start against `.env.local`, or manually with user approval); no routes/UI/tests yet.
+
 ## 2026-12-22 - Per-account Google sessions in the desktop sign-in window
 
 - **Module:** `desktop/main.js`, `desktop/google-auth.html`, `desktop/google-auth-preload.js`, `backend/middleware/auth.js`; docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`. No schema change.

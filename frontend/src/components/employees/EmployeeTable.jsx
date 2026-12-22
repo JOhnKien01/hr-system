@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Archive, Trash2, UserX, FileSignature, CheckSquare, ChevronLeft, ChevronRight } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
+import useContextMenuDismiss from "../../hooks/useContextMenuDismiss";
 
 import "../../styles/components/Sorting.css";
 import "../../styles/components/RecordAudit.css";
@@ -77,6 +78,10 @@ export default function EmployeeTable({
 
   const contextMenuRef =
     useRef(null);
+
+  useContextMenuDismiss(Boolean(contextMenu), contextMenuRef, () =>
+    setContextMenu(null),
+  );
 
 
   const selectAllRef = useRef(null);
@@ -440,7 +445,7 @@ export default function EmployeeTable({
 
         <div className="employees-table-wrapper" ref={tableWrapperRef}>
 
-          <table className={isArchive || isTrash ? "employees-table" : "employees-table employee-list-table"}>
+          <table className={(isArchive || isTrash ? "employees-table" : "employees-table employee-list-table") + (selectedIds?.size ? " has-selection" : "")}>
 
             <colgroup>
               {(showSelection || !isArchive) && <col className="col-select" />}
@@ -454,6 +459,7 @@ export default function EmployeeTable({
                 if (key === "sex") return <col key={key} className="col-sex" />;
                 if (key === "plantilla_status") return <col key={key} className="col-assignment" />;
                 if (key === "employment_status_name") return <col key={key} className="col-status" />;
+                if (key === "tags") return <col key={key} className="col-tags" />;
                 return <col key={key} />;
               })}
               {(isArchive || isTrash) && showStateDate && <col className="col-archived" />}
@@ -513,6 +519,7 @@ export default function EmployeeTable({
                   const isStatusCol = column.key === "employment_status_name";
                   const isSexCol = column.key === "sex";
                   const isAssignmentCol = column.key === "plantilla_status";
+                  const isTagsCol = column.key === "tags";
                   return (
                     <th
                       key={column.key}
@@ -523,7 +530,8 @@ export default function EmployeeTable({
                           : undefined) +
                         (isStatusCol ? " employee-status-header" : "") +
                         (isSexCol ? " employee-sex-header" : "") +
-                        (isAssignmentCol ? " employee-assignment-header" : "")
+                        (isAssignmentCol ? " employee-assignment-header" : "") +
+                        (isTagsCol ? " employee-tags-header" : "")
                       }
                       {...(isSortable
                         ? {

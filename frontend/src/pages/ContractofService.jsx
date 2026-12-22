@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { Plus, Trash2, Archive, FileClock } from "lucide-react";
+import { Plus, Trash2, Archive, FileClock, Tag } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/contracts/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/contracts/ContractofServiceTable";
@@ -9,6 +9,8 @@ import ContractServiceAddForm from "../components/contracts/ContractServiceAddFo
 import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import BulkActionBar from "../components/ui/BulkActionBar";
+import TagPicker from "../components/tags/TagPicker";
+import { useTags } from "../context/tags";
 import BulkContractRenewalModal from "../components/contracts/BulkContractRenewalModal";
 import LoadStateMessage from "../components/ui/LoadStateMessage";
 import PageLoader from "../components/ui/PageLoader";
@@ -110,6 +112,15 @@ export default function ContractOfService() {
   const [dbTotalCount, setDbTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Personnel tags: shared tag list + the open row/bulk picker.
+  const {
+    tags: allTags,
+    listVersion,
+    canView: canViewTags,
+    canAssign: canAssignTags,
+  } = useTags();
+  const [tagPicker, setTagPicker] = useState(null);
 
   // ── MULTI-SELECT (bulk archive / delete) ──
   // selectedIds holds every checked contract.
@@ -397,6 +408,9 @@ export default function ContractOfService() {
   // "Date Added" filter (same as Plantilla page): sort + time buckets based
   // on the contract's engagement date.
   const [dateAdded, setDateAdded] = useState(restored.dateAdded ?? []);
+  // Tag filter: shown records must carry ALL selected tags (client-side,
+  // like the other COS/JO filters over the loaded rows).
+  const [tagFilter, setTagFilter] = useState(restored.tagFilter ?? []);
 
   // Today's Philippine calendar date, kept current while the page is open so
   // the expiration warnings roll over at midnight without a re-fetch.
@@ -436,6 +450,64 @@ export default function ContractOfService() {
   // =======================================================
   // FILTER CONTRACTS
   // =======================================================
+
+  const tagVersionRef = useRef(listVersion);
+  useEffect(() => {
+    if (tagVersionRef.current === listVersion) return;
+    tagVersionRef.current = listVersion;
+    loadContracts({ silent: true });
+  }, [listVersion, loadContracts]);
+
+  // Row tags always read A-Z (case-insensitive), like the shared tag list.
+  const sortTagsByName = (list) =>
+    [...list].sort(
+      (a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          sensitivity: "base",
+        }) || Number(a.tag_id) - Number(b.tag_id),
+    );
+
+  const handleTagChanged = useCallback((personnelIds, tag, assigned) => {
+    const idSet = new Set((personnelIds || []).map(Number));
+    if (!idSet.size || !tag) return;
+    setContracts((previous) =>
+      previous.map((contract) => {
+        if (!idSet.has(Number(contract.employee_id))) return contract;
+        const current = Array.isArray(contract.tags) ? contract.tags : [];
+        if (assigned) {
+          if (current.some((item) => Number(item.tag_id) === Number(tag.tag_id))) return contract;
+          return { ...contract, tags: sortTagsByName([...current, tag]) };
+        }
+        return {
+          ...contract,
+          tags: current.filter((item) => Number(item.tag_id) !== Number(tag.tag_id)),
+        };
+      }),
+    );
+  }, []);
+
+  const pickerSelectedTagIds = useMemo(() => {
+    const idSet = new Set((tagPicker?.ids || []).map(Number));
+    if (!idSet.size) return [];
+    const rows = contracts.filter((contract) => idSet.has(Number(contract.employee_id)));
+    if (!rows.length) return [];
+    let common = new Set((rows[0].tags || []).map((tag) => Number(tag.tag_id)));
+    for (const row of rows.slice(1)) {
+      const rowSet = new Set((row.tags || []).map((tag) => Number(tag.tag_id)));
+      common = new Set([...common].filter((id) => rowSet.has(id)));
+    }
+    return [...common];
+  }, [tagPicker, contracts]);
+
+  const openBulkTagPicker = () => {
+    const ids = Array.from(selectedIds).map(Number).filter((id) => Number.isSafeInteger(id));
+    if (!ids.length) return;
+    const rect = document.querySelector(".bulk-bar")?.getBoundingClientRect();
+    setTagPicker({
+      ids,
+      anchorRect: rect || { left: 16, top: 16, bottom: 16, right: 16 },
+    });
+  };
 
   // Preserve the page's existing manual memoization while keeping sorting
   // as a separate derived step.
@@ -483,12 +555,19 @@ export default function ContractOfService() {
          timeBuckets.length === 0 ||
          timeBuckets.some((bucket) => inTimeBucket(engagementDate, bucket));
 
+      const matchesTags =
+        tagFilter.length === 0 ||
+        tagFilter.every((id) =>
+          (contract.tags || []).some((tag) => String(tag.tag_id) === String(id)),
+        );
+
       return (
         matchesSearch &&
         matchesStatus &&
         matchesSex &&
         matchesCivilStatus &&
         matchesExpiration &&
+        matchesTags &&
         matchesDateAdded
       );
     });
@@ -500,6 +579,7 @@ export default function ContractOfService() {
     civilStatus,
     expiration,
     today,
+    tagFilter,
     dateAdded,
   ]);
 
@@ -530,7 +610,7 @@ export default function ContractOfService() {
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
     setLoadingMore(false);
-  }, [search, status, sex, expiration, dateAdded, sortConfig]);
+  }, [search, status, sex, expiration, tagFilter, dateAdded, sortConfig]);
 
   useEffect(() => {
     setVisibleCount((count) =>
@@ -931,6 +1011,9 @@ export default function ContractOfService() {
 
           statusOptions={statusOptions}
           sexOptions={sexOptions}
+          tagFilter={tagFilter}
+          setTagFilter={setTagFilter}
+          tagOptions={allTags}
           dateAdded={dateAdded}
           setDateAdded={setDateAdded}
           />
@@ -947,6 +1030,12 @@ export default function ContractOfService() {
   onClear={clearSelection}
   busy={bulkBusy}
   actions={[
+    {
+      icon: Tag,
+      label: "Tag",
+      disabled: !canAssignTags,
+      onClick: openBulkTagPicker,
+    },
     {
       icon: FileClock,
       label: "Renew Contracts",
@@ -987,7 +1076,7 @@ export default function ContractOfService() {
             loading={loading}
             loadingMessage="Loading Contract of Service records..."
             emptyMessage={
-              search || status || sex || civilStatus || expiration || dateAdded.length
+              search || status || sex || civilStatus || expiration || tagFilter.length || dateAdded.length
                 ? "No Contract of Service records match your filters."
                 : "No Contract of Service records found."
             }
@@ -1000,7 +1089,12 @@ export default function ContractOfService() {
             hasMore={contracts.length < (dbTotalCount || contracts.length)}
             onLoadMore={loadMoreContracts}
             loadingMore={loadingMore}
-            listState={{ search, status, sex, civilStatus, expiration, dateAdded, sortConfig }}
+            listState={{ search, status, sex, civilStatus, expiration, tagFilter, dateAdded, sortConfig }}
+            canViewTags={canViewTags}
+            canAssignTags={canAssignTags}
+            onTagOpen={(employee, rect) =>
+              setTagPicker({ ids: [employee.employee_id], anchorRect: rect })
+            }
           />
         )}
 
@@ -1158,6 +1252,17 @@ export default function ContractOfService() {
         <ContractServiceAddForm
           onClose={handleCloseAddForm}
           onSubmit={handleAddContract}
+        />
+      )}
+
+      {tagPicker && (
+        <TagPicker
+          open
+          anchorRect={tagPicker.anchorRect}
+          personnelIds={tagPicker.ids}
+          selectedTagIds={pickerSelectedTagIds}
+          onChanged={handleTagChanged}
+          onClose={() => setTagPicker(null)}
         />
       )}
 

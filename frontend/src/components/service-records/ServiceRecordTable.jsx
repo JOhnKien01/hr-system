@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, ShieldOff, Trash2, TrendingUp, X } from "lucide-react";
 import "../../styles/components/ServiceRecordTable.css";
+import useContextMenuDismiss from "../../hooks/useContextMenuDismiss";
 import "../../styles/pages/Employees.css";
 import "../../styles/components/Suspension.css";
 import {
@@ -13,6 +14,7 @@ import {
 import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../../api/employeeApi";
 import { formatDisplayDate } from "../../utils/date";
 import { showError, showSuccess, showWarning } from "../../utils/toast";
+import BulkActionBar from "../ui/BulkActionBar";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import NotSpecified from "../ui/NotSpecified";
 import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
@@ -117,6 +119,10 @@ export default function ServiceRecordTable({
   const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
   const actionPasscodeRef = useRef("");
   const contextMenuRef = useRef(null);
+
+  useContextMenuDismiss(Boolean(contextMenu), contextMenuRef, () =>
+    setContextMenu(null),
+  );
 
   // Reliable link, not text matching: the backend exposes
   // personnel_suspension.suspension_id on mirrored service-record rows.
@@ -685,44 +691,38 @@ export default function ServiceRecordTable({
 
   return (
     <>
-      <div className="service-table-wrapper">
-        {!readOnly && selectedIds.length > 0 && (
-          <div className="service-bulk-bar">
-            <span className="service-bulk-count">
-              {selectedIds.length} selected
-            </span>
-            <div className="service-bulk-actions">
-              <button
-                type="button"
-                className="service-bulk-clear"
-                onClick={() => {
-                  setSelectedIds([]);
-                  setSeparationSelected(false);
-                }}
-              >
-                Clear selection
-              </button>
-              <button
-                type="button"
-                className="service-bulk-delete"
-                onClick={async () => {
-                  const passcode = await requireAuth(
-                    "void the selected Service Records",
-                  );
-                  if (!passcode) return;
-                  actionPasscodeRef.current = passcode;
-                  setBulkDeleteReason("");
-                  setBulkDeleteOpen(true);
-                }}
-              >
-                <Trash2 size={15} />
-                Void Selected
-              </button>
-            </div>
-          </div>
-        )}
+      {!readOnly && (
+        <BulkActionBar
+          open={selectedIds.length > 0}
+          count={selectedIds.length}
+          itemLabel="record"
+          itemLabelPlural="records"
+          busy={bulkDeleting}
+          onClear={() => {
+            setSelectedIds([]);
+            setSeparationSelected(false);
+          }}
+          actions={[
+            {
+              icon: Trash2,
+              label: "Void Selected",
+              className: "bulk-bar-destructive",
+              onClick: async () => {
+                const passcode = await requireAuth(
+                  "void the selected Service Records",
+                );
+                if (!passcode) return;
+                actionPasscodeRef.current = passcode;
+                setBulkDeleteReason("");
+                setBulkDeleteOpen(true);
+              },
+            },
+          ]}
+        />
+      )}
 
-        <table className="service-table">
+      <div className="service-table-wrapper">
+        <table className={"service-table" + (selectedIds.length ? " has-selection" : "")}>
           <colgroup>
             <col className="service-col-select" />
             <col className="service-col-date" />

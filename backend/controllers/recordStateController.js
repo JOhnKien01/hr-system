@@ -11,6 +11,7 @@ const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/pl
 const { archivePersonnelRecord } = require('../utils/personnelArchive');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { rejectActiveSuspension } = require('../utils/suspensionGuard');
+const { attachTags } = require('../utils/personnelTags');
 
 const { parsePagination } = require('../utils/pagination');
 const { publish } = require('../utils/realtime');
@@ -320,6 +321,7 @@ exports.getArchivedEmployees = async (req, res) => {
       searched: Boolean(req.query?.q),
       sorted: req.query?.sort || null,
     });
+    await attachTags(rows, req);
     res.json({
       total,
       limit,
@@ -349,6 +351,7 @@ exports.getTrashedEmployees = async (req, res) => {
       searched: Boolean(req.query?.q),
       sorted: req.query?.sort || null,
     });
+    await attachTags(rows, req);
     res.json({
       total,
       limit,
@@ -1495,6 +1498,7 @@ exports.getArchivedContracts = async (req, res) => {
       searched: Boolean(req.query?.q),
       sorted: req.query?.sort || null,
     });
+    await attachTags(rows, req);
     res.json({
       total,
       limit,
@@ -1520,6 +1524,7 @@ exports.getTrashedContracts = async (req, res) => {
       searched: Boolean(req.query?.q),
       sorted: req.query?.sort || null,
     });
+    await attachTags(rows, req);
     res.json({
       total,
       limit,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, Ellipsis, History, Pencil, Trash2, X } from "lucide-react";
 import { formatDisplayDate, formatMonthName } from "../../utils/date";
+import useContextMenuDismiss from "../../hooks/useContextMenuDismiss";
 import { dateInputValue } from "../../utils/dateInput";
 import {
   computeLeaveCredit,
@@ -722,6 +723,10 @@ export default function LeaveLedgerTable({
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const menuRef = useRef(null);
+
+  useContextMenuDismiss(Boolean(contextMenu), menuRef, () =>
+    setContextMenu(null),
+  );
 
   useEffect(() => {
     if (particularModalFor === "edit" && !draft) setParticularModalFor(null);
