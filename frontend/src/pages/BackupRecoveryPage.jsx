@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import useContextMenuDismiss from "../hooks/useContextMenuDismiss";
 import {
   RotateCw,
   Plus,
@@ -106,6 +107,10 @@ export default function BackupRecoveryPage() {
   const [selectedCloudIds, setSelectedCloudIds] = useState(() => new Set());
   const [contextMenu, setContextMenu] = useState(null);
   const contextMenuRef = useRef(null);
+
+  useContextMenuDismiss(Boolean(contextMenu), contextMenuRef, () =>
+    setContextMenu(null),
+  );
   const cancelButtonRef = useRef(null);
   const createAbortRef = useRef(null);
   const [passcodeState, setPasscodeState] = useState(null);

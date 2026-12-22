@@ -6,26 +6,22 @@
 
 ## Where we are
 
-- **Last updated:** 2026-12-20
-- **Position:** Tailscale auto-join works on the test PC. GitHub release `v1.6.15` carries the rebuilt
-  key-free client setup (`284,689,448 bytes`, `sha256:7B29334E3AA4040EF4BA111E68531C91A186529C696FB4A360351D1D9EAD207B`);
-  release notes updated. The rebuilt private keyed setup is local only
-  (`installer/output/client/DOTr-HRIS-Client-Setup-1.6.15-private-keyed.exe`, `284,689,576 bytes`,
-  `sha256:6699B2BB67718FA2DF70F92D1F2997FDCBEE8FF6E2902A01B87BACAA69C37FD8`). Both contain the new
-  Tailscale scripts: keyed installs suppress the windowed UI/onboarding via MSI props and system
-  policies, pin the joined tailnet, and uninstall clears those policies.
-- **Next action:** re-run the rebuilt private keyed setup on the test PC and check whether the
-  Tailscale windowed sign-in window stays hidden and `tailscale syspolicy list` shows
-  `HideWindowedUI`, `OnboardingFlow`, `Tailnet` (needs admin elevation). Then decide whether the
-  rebuilt client needs a `1.6.16` for existing `1.6.15` installs.
-- **Files changed (uncommitted):** `installer/scripts/setup-tailscale.ps1`,
-  `installer/scripts/uninstall-tailscale.ps1`, `docs/TAILSCALE_GUIDE.md`, `docs/CHANGELOG.md`,
-  `docs/CURRENT_STATE.md`, `docs/PROJECT_KNOWLEDGE.md`, `TODO.md`.
-- **Checks run:** both `npm run installer:build:client` builds passed version/payload/setup
-  verification (private packaged the key config; public reported no embedded key); both PowerShell
-  scripts parsed clean; `npm run check:version` passed; GitHub asset size/digest matched the local
-  public build. **Not verified:** installing either rebuilt setup, policy effect in Tailscale,
-  two-PC tailnet rollout.
+- **Last updated:** 2026-12-21
+- **Position:** Version `1.6.16` is published as GitHub Latest (`v1.6.16`, tag on `backend` commit
+  `ebb3834c`) with server `454,270,600 bytes` (`sha256:6C777E57...661D`) and key-free public client
+  `284,635,112 bytes` (`sha256:7999AC4C...358`), both digests verified. The private keyed client
+  setup is local only: `installer/output/client/private/DOTr-HRIS-Client-Setup-1.6.16-private-keyed.exe`
+  (`284,635,288 bytes`, `sha256:CAED8E00...0D97`). It contains the Tailscale key and new Tailscale
+  scripts. `1.6.16` carries the Application Lock fix and the installer public/private split.
+- **Next action:** run the `1.6.16` private keyed setup on the test PC and check the Tailscale
+  windowed sign-in window stays hidden and `tailscale syspolicy list` shows `HideWindowedUI`,
+  `OnboardingFlow`, `Tailnet` (needs admin elevation).
+- **Files changed (uncommitted):** docs for the 1.6.16 release (`CHANGELOG.md`, `CURRENT_STATE.md`,
+  `PROJECT_KNOWLEDGE.md`, `TODO.md`).
+- **Checks run:** all three 1.6.16 builds passed `check:version`, pre/payload/setup verification and
+  signing (private packaged the key config; public did not; key file restored); GitHub asset
+  sizes/digests match the local server and public client builds. **Not verified:** installing any
+  1.6.16 setup, browser check of the lock screen, two-PC tailnet rollout.
 
 ## Must consider (before distributing the private keyed exe)
 
@@ -54,10 +50,9 @@
 
 ## Should consider (rollout and updater)
 
-- [ ] **Same-version update gap.** The updater compares version strings (`1.6.15` = `1.6.15`), so
-  clients already on `1.6.15` will not be offered the rebuilt client shell. If existing installations
-  need the new install script, bump to `1.6.16` (package files + both `.iss`) and rebuild/publish
-  both setups; otherwise tell testers to reinstall `1.6.15` manually.
+- [x] **Same-version update gap.** Resolved by `1.6.16`: version bumped in package files and both
+  `.iss`, server and public client setups published as GitHub release `v1.6.16` (Latest), so existing
+  `1.6.15` installs are offered the update.
 - [ ] **Updater when a release has no client installer asset.** `updates:check` returns
   `updateAvailable: true` even when `downloadUrl` is null, so the banner appears but clicking download
   silently does nothing (`startDownload` returns on `!target?.downloadUrl`). Hide/disable the banner
@@ -68,10 +63,9 @@
   different network/hotspot, confirm the LAN/hotspot fallback works with Tailscale off or logged out,
   and check the Server connection / Test connection output. Verify firewall TCP 5000 is reachable
   over the Tailscale interface.
-- [ ] **Server setup asset is still the earlier build.** GitHub `v1.6.15` server setup (454,237,896
-  bytes, `41CB15E8...`) was not rebuilt after the uninstall policy cleanup (`UnattendedMode` removal)
-  and updated `setup-tailscale.ps1`. Rebuild/replace it only if server uninstall cleanup matters;
-  otherwise let the next version include the current scripts.
+- [x] **Server setup asset is still the earlier build.** Resolved by `1.6.16`: the `v1.6.16` server
+  setup is built from the current scripts. Old `v1.6.15` assets are superseded; no need to replace
+  them.
 
 ## Nice to consider later
 

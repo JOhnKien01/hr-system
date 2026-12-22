@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sign in with Google</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #202124;
+      color: #e8eaed;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .google-auth-bar {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      border-bottom: 1px solid #3c4043;
+    }
+    .google-auth-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .google-auth-status {
+      margin-left: auto;
+      font-size: 12px;
+      color: #81c995;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .google-auth-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border: 1px solid #5f6368;
+      border-radius: 8px;
+      background: transparent;
+      color: #e8eaed;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .google-auth-button:hover:not(:disabled) { background: #3c4043; }
+    .google-auth-button:disabled { opacity: 0.6; cursor: progress; }
+    .google-auth-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-bottom: 1px solid #3c4043;
+      overflow: hidden;
+    }
+    .google-auth-panel[hidden] { display: none; }
+    .google-auth-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #bdc1c6;
+    }
+    .google-auth-close {
+      border: none;
+      background: transparent;
+      color: #8ab4f8;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+    .google-auth-accounts {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .google-auth-account {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid #3c4043;
+      border-radius: 8px;
+      background: #292a2d;
+    }
+    .google-auth-email {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .google-auth-current {
+      font-size: 11px;
+      color: #81c995;
+      white-space: nowrap;
+    }
+    .google-auth-row-button {
+      padding: 5px 9px;
+      border: 1px solid #5f6368;
+      border-radius: 7px;
+      background: transparent;
+      color: #e8eaed;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .google-auth-row-button:hover:not(:disabled) { background: #3c4043; }
+    .google-auth-row-button:disabled { opacity: 0.6; cursor: progress; }
+    .google-auth-empty {
+      padding: 10px 4px;
+      font-size: 12px;
+      color: #9aa0a6;
+    }
+    .google-auth-new {
+      padding: 8px 10px;
+      border: 1px solid #5f6368;
+      border-radius: 8px;
+      background: transparent;
+      color: #8ab4f8;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .google-auth-new:hover:not(:disabled) { background: #3c4043; }
+    .google-auth-new:disabled { opacity: 0.6; cursor: progress; }
+    .google-auth-note {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #9aa0a6;
+    }
+  </style>
+</head>
+<body>
+  <div class="google-auth-bar">
+    <span class="google-auth-title">Sign in with Google</span>
+    <span id="status" class="google-auth-status" aria-live="polite"></span>
+    <button
+      id="accounts"
+      class="google-auth-button"
+      type="button"
+      aria-expanded="false"
+      title="Saved Google accounts on this PC"
+    >
+      Saved accounts
+    </button>
+    <button
+      id="remove-all"
+      class="google-auth-button"
+      type="button"
+      title="Remove all remembered Google accounts on this PC"
+    >
+      Remove all
+    </button>
+  </div>
+  <div id="panel" class="google-auth-panel" hidden>
+    <div class="google-auth-panel-head">
+      <span>Saved Google accounts on this PC</span>
+      <button id="close-panel" class="google-auth-close" type="button">Close</button>
+    </div>
+    <div id="account-list" class="google-auth-accounts"></div>
+    <button id="new-account" class="google-auth-new" type="button">Use another account</button>
+    <p class="google-auth-note">Each account keeps its own Google sign-in on this PC. Remove deletes only that account's sign-in.</p>
+  </div>
+  <script>
+    const accountsButton = document.getElementById('accounts');
+    const closeButton = document.getElementById('close-panel');
+    const removeAllButton = document.getElementById('remove-all');
+    const newAccountButton = document.getElementById('new-account');
+    const panel = document.getElementById('panel');
+    const accountList = document.getElementById('account-list');
+    const status = document.getElementById('status');
+    let statusTimer = null;
+    let busy = false;
+
+    function setStatus(text, ms = 5000) {
+      status.textContent = text || '';
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = null;
+      if (text && ms > 0) {
+        statusTimer = setTimeout(() => {
+          if (status.textContent === text) status.textContent = '';
+        }, ms);
+      }
+    }
+
+    function setBusy(next) {
+      busy = next;
+      for (const button of document.querySelectorAll('button')) button.disabled = next;
+    }
+
+    async function setPanelOpen(open) {
+      panel.hidden = !open;
+      accountsButton.setAttribute('aria-expanded', String(open));
+      try {
+        await window.googleAuthAPI.setAccountsView(open);
+      } catch {}
+      if (open) await refreshAccounts();
+    }
+
+    function renderAccounts(accounts, activeAccountId) {
+      accountList.replaceChildren();
+      if (!accounts.length) {
+        const empty = document.createElement('div');
+        empty.className = 'google-auth-empty';
+        empty.textContent = 'No saved Google accounts yet. Sign in once and this account is saved here.';
+        accountList.appendChild(empty);
+        return;
+      }
+      for (const account of accounts) {
+        const row = document.createElement('div');
+        row.className = 'google-auth-account';
+
+        const email = document.createElement('span');
+        email.className = 'google-auth-email';
+        email.textContent = account.email;
+        email.title = account.email;
+        row.appendChild(email);
+
+        if (account.id === activeAccountId) {
+          const current = document.createElement('span');
+          current.className = 'google-auth-current';
+          current.textContent = 'Current';
+          row.appendChild(current);
+        }
+
+        const useButton = document.createElement('button');
+        useButton.type = 'button';
+        useButton.className = 'google-auth-row-button';
+        useButton.textContent = 'Sign in';
+        useButton.addEventListener('click', () => useAccount(account.id));
+        row.appendChild(useButton);
+
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'google-auth-row-button';
+        removeButton.textContent = 'Remove';
+        removeButton.addEventListener('click', () => removeAccount(account.id));
+        row.appendChild(removeButton);
+
+        accountList.appendChild(row);
+      }
+    }
+
+    async function refreshAccounts() {
+      try {
+        const data = await window.googleAuthAPI.listAccounts();
+        renderAccounts(Array.isArray(data?.accounts) ? data.accounts : [], data?.activeAccountId ?? null);
+      } catch {
+        renderAccounts([], null);
+      }
+    }
+
+    async function useAccount(id) {
+      if (busy) return;
+      setBusy(true);
+      setStatus('');
+      try {
+        const result = await window.googleAuthAPI.useAccount(id);
+        if (result && result.ok) await setPanelOpen(false);
+      } catch {
+        setStatus('Could not open this account.', 5000);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function removeAccount(id) {
+      if (busy) return;
+      setBusy(true);
+      setStatus('');
+      try {
+        const result = await window.googleAuthAPI.removeAccount(id);
+        if (result && result.ok) setStatus('Account removed.');
+        await refreshAccounts();
+      } catch {
+        setStatus('Could not remove the account.', 5000);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    accountsButton.addEventListener('click', async () => {
+      if (busy) return;
+      await setPanelOpen(panel.hidden);
+    });
+
+    closeButton.addEventListener('click', async () => {
+      if (busy) return;
+      await setPanelOpen(false);
+    });
+
+    newAccountButton.addEventListener('click', async () => {
+      if (busy) return;
+      setBusy(true);
+      setStatus('');
+      try {
+        const result = await window.googleAuthAPI.useNewAccount();
+        if (result && result.ok) await setPanelOpen(false);
+      } catch {
+        setStatus('Could not start a new sign-in.', 5000);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    removeAllButton.addEventListener('click', async () => {
+      if (busy) return;
+      setBusy(true);
+      setStatus('');
+      try {
+        const result = await window.googleAuthAPI.removeSavedAccounts();
+        if (result && result.ok) {
+          setStatus('All saved accounts removed.');
+          if (!panel.hidden) await refreshAccounts();
+        }
+      } catch {
+        setStatus('Could not remove saved accounts.', 5000);
+      } finally {
+        setBusy(false);
+      }
+    });
+  </script>
+</body>
+</html>

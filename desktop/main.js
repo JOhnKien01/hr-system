@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, dialog, ipcMain, Menu, screen, session, shell } = require('electron');
 const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -1662,6 +1662,225 @@ ipcMain.handle('splash:retry', async () => {
   return { ok: true };
 });
 
+// Google sign-in window: our toolbar page sits in the window's own webContents
+// and the Google page renders in a child WebContentsView below the 48px bar.
+// While the Saved accounts panel is open, the child view is detached so the
+// panel fills the whole window and the Google login page is not shown. Each
+// saved Google account has its own persistent Electron session, so one account
+// can be removed without clearing the others. "Remove all" stays as a safety
+// net (it also clears Google data left in the default session by older
+// versions).
+const GOOGLE_AUTH_TOOLBAR_HEIGHT = 48;
+const GOOGLE_COOKIE_ROOTS = ['google.com', 'googleusercontent.com', 'gstatic.com', 'youtube.com', 'googleapis.com'];
+const GOOGLE_STORAGE_ORIGINS = [
+  'https://accounts.google.com',
+  'https://www.google.com',
+  'https://google.com',
+  'https://accounts.youtube.com',
+  'https://consent.google.com',
+  'https://myaccount.google.com',
+];
+const GOOGLE_ACCOUNT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Toolbar webContents id -> entry { authWin, googleView, startUrl, ... }.
+const googleAuthEntries = new Map();
+
+function isGoogleCookieDomain(domain) {
+  const value = String(domain || '').replace(/^\./, '').toLowerCase();
+  return GOOGLE_COOKIE_ROOTS.some((root) => value === root || value.endsWith(`.${root}`));
+}
+
+async function clearGoogleSessionData(ses) {
+  try {
+    const cookies = await ses.cookies.get({});
+    for (const cookie of cookies) {
+      if (!isGoogleCookieDomain(cookie.domain)) continue;
+      const host = String(cookie.domain || '').replace(/^\./, '');
+      try {
+        await ses.cookies.remove(`https://${host}${cookie.path || '/'}`, cookie.name);
+      } catch {}
+    }
+  } catch {}
+  for (const origin of GOOGLE_STORAGE_ORIGINS) {
+    try {
+      await ses.clearStorageData({
+        origin,
+        storages: ['localstorage', 'indexdb', 'serviceworkers', 'cachestorage', 'websql'],
+      });
+    } catch {}
+  }
+}
+
+function googleAccountsFilePath() {
+  return path.join(app.getPath('userData'), 'google-accounts.json');
+}
+
+function loadGoogleAccounts() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(googleAccountsFilePath(), 'utf8'));
+    const list = Array.isArray(parsed) ? parsed : parsed && parsed.accounts;
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((item) => item && typeof item.id === 'string' && /^[a-f0-9]{6,32}$/.test(item.id) && typeof item.email === 'string' && GOOGLE_ACCOUNT_EMAIL_RE.test(item.email))
+      .map((item) => ({ id: item.id, email: item.email.trim().toLowerCase(), lastUsedAt: Number(item.lastUsedAt) || 0 }))
+      .sort((a, b) => b.lastUsedAt - a.lastUsedAt);
+  } catch {
+    return [];
+  }
+}
+
+function saveGoogleAccounts(accounts) {
+  try {
+    const file = googleAccountsFilePath();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ version: 1, accounts }, null, 2), 'utf8');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function newGoogleAccountId() {
+  return require('node:crypto').randomBytes(6).toString('hex');
+}
+
+function googleAccountPartition(id) {
+  return `persist:google-${id}`;
+}
+
+async function clearGoogleAccountSession(id) {
+  if (!id) return;
+  try {
+    await clearGoogleSessionData(session.fromPartition(googleAccountPartition(id)));
+  } catch {}
+}
+
+// Google sign-in runs in a per-account session partition, so it no longer
+// shares cookies with the main window's default session. The app's own login
+// cookie (the server session) is not a Google cookie and must be copied both
+// ways: default -> partition before sign-in (Link Google while logged in) and
+// partition -> default after sign-in (so the main window is logged in).
+async function copyAppCookies(fromSession, toSession) {
+  try {
+    const cookies = await fromSession.cookies.get({});
+    for (const cookie of cookies) {
+      if (isGoogleCookieDomain(cookie.domain)) continue;
+      const host = String(cookie.domain || '').replace(/^\./, '');
+      if (!host) continue;
+      const path = cookie.path || '/';
+      const details = {
+        url: `${cookie.secure ? 'https' : 'http'}://${host}${path}`,
+        name: cookie.name,
+        value: cookie.value,
+        path,
+        secure: Boolean(cookie.secure),
+        httpOnly: Boolean(cookie.httpOnly),
+        sameSite: cookie.sameSite || 'unspecified',
+      };
+      if (cookie.domain && cookie.domain !== host) details.domain = cookie.domain;
+      if (typeof cookie.expirationDate === 'number') details.expirationDate = cookie.expirationDate;
+      try {
+        await toSession.cookies.set(details);
+      } catch {}
+    }
+  } catch {}
+}
+
+function layoutGoogleEntry(entry) {
+  if (!entry || !entry.authWin || entry.authWin.isDestroyed()) return;
+  if (!entry.googleView || entry.googleView.webContents.isDestroyed()) return;
+  const [width, height] = entry.authWin.getContentSize();
+  const top = GOOGLE_AUTH_TOOLBAR_HEIGHT;
+  entry.googleView.setBounds({
+    x: 0,
+    y: top,
+    width: Math.max(0, width),
+    height: Math.max(0, height - top),
+  });
+}
+
+// Called when the backend's Google callback lands with google_email. The
+// partition that just signed in becomes (or stays) the cookie store for that
+// email, and duplicate entries for the same email are removed.
+function rememberGoogleAccountOnSuccess(entry, email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!GOOGLE_ACCOUNT_EMAIL_RE.test(normalized)) return;
+  const id = entry.activeAccountId || entry.pendingAccountId;
+  if (!id) return;
+  const accounts = loadGoogleAccounts();
+  const duplicates = accounts.filter((item) => item.email === normalized && item.id !== id);
+  const next = [
+    { id, email: normalized, lastUsedAt: Date.now() },
+    ...accounts.filter((item) => item.email !== normalized && item.id !== id),
+  ];
+  if (!saveGoogleAccounts(next)) return;
+  entry.activeAccountId = id;
+  entry.pendingAccountId = null;
+  for (const duplicate of duplicates) clearGoogleAccountSession(duplicate.id);
+}
+
+ipcMain.handle('auth:google-remove-accounts', async (event) => {
+  const entry = googleAuthEntries.get(event.sender.id);
+  if (!entry || entry.authWin.isDestroyed()) return { ok: false };
+  const { response } = await dialog.showMessageBox(entry.authWin, {
+    type: 'warning',
+    buttons: ['Cancel', 'Remove all'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: 'Remove saved Google accounts',
+    message: 'Remove all remembered Google accounts on this PC?',
+    detail: 'Google will forget every saved account in this window. Each user must sign in with Google again. HRIS data is not changed.',
+  });
+  if (response !== 1) return { ok: false, cancelled: true };
+  await entry.removeAllAccounts();
+  return { ok: true };
+});
+
+// open=true detaches the Google view so the Saved accounts panel fills the
+// window; open=false puts the current Google view back under the toolbar.
+ipcMain.handle('auth:google-accounts-view', (event, open) => {
+  const entry = googleAuthEntries.get(event.sender.id);
+  if (!entry || entry.authWin.isDestroyed()) return { ok: false };
+  const next = Boolean(open);
+  const wasOpen = Boolean(entry.accountsViewOpen);
+  entry.accountsViewOpen = next;
+  const view = entry.googleView;
+  if (view && !view.webContents.isDestroyed()) {
+    try {
+      if (next) entry.authWin.contentView.removeChildView(view);
+      else if (wasOpen) {
+        entry.authWin.contentView.addChildView(view);
+        layoutGoogleEntry(entry);
+      }
+    } catch {}
+  }
+  return { ok: true };
+});
+
+ipcMain.handle('auth:google-accounts-list', (event) => {
+  const entry = googleAuthEntries.get(event.sender.id);
+  if (!entry) return { accounts: [], activeAccountId: null };
+  return entry.listAccounts();
+});
+
+ipcMain.handle('auth:google-accounts-use', async (event, id) => {
+  const entry = googleAuthEntries.get(event.sender.id);
+  if (!entry || typeof id !== 'string') return { ok: false };
+  return entry.useAccount(id);
+});
+
+ipcMain.handle('auth:google-accounts-use-new', async (event) => {
+  const entry = googleAuthEntries.get(event.sender.id);
+  if (!entry) return { ok: false };
+  return entry.switchToNewAccount();
+});
+
+ipcMain.handle('auth:google-accounts-remove', async (event, id) => {
+  const entry = googleAuthEntries.get(event.sender.id);
+  if (!entry || typeof id !== 'string') return { ok: false };
+  return entry.removeAccount(id);
+});
+
 ipcMain.handle('auth:google-open', async (_event, url) => {
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
     throw new Error('Invalid Google sign-in URL.');
@@ -1669,7 +1888,7 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
   const authWin = new BrowserWindow({
     width: 560,
-    height: 720,
+    height: 768,
     parent,
     modal: false,
     show: true,
@@ -1677,11 +1896,14 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
     maximizable: false,
     fullscreenable: false,
     autoHideMenuBar: true,
+    icon: path.join(__dirname, 'assets', 'app-icon.ico'),
     title: 'Sign in with Google',
+    backgroundColor: '#202124',
     webPreferences: {
+      preload: path.join(__dirname, 'google-auth-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -1692,12 +1914,36 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
     if (!authWin.isDestroyed()) authWin.restore();
   });
 
-  authWin.webContents.setWindowOpenHandler(({ url }) => {
-    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
-      try { shell.openExternal(url); } catch {}
-    }
-    return { action: 'deny' };
+  // The window's own webContents is only the local toolbar page: it never
+  // navigates or opens new windows.
+  authWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  authWin.webContents.on('will-navigate', (event) => event.preventDefault());
+  authWin.loadFile(path.join(__dirname, 'google-auth.html')).catch(() => {});
+
+  const toolbarId = authWin.webContents.id;
+  const entry = {
+    authWin,
+    googleView: null,
+    startUrl: url,
+    activeAccountId: null,
+    pendingAccountId: null,
+    accountsViewOpen: false,
+  };
+  googleAuthEntries.set(toolbarId, entry);
+
+  authWin.on('closed', () => {
+    googleAuthEntries.delete(toolbarId);
+    const pendingId = entry.pendingAccountId;
+    try {
+      if (entry.googleView && !entry.googleView.webContents.isDestroyed()) entry.googleView.webContents.close();
+    } catch {}
+    // A fresh sign-in that never finished leaves no saved account behind.
+    if (pendingId) clearGoogleAccountSession(pendingId);
   });
+
+  authWin.on('resize', () => layoutGoogleEntry(entry));
+  authWin.on('maximize', () => layoutGoogleEntry(entry));
+  authWin.on('unmaximize', () => layoutGoogleEntry(entry));
 
   const configuredRedirectUris = String(process.env.GOOGLE_REDIRECT_URIS || '')
     .split(',')
@@ -1716,7 +1962,8 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
   if (mainOrigin && /^https?:$/.test(new URL(mainOrigin).protocol || '')) doneOrigins.add(mainOrigin);
 
   let authFinished = false;
-  const maybeFinish = (targetUrl) => {
+  let authCloseTimer = null;
+  const maybeFinish = async (targetUrl) => {
     if (authFinished) return;
     try {
       const parsed = new URL(targetUrl);
@@ -1729,6 +1976,20 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
       const path = parsed.pathname || '/';
       if (hasGoogleStatus || path === '/' || path === '/dashboard' || path === '/settings/profile-settings') {
         authFinished = true;
+        const googleEmail = parsed.searchParams.get('google_email');
+        if (googleEmail) rememberGoogleAccountOnSuccess(entry, googleEmail);
+        // Move the app's login cookie from this account's partition to the
+        // main window's default session; without this the main window showed
+        // the login page again after Google sign-in (2026-12-22).
+        const viewSession = entry.googleView && !entry.googleView.webContents.isDestroyed()
+          ? entry.googleView.webContents.session
+          : null;
+        if (viewSession) await copyAppCookies(viewSession, session.defaultSession);
+        // Keep the verified Google email out of the app's visible URL; the
+        // desktop window only needs it to label the saved account.
+        const cleanUrl = new URL(targetUrl);
+        cleanUrl.searchParams.delete('google_email');
+        const mainTargetUrl = cleanUrl.toString();
         if (mainWindow && !mainWindow.isDestroyed()) {
           // Load the redirect URL itself into the main window when it is the
           // same origin as the app. A plain reload kept the old URL, so a
@@ -1741,13 +2002,13 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
             sameOrigin = Boolean(mainOrigin) && new URL(mainOrigin).origin === parsed.origin;
           } catch { sameOrigin = false; }
           try {
-            if (sameOrigin) mainWindow.webContents.loadURL(targetUrl).catch(() => {
+            if (sameOrigin) mainWindow.webContents.loadURL(mainTargetUrl).catch(() => {
               try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
             });
             else mainWindow.webContents.reloadIgnoringCache();
           } catch { try { mainWindow.reload(); } catch {} }
         }
-        setTimeout(() => { if (!authWin.isDestroyed()) authWin.close(); }, 400);
+        authCloseTimer = setTimeout(() => { if (!authWin.isDestroyed()) authWin.close(); }, 400);
       }
     } catch {}
   };
@@ -1768,59 +2029,168 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
       const rewritten = `${server.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
       event.preventDefault();
       setImmediate(() => {
-        if (authWin.isDestroyed()) return;
-        authWin.loadURL(rewritten).catch(() => {});
+        const current = entry.googleView;
+        if (!current || authWin.isDestroyed() || current.webContents.isDestroyed()) return;
+        current.webContents.loadURL(rewritten).catch(() => {});
       });
       return true;
     } catch {
       return false;
     }
   };
-  authWin.webContents.on('will-navigate', (event, targetUrl) => {
-    relayLoopbackToServer(event, targetUrl);
-  });
-  authWin.webContents.on('will-redirect', (event, targetUrl) => {
-    if (relayLoopbackToServer(event, targetUrl)) return;
-    maybeFinish(targetUrl);
-  });
-  authWin.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
-  authWin.webContents.on('did-finish-load', async () => {
+
+  entry.mount = async (partition, { loginHint = '' } = {}) => {
     if (authWin.isDestroyed()) return;
-    try {
-      const text = await authWin.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
-      let parsed = null;
-      try { parsed = JSON.parse(String(text || '').trim()); } catch {}
-      if (parsed && typeof parsed === 'object' && (parsed.error || parsed.message)) {
-        const msg = String(parsed.error || parsed.message);
-        const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be completed</h3><p>${msg}</p></body></html>`;
-        authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+    // Every mount starts a new sign-in attempt, so completion can fire again.
+    authFinished = false;
+    if (authCloseTimer) {
+      clearTimeout(authCloseTimer);
+      authCloseTimer = null;
+    }
+    const targetSession = session.fromPartition(partition);
+    // Bring the main window's app login cookie into the partition so the
+    // server sees the same session (needed for the Link Google flow).
+    await copyAppCookies(session.defaultSession, targetSession);
+    const previous = entry.googleView;
+    entry.googleView = null;
+    if (previous) {
+      try { authWin.contentView.removeChildView(previous); } catch {}
+      try { if (!previous.webContents.isDestroyed()) previous.webContents.close(); } catch {}
+    }
+    const view = new WebContentsView({
+      webPreferences: {
+        partition,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    entry.googleView = view;
+    // While the Saved accounts panel is open the view stays detached; the
+    // panel is the whole window then. It is added back when the panel closes.
+    if (!entry.accountsViewOpen) {
+      authWin.contentView.addChildView(view);
+      layoutGoogleEntry(entry);
+    }
+
+    view.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
+      if (typeof targetUrl === 'string' && /^https?:\/\//i.test(targetUrl)) {
+        try { shell.openExternal(targetUrl); } catch {}
       }
+      return { action: 'deny' };
+    });
+    view.webContents.on('will-navigate', (event, targetUrl) => {
+      relayLoopbackToServer(event, targetUrl);
+    });
+    view.webContents.on('will-redirect', (event, targetUrl) => {
+      if (relayLoopbackToServer(event, targetUrl)) return;
+      maybeFinish(targetUrl);
+    });
+    view.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
+    view.webContents.on('did-finish-load', async () => {
+      if (authWin.isDestroyed() || view.webContents.isDestroyed()) return;
+      try {
+        const text = await view.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
+        let parsed = null;
+        try { parsed = JSON.parse(String(text || '').trim()); } catch {}
+        if (parsed && typeof parsed === 'object' && (parsed.error || parsed.message)) {
+          const msg = String(parsed.error || parsed.message);
+          const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be completed</h3><p>${msg}</p></body></html>`;
+          view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+        }
+      } catch {}
+    });
+    view.webContents.on('did-fail-load', (_e, code, _desc, _failedUrl, isMainFrame) => {
+      if (authWin.isDestroyed() || view.webContents.isDestroyed()) return;
+      // Ignore aborted navigations (redirects, our own error page load) and
+      // sub-frames; only a real failure of the main page is an error.
+      if (isMainFrame === false || code === -3) return;
+      // Show one short sentence only. Never print the raw Chromium error or the
+      // full OAuth URL: they are long enough to look broken in the small window.
+      const shortMessage = (() => {
+        if (code === -106 || code === -105 || code === -109) return 'No internet connection. Check your connection and try again.';
+        if (code === -102 || code === -7) return 'Cannot reach Google. Check your connection and try again.';
+        if (code === -118 || code === -324) return 'Google did not respond in time. Please try again.';
+        return 'Google sign-in could not be opened. Please try again.';
+      })();
+      const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;color:#0f172a;"><h3 style="margin:0 0 8px;">Google sign-in could not be opened</h3><p style="margin:0;font-size:15px;line-height:1.5;">${shortMessage}</p></body></html>`;
+      view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+    });
+
+    let targetUrl = url;
+    try {
+      const next = new URL(url);
+      if (loginHint) next.searchParams.set('login_hint', loginHint);
+      targetUrl = next.toString();
     } catch {}
-  });
-  authWin.webContents.on('did-fail-load', (_e, code, _desc, _failedUrl, isMainFrame) => {
-    if (authWin.isDestroyed()) return;
-    // Ignore aborted navigations (redirects, our own error page load) and
-    // sub-frames; only a real failure of the main page is an error.
-    if (isMainFrame === false || code === -3) return;
-    // Show one short sentence only. Never print the raw Chromium error or the
-    // full OAuth URL: they are long enough to look broken in the small window.
-    const shortMessage = (() => {
-      if (code === -106 || code === -105 || code === -109) return 'No internet connection. Check your connection and try again.';
-      if (code === -102 || code === -7) return 'Cannot reach Google. Check your connection and try again.';
-      if (code === -118 || code === -324) return 'Google did not respond in time. Please try again.';
-      return 'Google sign-in could not be opened. Please try again.';
-    })();
-    const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;color:#0f172a;"><h3 style="margin:0 0 8px;">Google sign-in could not be opened</h3><p style="margin:0;font-size:15px;line-height:1.5;">${shortMessage}</p></body></html>`;
-    authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+    // Do not wait for the page to finish loading: switching accounts from the
+    // toolbar must return at once. did-fail-load shows the short error page if
+    // the navigation fails.
+    try {
+      view.webContents.loadURL(targetUrl).catch(() => {});
+    } catch {}
+  };
+
+  entry.listAccounts = () => ({
+    accounts: loadGoogleAccounts().map(({ id, email }) => ({ id, email })),
+    activeAccountId: entry.activeAccountId,
   });
 
-  // The window may already show the short error page from did-fail-load; a
-  // failed or aborted load must not reject with the raw Chromium error text.
-  try {
-    await authWin.loadURL(url);
-  } catch {
-    // Handled by did-fail-load; keep the result short for the caller.
-  }
+  entry.switchToNewAccount = async () => {
+    const id = newGoogleAccountId();
+    entry.activeAccountId = null;
+    entry.pendingAccountId = id;
+    await entry.mount(googleAccountPartition(id));
+    return { ok: true };
+  };
+
+  entry.useAccount = async (id) => {
+    const account = loadGoogleAccounts().find((item) => item.id === id);
+    if (!account) return { ok: false };
+    const accounts = loadGoogleAccounts().map((item) => (
+      item.id === id ? { ...item, lastUsedAt: Date.now() } : item
+    ));
+    saveGoogleAccounts(accounts);
+    entry.activeAccountId = id;
+    entry.pendingAccountId = null;
+    await entry.mount(googleAccountPartition(id), { loginHint: account.email });
+    return { ok: true };
+  };
+
+  entry.removeAccount = async (id) => {
+    const accounts = loadGoogleAccounts();
+    const target = accounts.find((item) => item.id === id);
+    if (!target) return { ok: false };
+    if (authWin.isDestroyed()) return { ok: false };
+    const { response } = await dialog.showMessageBox(authWin, {
+      type: 'warning',
+      buttons: ['Cancel', 'Remove account'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      title: 'Remove saved Google account',
+      message: `Remove ${target.email} from this PC?`,
+      detail: 'Only this account\'s Google sign-in is removed. Other saved accounts are not changed. HRIS data is not changed.',
+    });
+    if (response !== 1) return { ok: false, cancelled: true };
+    saveGoogleAccounts(loadGoogleAccounts().filter((item) => item.id !== id));
+    const wasActive = entry.activeAccountId === id;
+    if (wasActive) await entry.switchToNewAccount();
+    await clearGoogleAccountSession(id);
+    return { ok: true };
+  };
+
+  entry.removeAllAccounts = async () => {
+    for (const account of loadGoogleAccounts()) await clearGoogleAccountSession(account.id);
+    try { await clearGoogleSessionData(session.defaultSession); } catch {}
+    if (entry.activeAccountId === null && entry.pendingAccountId) {
+      await clearGoogleAccountSession(entry.pendingAccountId);
+    }
+    saveGoogleAccounts([]);
+    await entry.switchToNewAccount();
+  };
+
+  await entry.switchToNewAccount();
   return { ok: true };
 });
 

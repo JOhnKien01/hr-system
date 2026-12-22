@@ -8,6 +8,7 @@ const { ensureLeaveAccounts } = require('../utils/leaveLedger');
 const { parsePagination } = require('../utils/pagination');
 const { publish } = require('../utils/realtime');
 const { rejectActiveSuspension } = require('../utils/suspensionGuard');
+const { attachTags } = require('../utils/personnelTags');
 
 const log = createLogger('employee');
 
@@ -616,6 +617,26 @@ function employeeFilterClause(rawQuery) {
     );
   }
 
+  // Tag filter: a comma-joined list of tag ids; a record must have ALL of them.
+  const tagIds = Array.from(
+    new Set(
+      readListParam(query.tags, { max: 50, maxLength: 12 })
+        .map((value) => Number(value))
+        .filter((id) => Number.isSafeInteger(id) && id > 0)
+    )
+  );
+  if (tagIds.length) {
+    clauses.push(
+      `p.personnel_id IN (
+         SELECT pt.personnel_id FROM personnel_tags pt
+         WHERE pt.tag_id IN (${tagIds.map(() => '?').join(', ')})
+         GROUP BY pt.personnel_id
+         HAVING COUNT(DISTINCT pt.tag_id) = ?
+       )`
+    );
+    params.push(...tagIds, tagIds.length);
+  }
+
   return {
     clause: clauses.length ? `AND ${clauses.join('\n           AND ')}` : '',
     params,
@@ -807,6 +828,7 @@ exports.getAllEmployees = async (req, res) => {
       pool.query(employmentStatusStatsQuery()),
     ]);
 
+    await attachTags(rows, req);
     const stats = toEmployeeStats(sexRows, statusRows);
 
     log.info('list_employees', {
@@ -900,6 +922,7 @@ exports.getAllContractEmployees = async (req, res) => {
        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL`
     );
 
+    await attachTags(rows, req);
     log.info('list_contract_employees', { count: rows.length, total, scope: 'contract', limit, offset });
     res.json({
       total,
@@ -927,6 +950,7 @@ exports.getContractEmployeeById = async (req, res) => {
       log.warn('get_contract_employee_not_found', { employeeId: req.params.id });
       return res.status(404).json({ error: 'Contract employee not found' });
     }
+    await attachTags(rows, req);
     log.info('get_contract_employee', { employeeId: req.params.id });
     res.json(rows[0]);
   } catch (err) {
@@ -1802,6 +1826,7 @@ exports.getEmployeeById = async (req, res) => {
       log.warn('get_employee_not_found', { employeeId: req.params.id });
       return res.status(404).json({ error: 'Employee not found' });
     }
+    await attachTags(rows, req);
     log.info('get_employee', { employeeId: req.params.id, fullName: rows[0].full_name });
     res.json({
       ...rows[0],

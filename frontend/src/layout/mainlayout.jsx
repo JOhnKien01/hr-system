@@ -6,6 +6,7 @@ import Sidebar from "../components/Sidebar";
 import SecurityPasscodeGate from "../components/auth/SecurityPasscodeGate";
 import UpdateBanner from "../components/UpdateBanner";
 import { AccountProvider } from "../context/AccountContext";
+import { TagProvider } from "../context/TagContext";
 import { SecurityPasscodeProvider } from "../context/SecurityPasscodeContext";
 import { RealtimeProvider } from "../context/RealtimeProvider";
 
@@ -20,6 +21,9 @@ export default function MainLayout() {
 
   return (
     <AccountProvider>
+        {/* Shared personnel tags: one list for every signed-in page; mounted
+            inside AccountProvider because it reads the account permissions. */}
+        <TagProvider>
         {/* One app-wide socket; it starts only for a signed-in account and is
             torn down on logout when MainLayout unmounts. */}
         <RealtimeProvider>
@@ -51,6 +55,7 @@ export default function MainLayout() {
             </SecurityPasscodeGate>
           </SecurityPasscodeProvider>
         </RealtimeProvider>
+        </TagProvider>
       </AccountProvider>
   );
 }

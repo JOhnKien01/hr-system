@@ -14,6 +14,7 @@ const session = require('express-session');
 const passport = require('passport');
 const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
+const tagRoutes = require('./routes/tagRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
 const accountRoutes = require('./routes/accountRoutes');
 const securityPasscodeRoutes = require('./routes/securityPasscodeRoutes');
@@ -164,6 +165,8 @@ app.use('/api/account', securityPasscodeRoutes);
 // Admin-only user management
 app.use('/api/admin', adminRoutes);
 app.use('/api', employeeRoutes);
+// Shared personnel tags (Plantilla Employee + COS/JO)
+app.use('/api', tagRoutes);
 app.use('/api', activityLogRoutes);
 app.use('/api', notificationRoutes);
 // Position Title History (plantilla items, current/previous holders, detail)

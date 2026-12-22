@@ -1570,6 +1570,8 @@ const [promoting, setPromoting] = useState(false);
   const employee = {
     id: employeeData.employee_id,
 
+    tags: employeeData.tags || [],
+
     fullName,
 
     firstName: toUpperName(personalData.first_name),
@@ -1944,6 +1946,11 @@ const [promoting, setPromoting] = useState(false);
           historical={isHistorical}
           trashed={historicalState === "trashed"}
           employee={employee}
+          onTagsChange={(nextTags) =>
+            setEmployeeData((previous) =>
+              previous ? { ...previous, tags: nextTags } : previous,
+            )
+          }
 
           onGenerateCertificate={handleGenerateCertificate}
           

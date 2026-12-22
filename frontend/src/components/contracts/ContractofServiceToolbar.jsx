@@ -4,6 +4,7 @@ import "../../styles/components/ContractServiceToolbar.css";
 import "../../styles/components/EmployeeToolbar.css";
 import FilterDropdown from "../ui/FilterDropdown";
 import SearchBar from "../ui/SearchBar";
+import TagDot from "../tags/TagDot";
 import useDropdown from "../../hooks/useDropdown";
 import { EXPIRATION_FILTER_OPTIONS, EXPIRATION_FILTER } from "../../utils/contractExpiration";
 
@@ -23,6 +24,9 @@ export default function ContractofServiceToolbar({
   sexOptions = [],
   dateAdded = [],
   setDateAdded = () => {},
+  tagFilter = [],
+  setTagFilter = () => {},
+  tagOptions = [],
 }) {
   const [advancedOpen, setAdvancedOpen] = useDropdown();
   const [panelStyle, setPanelStyle] = useState({});
@@ -88,6 +92,12 @@ export default function ContractofServiceToolbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [advancedOpen, setAdvancedOpen]);
 
+  const tagArr = (Array.isArray(tagFilter) ? tagFilter : tagFilter ? [tagFilter] : []).map(String);
+  const tagLabel = (id) => {
+    const found = tagOptions.find((tag) => String(tag.tag_id) === String(id));
+    return found ? found.name : `Tag #${id}`;
+  };
+
   const activeFilters = [
     search && { key: "search", label: search, clear: () => setSearch("") },
     sex && { key: "sex", label: sex, clear: () => setSex("") },
@@ -100,6 +110,11 @@ export default function ContractofServiceToolbar({
         expiration,
       clear: () => setExpiration(""),
     },
+    ...tagArr.map((v) => ({
+      key: `tag:${v}`,
+      label: `Tag: ${tagLabel(v)}`,
+      clear: () => setTagFilter((prev) => (Array.isArray(prev) ? prev : prev ? [prev] : []).map(String).filter((x) => x !== v)),
+    })),
     dateAdded.length > 0 && {
       key: "dateAdded",
       label: `Date Added: ${dateAdded
@@ -121,6 +136,7 @@ export default function ContractofServiceToolbar({
     setCivilStatus("");
     setStatus("");
     setExpiration("");
+    setTagFilter([]);
     setDateAdded([]);
   };
 
@@ -299,6 +315,34 @@ export default function ContractofServiceToolbar({
               </div>
             </div>
 
+            {tagOptions.length > 0 && (
+              <div className="employees-advanced-group">
+                <div className="employees-advanced-group-title">Tags</div>
+                <div className="employees-advanced-options">
+                  {tagOptions.map((tag) => {
+                    const value = String(tag.tag_id);
+                    const checked = tagArr.includes(value);
+                    return (
+                      <label key={tag.tag_id} className="employees-advanced-option">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setTagFilter((prev) => {
+                              const arr = (Array.isArray(prev) ? prev : prev ? [prev] : []).map(String);
+                              if (e.target.checked) return arr.includes(value) ? arr : [...arr, value];
+                              return arr.filter((v) => v !== value);
+                            })
+                          }
+                        />
+                        <TagDot color={tag.color} size={8} />
+                        <span>{tag.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="employees-advanced-group">
               <div className="employees-advanced-group-title">Date Added</div>
               <div className="employees-advanced-options">

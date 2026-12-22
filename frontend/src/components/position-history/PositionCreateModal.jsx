@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ShieldCheck, X } from "lucide-react";
+import { Plus, ShieldCheck, X } from "lucide-react";
 
 import { ComboField } from "../ui/FormFields";
 import LoadStateMessage from "../ui/LoadStateMessage";
@@ -8,6 +8,7 @@ import SecurityPasscodeConfirmDialog from "../auth/SecurityPasscodeConfirmDialog
 import { createPosition, getPositionCreateOptions } from "../../api/positionHistoryApi";
 import {
   buildPositionEditPayload,
+  validateNewPositionTitle,
   validatePositionEdit,
 } from "../../utils/positionEdit";
 import { showSuccess } from "../../utils/toast";
@@ -21,7 +22,6 @@ import "../../styles/components/PositionEditDrawer.css";
 // GET /positions/options. Creation writes ONLY these existing
 // plantilla_information columns — no employee, service record or history row.
 const DROPDOWNS = [
-  { key: "positionId", label: "Position Title", options: "positions" },
   { key: "ppaAttributionId", label: "P/P/A Attribution", options: "ppaAttributions" },
   { key: "operatingUnitId", label: "Operating Unit", options: "operatingUnits" },
   { key: "areaId", label: "Area Code", options: "areaCodes" },
@@ -35,6 +35,8 @@ const EMPTY_VALUES = {
   itemNumber: "",
   plantillaYear: "",
   positionId: "",
+  newPositionTitle: "",
+  newPositionCode: "",
   salaryGrade: "",
   ppaAttributionId: "",
   operatingUnitId: "",
@@ -87,6 +89,9 @@ export default function PositionCreateModal({ onClose, onCreated }) {
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // "existing" picks a title from the positions catalog; "new" creates a new
+  // positions row (title + code) together with the plantilla item.
+  const [titleMode, setTitleMode] = useState("existing");
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -129,6 +134,10 @@ export default function PositionCreateModal({ onClose, onCreated }) {
   const handleSubmit = () => {
     if (saving || loading || loadError) return;
     const nextErrors = validatePositionEdit(values);
+    if (titleMode === "new") {
+      delete nextErrors.positionId;
+      Object.assign(nextErrors, validateNewPositionTitle(values));
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -154,9 +163,12 @@ export default function PositionCreateModal({ onClose, onCreated }) {
     }
   };
 
-  const selectedTitle = options?.positions?.find(
-    (option) => String(option.value) === String(values.positionId),
-  )?.label;
+  const selectedTitle =
+    titleMode === "new"
+      ? values.newPositionTitle.trim()
+      : options?.positions?.find(
+          (option) => String(option.value) === String(values.positionId),
+        )?.label;
   const positionSummary =
     [values.itemNumber, selectedTitle].filter(Boolean).join(" — ") || "New plantilla item";
 
@@ -223,6 +235,64 @@ export default function PositionCreateModal({ onClose, onCreated }) {
                 error={errors.salaryGrade}
                 onChange={setField}
               />
+
+              {titleMode === "existing" ? (
+                <>
+                  <div className="phd-field">
+                    <ComboField
+                      name="positionId"
+                      label="Position Title"
+                      value={values.positionId}
+                      options={options?.positions || []}
+                      onSelect={setField}
+                      error={errors.positionId}
+                    />
+                    {errors.positionId && (
+                      <span className="phd-field-error">{errors.positionId}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="confirm-cancel-btn phd-title-toggle"
+                    onClick={() => {
+                      setTitleMode("new");
+                      setField("positionId", "");
+                      setErrors({});
+                    }}
+                  >
+                    <Plus size={14} aria-hidden="true" /> New position title
+                  </button>
+                </>
+              ) : (
+                <>
+                  <CreateInput
+                    label="New Position Title"
+                    name="newPositionTitle"
+                    value={values.newPositionTitle}
+                    error={errors.newPositionTitle}
+                    onChange={setField}
+                  />
+                  <CreateInput
+                    label="Position Code"
+                    name="newPositionCode"
+                    value={values.newPositionCode}
+                    error={errors.newPositionCode}
+                    onChange={setField}
+                  />
+                  <button
+                    type="button"
+                    className="confirm-cancel-btn phd-title-toggle"
+                    onClick={() => {
+                      setTitleMode("existing");
+                      setField("newPositionTitle", "");
+                      setField("newPositionCode", "");
+                      setErrors({});
+                    }}
+                  >
+                    Pick an existing title
+                  </button>
+                </>
+              )}
 
               {DROPDOWNS.map(({ key, label, options: optionKey }) => (
                 <div className="phd-field" key={key}>

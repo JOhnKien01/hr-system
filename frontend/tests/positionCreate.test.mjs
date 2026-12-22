@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { validatePositionEdit } from "../src/utils/positionEdit.js";
+import {
+  buildPositionEditPayload,
+  validateNewPositionTitle,
+  validatePositionEdit,
+} from "../src/utils/positionEdit.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (relative) => readFileSync(path.join(here, "..", "src", relative), "utf8");
@@ -100,6 +104,25 @@ test("the salary grade field rejects negative and non-integer input", () => {
       /\["-", "\+", "e", "E", "\.", ","\]\.includes\(event\.key\)/,
     );
   }
+});
+
+test("Add Position can create a new position title with its code", () => {
+  assert.match(modal, /validateNewPositionTitle/);
+  assert.match(modal, /newPositionTitle/);
+  assert.match(modal, /newPositionCode/);
+  const errors = validateNewPositionTitle({});
+  assert.match(errors.newPositionTitle, /required/i);
+  assert.match(errors.newPositionCode, /required/i);
+  const payload = buildPositionEditPayload({
+    itemNumber: "66",
+    plantillaYear: "2026",
+    salaryGrade: "10",
+    newPositionTitle: "New Role",
+    newPositionCode: "nr1",
+  });
+  assert.equal(payload.newPositionTitle, "New Role");
+  assert.equal(payload.newPositionCode, "NR1");
+  assert.equal(payload.positionId, undefined);
 });
 
 test("the page header fits the new action without moving the shared header", () => {

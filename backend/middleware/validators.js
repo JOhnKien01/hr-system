@@ -743,8 +743,16 @@ exports.positionCreateRules = [
     .isLength({ max: 30 }).withMessage('Plantilla item number must be 30 characters or fewer'),
   body('plantillaYear').toInt()
     .isInt({ min: 1901, max: 2155 }).withMessage('Plantilla year must be between 1901 and 2155'),
-  body('positionId').toInt()
+  // Either an existing positionId or a new title + code (checked in the
+  // controller) is required.
+  body('positionId').optional({ values: 'falsy' }).toInt()
     .isInt({ min: 1 }).withMessage('Choose a valid position title'),
+  body('newPositionTitle').optional({ values: 'falsy' }).isString().trim()
+    .isLength({ min: 1, max: 150 })
+    .withMessage('Position title must be 1 to 150 characters'),
+  body('newPositionCode').optional({ values: 'falsy' }).isString().trim()
+    .matches(/^[A-Za-z0-9-]{1,20}$/)
+    .withMessage('Position code must be 1 to 20 letters, digits or hyphens'),
   body('salaryGrade').toInt()
     .isInt({ min: 1, max: 127 }).withMessage('Salary grade must be between 1 and 127'),
   optionalIntegerRule('ppaAttributionId', 'P/P/A attribution'),

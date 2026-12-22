@@ -104,6 +104,15 @@ test('delete locks the row, removes only that plantilla row and audits it', () =
   assert.match(deleteHandler, /actor: resolveAuditActor\(req\.user\)/);
 });
 
+test('a new position title creates its positions row in the same transaction', () => {
+  assert.match(createHandler, /INSERT INTO positions \(position_code, position_title\) VALUES \(\?, \?\)/);
+  assert.match(createHandler, /payload\.position_id = createdTitle\.insertId/);
+  assert.match(createHandler, /FROM positions WHERE LOWER\(position_title\) = LOWER\(\?\)/);
+  // The catalog insert happens before the FK check and the plantilla insert.
+  assert.ok(createHandler.indexOf('INSERT INTO positions') < createHandler.indexOf('invalidPositionForeignKey'));
+  assert.ok(createHandler.indexOf('INSERT INTO positions') < createHandler.indexOf('INSERT INTO plantilla_information'));
+});
+
 test('the create validator requires the four core fields', () => {
   const createRules = validators.slice(
     validators.indexOf('exports.positionCreateRules = ['),
@@ -112,7 +121,9 @@ test('the create validator requires the four core fields', () => {
 
   assert.match(createRules, /body\('itemNumber'\)\.trim\(\)\.notEmpty\(\)/);
   assert.match(createRules, /body\('plantillaYear'\)\.toInt\(\)/);
-  assert.match(createRules, /body\('positionId'\)\.toInt\(\)/);
+  assert.match(createRules, /body\('positionId'\)\.optional\(\{ values: 'falsy' \}\)\.toInt\(\)/);
+  assert.match(createRules, /body\('newPositionTitle'\)/);
+  assert.match(createRules, /body\('newPositionCode'\)/);
   assert.match(createRules, /body\('salaryGrade'\)\.toInt\(\)/);
   assert.match(createRules, /isInt\(\{ min: 1901, max: 2155 \}\)/);
   assert.match(createRules, /isInt\(\{ min: 1, max: 127 \}\)/);
