@@ -1,5 +1,36 @@
 # Implementation History (Changelog)
 
+## 2026-12-22 - Per-account Google sessions in the desktop sign-in window
+
+- **Module:** `desktop/main.js`, `desktop/google-auth.html`, `desktop/google-auth-preload.js`, `backend/middleware/auth.js`; docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`. No schema change.
+- **Summary:** each saved Google account now has its own persistent Electron session (`persist:google-<id>`), listed in `<userData>/google-accounts.json`. The sign-in window's toolbar has a **Saved accounts** panel with **Sign in** (loads that account's session with `login_hint`) and **Remove** (clears only that account's session) per account, plus **Use another account**. A new sign-in runs in a fresh session and is saved when the backend callback reports the verified Google email. **Remove all** stays as a safety net and also clears Google data left in the default session. The backend `/api/auth/google` route now accepts a validated `login_hint`, and the Google callback adds `google_email` to its success redirect (the desktop window reads it for the saved-account label and removes it before loading the app page).
+- **Limitation:** Google still owns its sign-in page; if a user picks a different account inside Google's own chooser while using a saved account, that session's cookie store can hold both accounts. The app's account label follows the account Google verified last.
+- **Fix (same day, after the first desktop test):** the app's own login cookie (server session) was left in the account partition, so the main window loaded the app without a session and showed the login page again. `copyAppCookies` now copies non-Google cookies default session → partition before each mount (keeps the Link Google flow working) and partition → default before the main window loads the callback URL. `mount` also resets `authFinished` and clears the pending close timer so a second sign-in in the same window can finish. The **Saved accounts** panel now takes the whole window: `auth:google-accounts-view` detaches the Google view while the panel is open (`google-auth-preload.js` `setAccountsView`, replacing the old toolbar-height handler) and adds it back when the panel closes or an account is picked; `mount` keeps a new view detached while the panel is open. The Google sign-in window now sets `icon: desktop/assets/app-icon.ico` like the main window, so it no longer shows the default Electron icon in the title bar.
+- **Checks:** `node --check` on the touched files; `npm run test:desktop` 5/5; `backend/tests/googleOAuthRedirect.test.js` 3/3; `backend/tests/googleLoginTakeover.test.js` passed. **Not verified:** the cookie-sync fix is not yet re-tested in the Electron app; not packaged into a new setup.
+
+## 2026-12-22 - Remove saved Google accounts from the Google sign-in window
+
+- **Module:** `desktop/main.js`, new `desktop/google-auth.html` and `desktop/google-auth-preload.js`, `installer/verify-build.js`; docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`. No schema or backend API change.
+- **Summary:** the Electron "Sign in with Google" window now shows a 48px app toolbar above the Google page with a **Remove saved accounts** button. It asks for confirmation, then deletes all Google cookies (Google/YouTube/GStatic/Googleusercontent/Googleapis domains) and Google site storage from the Electron session, and reloads the authorization URL so Google shows its sign-in page instead of the remembered-account chooser. The Google page now renders in a child `WebContentsView`; existing callback, loopback relay and error-page handlers moved to that view. `installer/verify-build.js` requires both new desktop files.
+- **Limitation:** Google's chooser cannot remove one account from inside the app; the button removes every remembered Google account on this PC. Google password or account selection is required again afterwards, then the HRIS app lock stays as the second layer.
+- **Checks:** `node --check desktop/main.js`, `desktop/google-auth-preload.js`, `installer/verify-build.js` passed; `npm run test:desktop` 5/5. **Not verified:** not opened in the Electron app; not packaged into a new setup.
+
+## 2026-12-22 - Generate Certificate modals follow the Dark theme
+
+- **Module:** `frontend/src/components/certificates/CertificateModal.jsx`, `COSCertificateModal.jsx`; docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `PROJECT_KNOWLEDGE.md`, `FRONTEND_GUIDE.md`. No schema or API change.
+- **Summary:** removed `force-light-theme` from both certificate modal roots, so Generate Certificate (COE) and Generate Certificate of Service (COS) use the app theme tokens like the other modals. The PDF preview page stays white because it is drawn by the browser's PDF viewer. The `force-light-theme` class and its `global.css` tokens stay for any surface that needs them.
+- **Checks:** `npm run build` in `frontend/` passed. **Not verified:** not viewed in the app in Dark mode.
+
+## 2026-12-21 - Version 1.6.16 built and published (server + key-free public client setup)
+
+- **Module:** `package.json`, `package-lock.json`, `installer/hris.iss`, `installer/hris-client.iss` (version 1.6.15 → 1.6.16); docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `TODO.md`, `PROJECT_KNOWLEDGE.md`. No schema or API change.
+- **Summary:** Bumped the version so existing 1.6.15 installs are offered the Application Lock fix, then built and signed `CN=jjcompany` all three setups (public/private split kept; private build packaged `config\tailscale-client.json`, public did not; key file restored afterwards):
+  - `installer/output/server/DOTr-HRIS-Setup-Server-1.6.16.exe` — 454,270,600 bytes, `sha256:6C777E57FE2BD6512260A80F6251B553528C588DB036526F735E77772200661D`.
+  - `installer/output/client/public/DOTr-HRIS-Client-Setup-1.6.16.exe` — 284,635,112 bytes, `sha256:7999AC4C7D78B18B040C1929ED0350237D81C9F0C4609046F164581E93614358`.
+  - `installer/output/client/private/DOTr-HRIS-Client-Setup-1.6.16-private-keyed.exe` — 284,635,288 bytes, `sha256:CAED8E003898748F924803641695B6B3BAF0BCB616552AC458640D8FF2FF0D97` (private only, never upload).
+- **Published:** GitHub release `v1.6.16` (Latest, tag on `backend` commit `ebb3834c`) — https://github.com/JOhnKien01/hr-system/releases/tag/v1.6.16 — server and key-free public client assets uploaded one at a time; sizes and SHA-256 digests verified via API; release notes written in plain language.
+- **Checks:** All three builds passed `check:version`, pre/payload/setup verification and signing; `npm run check:version` passed before the build. **Not verified:** installing any of the three setups or browser check of the Application Lock screen.
+
 ## 2026-12-21 - All three 1.6.15 setups rebuilt after the output split
 
 - **Module:** build output only (`installer/output/`); docs - `CHANGELOG.md`, `CURRENT_STATE.md`, `BUILD_GUIDE.md`.

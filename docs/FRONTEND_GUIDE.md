@@ -122,6 +122,7 @@ Employee names in tables share one treatment: `.employee-name-link` (Plantilla E
 
 ## Export and document generation (frontend-only)
 
+- `CertificateModal` and `COSCertificateModal` use the app theme tokens (no `force-light-theme` pin since 2026-12-22); the PDF preview page stays white. `force-light-theme` remains available in `global.css` for surfaces that must stay light.
 - `ExportPreviewModal` reuses the certificate modal shell from `CertificateModal.css` (`.coe-overlay`, `.coe-modal`, `.coe-header`, `.coe-body`, `.coe-form-pane`, `.coe-btn`); only the export-specific parts live in `ExportPreviewModal.css`. Its root adds `export-preview-modal`, which scopes the dialog to `min(100%, 1240px)` with a 340px left pane (both revert to full width under 900px, like the shared shell). Change those scoped rules for export sizing — never `.coe-modal` itself, or the certificate dialog changes too.
 - PDF from DOTr letterhead templates in `public/templates/` via pdf-lib (`generateCOE`, `generateCOS`, `exportTemplatePDF`, `serviceRecordForm`, `mergePDF`); SheetJS `xlsx` + `jszip` for spreadsheets. Components: `ExportMenu`, `ExportPreviewModal`, `RecordListExportButton`.
 - Service Record XLSX is built from `public/templates/service-record-template.xlsx` (not `Service_Record-1.xlsx`): name values row 11 / labels 12, maiden name `G11`, birth values 14 / labels 15, table header 23 with rows from 24, note 26, certification `B32`/`E32`/`E33`. The PDF uses `SERVICE RECORD-template.pdf`.

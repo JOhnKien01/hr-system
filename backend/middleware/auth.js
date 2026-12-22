@@ -1175,6 +1175,10 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
   // the OAuth state record, so the callback can never be told to take over by
   // the URL alone.
   const takeOver = String(req.query.take_over || '') === '1';
+  // Optional hint from the desktop account picker. Google still runs its
+  // normal sign-in; this only preselects the email field/account.
+  const rawLoginHint = String(req.query.login_hint || '').trim().toLowerCase();
+  const loginHint = validEmail(rawLoginHint) ? rawLoginHint : '';
 
   if (!configured) {
     return res.status(503).json({ error: 'Google sign-in is not configured.' });
@@ -1220,6 +1224,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
       state: stateRecord.state,
       nonce: stateRecord.nonce,
       prompt: mode === 'link' ? 'consent select_account' : 'select_account',
+      loginHint,
     });
     return res.redirect(url);
   } catch (err) {
@@ -1280,7 +1285,8 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
       const refreshed = await findUserById(req.user.id);
       if (refreshed) req.user = refreshed;
       log.info('google_linked', { id: req.user.id, sub: profile.sub });
-      return res.redirect(safeFrontendRedirect(req, '/settings/profile-settings?google=linked', redirectBase));
+      const linkedParams = new URLSearchParams({ google: 'linked', google_email: profile.email });
+      return res.redirect(safeFrontendRedirect(req, `/settings/profile-settings?${linkedParams.toString()}`, redirectBase));
     }
 
     // Login mode
@@ -1391,7 +1397,11 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
       actor: resolveAuditActor(user),
     });
     log.info('google_login_ok', { id: user.id, sub: profile.sub });
-    return res.redirect(safeFrontendRedirect(req, '/dashboard', redirectBase));
+    // google_email lets the desktop sign-in window label the saved Google
+    // account that owns this session's cookie store. The desktop window
+    // removes the parameter before the app page loads.
+    const loginParams = new URLSearchParams({ google_email: profile.email });
+    return res.redirect(safeFrontendRedirect(req, `/dashboard?${loginParams.toString()}`, redirectBase));
   } catch (err) {
     log.error('google_callback_failed', { error: err.message });
     return redirectFail('failed');
