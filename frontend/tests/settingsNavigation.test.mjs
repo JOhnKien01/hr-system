@@ -74,5 +74,9 @@ test("selection stays blue and the nav remains scannable on small screens", () =
   assert.match(activeRule, /--primary-color/);
   assert.match(activeRule, /--primary-light/);
   assert.match(css, /\.settings-nav-group \+ \.settings-nav-group \{\s*border-top:/);
-  assert.match(css, /@media \(max-width: 768px\)[\s\S]*minmax\(220px, 1fr\)/);
+  // On narrow screens the nav becomes one scrolling row of items.
+  assert.match(
+    css,
+    /@media \(max-width: 900px\)[\s\S]*?\.settings-nav \{[^}]*flex-direction: row[^}]*overflow-x: auto/,
+  );
 });

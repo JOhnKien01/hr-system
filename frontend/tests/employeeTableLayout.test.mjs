@@ -15,7 +15,10 @@ const styleRule = (selector, stylesheet = styles) => {
 };
 
 test("active employee table defines only columns rendered by its header and rows", () => {
-  assert.match(component, /<table className=\{isArchive \|\| isTrash \? "employees-table" : "employees-table employee-list-table"\}>/);
+  assert.match(
+    component,
+    /<table className=\{\(isArchive \|\| isTrash \? "employees-table" : "employees-table employee-list-table"\) \+ \(selectedIds\?\.size \? " has-selection" : ""\)\}>/,
+  );
   assert.doesNotMatch(component, /!isArchive && !isTrash && <col className="col-date"\s*\/>/);
   assert.match(component, /\{\(isArchive \|\| isTrash\) && showStateDate && <col className="col-archived"\s*\/>\}/);
   assert.match(component, /<col className="col-action"\s*\/>/);
@@ -27,15 +30,17 @@ test("active employee table fills its container with proportional columns and co
   assert.match(table, /width:\s*100%/);
   assert.match(table, /table-layout:\s*fixed/);
 
+  // The widths leave room for the fixed 72px Tags column.
   const widths = {
     ".employee-list-table colgroup .col-select": "60px",
-    ".employee-list-table colgroup .col-name": "140px",
-    ".employee-list-table colgroup .col-plantilla": "122px",
-    ".employee-list-table colgroup .col-position": "157px",
-    ".employee-list-table colgroup .col-opunit": "118px",
-    ".employee-list-table colgroup .col-place": "130px",
+    ".employee-list-table colgroup .col-name": "134px",
+    ".employee-list-table colgroup .col-plantilla": "112px",
+    ".employee-list-table colgroup .col-position": "140px",
+    ".employee-list-table colgroup .col-opunit": "104px",
+    ".employee-list-table colgroup .col-place": "118px",
     ".employee-list-table colgroup .col-sex": "50px",
     ".employee-list-table colgroup .col-status": "60px",
+    ".employee-list-table colgroup .col-tags": "72px",
     ".employee-list-table colgroup .col-action": "50px",
   };
 

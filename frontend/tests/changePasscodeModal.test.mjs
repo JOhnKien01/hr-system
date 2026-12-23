@@ -44,7 +44,7 @@ test("the settings page has one passcode action and no independent lock-type con
   assert.doesNotMatch(page, /name="passcode-type"/);
   assert.doesNotMatch(page, /passcodeTypeDraft|handleSavePasscodeType|savePasscodeType/);
   assert.match(page, /Active lock type/);
-  assert.match(page, /Change Application Lock Passcode/);
+  assert.match(page, /Change Passcode/);
   assert.match(page, /<ChangePasscodeModal/);
 });
 

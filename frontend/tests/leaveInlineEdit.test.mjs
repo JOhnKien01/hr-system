@@ -312,8 +312,15 @@ test("Particulars is five leave-type day columns, editable inline", () => {
   );
   assert.match(table, /\{PARTICULARS_FIELDS\.map\(particularsCell\)\}/);
   assert.match(table, /aria-label=\{`\$\{label\} days`\}/);
-  // The day counts travel with the create/edit payloads.
-  assert.match(table, /PARTICULARS_FIELDS\.map\(\(\{ key \}\) => \[/);
+  // The day counts travel with both the create and the edit payloads.
+  assert.equal(
+    (
+      table.match(
+        /Object\.fromEntries\(\s*PARTICULARS_FIELDS\.map\(\(\{ key, text \}\) =>/g,
+      ) || []
+    ).length,
+    2,
+  );
   assert.doesNotMatch(css, /\.leave-col-particulars\b/);
 });
 

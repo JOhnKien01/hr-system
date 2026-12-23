@@ -73,8 +73,8 @@ test("a failed PIN clears the boxes and refocuses them after re-enable", () => {
 });
 
 test("auto-submit respects disabled controls and shows the existing spinner", () => {
-  assert.match(screen, /disabled=\{checking \|\| locked\}/);
-  assert.match(screen, /disabled=\{checking \|\| !value \|\| locked\}/);
+  assert.match(screen, /disabled=\{checking \|\| locked \|\| signingOut\}/);
+  assert.match(screen, /disabled=\{checking \|\| !value \|\| locked \|\| signingOut\}/);
   assert.match(screen, /Unlocking\.\.\./);
   assert.match(screen, /submitLock\.finish\(\)/);
 });
