@@ -130,7 +130,7 @@ test("Others uses a text field and never the calendar", () => {
   assert.match(sidebar, /leave-particular-others/);
   assert.match(sidebar, /onChange=\{\(event\) => others\.onChange\?\.\(event\.target\.value\.toUpperCase\(\)\)\}/);
   // Its text travels with the save payload.
-  assert.match(modal, /onChange\?\.\("othersDays", othersText\)/);
+  assert.match(modal, /onChange\?\.\("othersDays", othersText\.toUpperCase\(\)\)/);
 });
 
 test("the calendar is pinned to the ledger month", () => {

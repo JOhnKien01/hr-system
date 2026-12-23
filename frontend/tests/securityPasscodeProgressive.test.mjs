@@ -37,8 +37,8 @@ test("the context stores and exposes the attempt state", () => {
 });
 
 test("the unlock screen disables input while locked and shows remaining attempts", () => {
-  assert.match(screen, /disabled=\{checking \|\| locked\}/);
-  assert.match(screen, /disabled=\{checking \|\| !value \|\| locked\}/);
+  assert.match(screen, /disabled=\{checking \|\| locked \|\| signingOut\}/);
+  assert.match(screen, /disabled=\{checking \|\| !value \|\| locked \|\| signingOut\}/);
   assert.match(screen, /Account temporarily locked\. Try again in/);
   assert.match(screen, /remainingAttempts < SECURITY_PASSCODE_MAX_ATTEMPTS/);
   assert.match(screen, /remaining before a temporary lockout/);

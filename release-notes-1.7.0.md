@@ -35,14 +35,14 @@
 * The Tags column is shown only in the active Plantilla Employees and COS/JO lists. Archived and trashed records do not show tags yet.
 
 **Installers**
-* `DOTr-HRIS-Setup-Server-1.7.0.exe` (size + SHA-256 to fill after build)
-* `DOTr-HRIS-Client-Setup-1.7.0.exe` (size + SHA-256 to fill after build)
+* `DOTr-HRIS-Setup-Server-1.7.0.exe` (454,292,568 bytes, `sha256:C9FFF0CE8B7A8A4FF736AC87D81B4BCED97C8408848E64EB69D7A3C5A3B96B78`)
+* `DOTr-HRIS-Client-Setup-1.7.0.exe` (284,640,392 bytes, `sha256:8FD6248FF97EE61DF61F85697813BBD7A11EA9FE59DD10BEA57B60248D00E16E`)
 
 <!--
-Release-day checklist (for tomorrow):
-1. Bump the version to 1.7.0 in package.json, package-lock.json and installer/hris.iss (#define AppVersion).
-2. Build: npm run installer:build (server) and npm run installer:build:client if the client changed.
-3. Fill the real installer names, sizes and SHA-256 above.
+Release-day checklist:
+1. DONE - version is 1.7.0 in package.json, package-lock.json and both .iss files (hris.iss, hris-client.iss).
+2. DONE - npm run installer:build (server) and npm run installer:build:client (private keyed, then public key-free) passed.
+3. DONE - installer names, sizes and SHA-256 above are the built files.
 4. Publish: gh release create v1.7.0 ... --notes-file release-notes-1.7.0.md
 5. Publish the stable release and mark it Latest.
 -->

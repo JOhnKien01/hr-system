@@ -77,9 +77,13 @@ test("plantilla rows open the detail page; edit stays on that page", () => {
   assert.match(plantilla, /className="ph-row ph-row--clickable"/);
   assert.match(plantilla, /onClick=\{\(\) => openDetail\(position\.plantillaId\)\}/);
   assert.match(plantilla, /<button type="button" className="ph-position-link">/);
-  assert.match(plantilla, /colSpan=\{6\}/);
+  // The empty row spans the visible columns; admins see the Actions column.
+  assert.match(plantilla, /colSpan=\{isAdmin \? 7 : 6\}/);
   assert.doesNotMatch(plantilla, /\?edit=1/);
-  assert.doesNotMatch(plantilla, /ph-col-actions|ph-row-actions|ph-action-btn|Eye|Pencil/);
+  // The only in-row action is the admin delete; view and edit stay on the
+  // detail page.
+  assert.doesNotMatch(plantilla, /ph-row-actions|ph-action-btn|Eye|Pencil/);
+  assert.match(plantilla, /title="Delete this plantilla item"/);
 
   const css = read("styles/pages/PlantillaPositions.css");
   assert.match(css, /\.ph-row--clickable \{\s*cursor: pointer/);

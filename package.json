@@ -1,6 +1,6 @@
 {
   "name": "hr-system-1",
-  "version": "1.6.16",
+  "version": "1.7.0",
   "private": true,
   "description": "DOTr Human Resource Information System Desktop Application",
   "main": "desktop/main.js",

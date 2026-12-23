@@ -25,10 +25,6 @@ const built = await build({
     {
       name: "profile-header-test-dependencies",
       setup(buildApi) {
-        buildApi.onResolve({ filter: /^lucide-react$/ }, () => ({
-          path: "icons",
-          namespace: "profile-header-test",
-        }));
         buildApi.onResolve({ filter: /employeeExport/ }, () => ({
           path: "employee-export",
           namespace: "profile-header-test",
@@ -37,31 +33,23 @@ const built = await build({
           path: "dropdown",
           namespace: "profile-header-test",
         }));
+        // The profile header now pulls in tag components, which import their
+        // stylesheet. Styles are not part of this render test, so every CSS
+        // import resolves to an empty module.
+        buildApi.onResolve({ filter: /\.css$/ }, () => ({
+          path: "css",
+          namespace: "profile-header-test",
+        }));
         buildApi.onResolve({ filter: /^react-router-dom$/ }, () => ({
           path: "react-router-dom",
           namespace: "profile-header-test",
         }));
         buildApi.onLoad({ filter: /.*/, namespace: "profile-header-test" }, ({ path: mockPath }) => {
+          if (mockPath === "css") {
+            return { contents: "" };
+          }
           if (mockPath === "react-router-dom") {
             return { contents: "export function useNavigate() { return () => {}; } export const Link = ({ children }) => children;" };
-          }
-          if (mockPath === "icons") {
-            const names = [
-              "Archive",
-              "Trash2",
-              "ArrowUp",
-              "TrendingUp",
-              "Download",
-              "ArrowLeft",
-              "FolderOpen",
-              "Award",
-              "ShieldAlert",
-              "Ban",
-              "ChevronDown",
-              "Info",
-              "Plus",
-            ];
-            return { contents: names.map((name) => `export const ${name} = () => null;`).join("\n") };
           }
           if (mockPath === "employee-export") {
             return { contents: 'export const PROFILE_EXPORT_OPTIONS = { all: { label: "All" } };' };

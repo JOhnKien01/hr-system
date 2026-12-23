@@ -31,7 +31,14 @@ test("empty or invalid fields get field-specific messages from one helper", () =
 test("editing either field clears its own error without clearing the password", () => {
   assert.match(page, /setEmail\(e\.target\.value\);\s*setEmailError\(""\);/);
   assert.match(page, /setPassword\(e\.target\.value\);\s*setPasswordFailure\(null\);\s*setPasswordShaking\(false\);/);
-  assert.doesNotMatch(page, /setPassword\(""\)/);
+  // Clearing the password belongs to the account-switch helpers only, never
+  // to the password box itself.
+  const passwordHandler = page.slice(
+    page.indexOf("setPassword(e.target.value);"),
+    page.indexOf("onKeyDown={handleKeyDown}"),
+  );
+  assert.doesNotMatch(passwordHandler, /setPassword\(""\)/);
+  assert.match(page, /selectRecentAccount[\s\S]*?setPassword\(""\)/);
   assert.match(page, /window\.clearTimeout\(shakeTimer\);/);
 });
 

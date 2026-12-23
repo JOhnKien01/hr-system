@@ -43,7 +43,7 @@ test("the annual table lists only FL/ML, SPL and Wellness", () => {
 test("entitlements are configurable in Settings, not hardcoded", () => {
   assert.match(settings, /getLeaveEntitlements/);
   assert.match(settings, /updateLeaveEntitlement/);
-  assert.match(settings, /Annual entitlement/);
+  assert.match(settings, /Annual Entitlement/);
   assert.match(settingsPage, /leave-entitlements/);
   // The card only renders what the API returned; no entitlement literals.
   assert.doesNotMatch(cards, /annualDays\s*[:=]\s*\d/);

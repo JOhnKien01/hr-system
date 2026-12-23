@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Check, Ellipsis, History, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Ellipsis, Eye, History, Pencil, Trash2, X } from "lucide-react";
 import { formatDisplayDate, formatMonthName } from "../../utils/date";
 import useContextMenuDismiss from "../../hooks/useContextMenuDismiss";
 import { dateInputValue } from "../../utils/dateInput";
@@ -1993,6 +1993,13 @@ export default function LeaveLedgerTable({
           style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >
+          {/* Viewing is read-only, so it stays open when writes are locked by
+              readOnly, suspension or an open edit. */}
+          <button type="button" onClick={() => { onRowAction("view", contextMenu.record); setContextMenu(null); }}>
+            <span className="context-menu-icon"><Eye size={15} /></span>
+            <span>View Record</span>
+          </button>
+          <div className="context-menu-divider" />
           {/* A monthly accrual covers BOTH leave types in one entry, so it has
               no single line to edit - post an adjustment instead. */}
           <button

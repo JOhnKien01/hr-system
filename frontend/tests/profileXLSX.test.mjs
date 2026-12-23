@@ -392,10 +392,13 @@ test("the service form keeps each field's name under its value", async () => {
 
   // Two rules in all: none above the names, none above the birthdate, no box
   // around the margin note — and the sheet's grid switched off.
-  for (const ref of ["B10", "C10", "D10", "E10", "F10", "B11", "D11", "F11", "G11", "B14"]) {
+  for (const ref of ["B10", "C10", "D10", "E10", "F10", "B11", "D11", "F11", "B14"]) {
     assert.equal(look(ref).rule, false, `${ref} has no rule above it`);
     assert.equal(look(ref).underline, false, `${ref} has no rule under it`);
   }
+  // G11 is the maiden-name line above the template's "(If married woman...)"
+  // note, so it keeps the template's ruled style instead of a bare box.
+  assert.equal(look("G11").underline, true, "G11 is the maiden-name line");
   assert.match(sheetXml, /<sheetView[^>]*showGridLines="0"/);
 });
 

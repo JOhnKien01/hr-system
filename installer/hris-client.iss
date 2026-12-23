@@ -16,7 +16,7 @@
 #endif
 
 #define AppName "DOTr HRIS Client"
-#define AppVersion "1.6.16"
+#define AppVersion "1.7.0"
 #define AppPublisher "Department of Transportation"
 #define AppExeName "DOTr HRIS Client.exe"
 
